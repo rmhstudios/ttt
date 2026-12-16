@@ -19,7 +19,7 @@ if CLIENT then
 end
  
 SWEP.Author                              = "Exho"
-SWEP.HoldType                    = "normal"
+SWEP.HoldType                    = "pistol" -- RMH: was "normal" (pistol model hanging at the hip in third person)
 SWEP.Base                                = "weapon_tttbase"
 SWEP.Kind                                = WEAPON_EQUIP
 SWEP.CanBuy                      = { ROLE_TRAITOR }
@@ -27,9 +27,12 @@ SWEP.Spawnable                   = true
 SWEP.AdminSpawnable              = true
 SWEP.AutoSpawnable               = false
  
-SWEP.ViewModel           = "models/weapons/v_pistol.mdl"
+-- RMH: hands-rigged c_pistol (player's own hands) instead of v_pistol's baked HEV hands
+SWEP.ViewModel           = "models/weapons/c_pistol.mdl"
 SWEP.WorldModel          = "models/weapons/w_pistol.mdl"
+SWEP.UseHands            = true
 SWEP.ViewModelFlip               = false
+SWEP.ViewModelFOV                = 54
  
 SWEP.Primary.Ammo        = "none"
 SWEP.Primary.Delay       = 2

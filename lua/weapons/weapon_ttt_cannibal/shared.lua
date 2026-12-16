@@ -8,8 +8,9 @@ if CLIENT then
 SWEP.PrintName = "Cannibalism"
 SWEP.Slot      = 7 -- add 1 to get the slot number key
 
-SWEP.ViewModelFOV  = 72
-SWEP.ViewModelFlip = true
+-- RMH: c_ model (right-handed, player hands) -> no flip, vanilla TTT's FOV for it
+SWEP.ViewModelFOV  = 54
+SWEP.ViewModelFlip = false
 end
 
 -- Always derive from weapon_tttbase.
@@ -17,7 +18,7 @@ SWEP.Base				= "weapon_tttbase"
 
 --- Standard GMod values
 
-SWEP.HoldType			= "melee"
+SWEP.HoldType			= "knife" -- RMH: was "melee" (crowbar pose) for a knife
 
 SWEP.Primary.Delay       = 10
 SWEP.Primary.Recoil      = 0
@@ -32,7 +33,10 @@ SWEP.Primary.DefaultClip = 1
 SWEP.IronSightsPos = Vector( 6.05, -5, 2.4 )
 SWEP.IronSightsAng = Vector( 2.2, -0.1, 0 )
 
-SWEP.ViewModel  = "models/weapons/v_knife_t.mdl"
+-- RMH: hands-rigged c_knife_t; it also has the ACT_VM_PRIMARYATTACK slash this weapon plays
+-- (the CS:S v_knife_t only has HITCENTER/MISSCENTER, so the attack never animated)
+SWEP.ViewModel  = "models/weapons/cstrike/c_knife_t.mdl"
+SWEP.UseHands   = true
 SWEP.WorldModel = "models/weapons/w_knife_t.mdl"
 
 function SWEP:ShouldDropOnDie()
@@ -88,6 +92,7 @@ function SWEP:PrimaryAttack()
 				end
 		end
 					self.Weapon:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
+					self.Owner:SetAnimation(PLAYER_ATTACK1) -- RMH: third-person attack
 				
 end
 

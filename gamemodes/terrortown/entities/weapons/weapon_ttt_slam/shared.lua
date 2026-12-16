@@ -21,7 +21,8 @@ SWEP.FiresUnderwater = false
 
 --[[Model settings]]--
 SWEP.HoldType = "slam"
-SWEP.ViewModel = Model("models/weapons/v_slam.mdl")
+-- RMH: hands-rigged c_slam (same ACT_SLAM_* set) - cl_init already turned UseHands on, which drew two pairs of hands on v_slam
+SWEP.ViewModel = Model("models/weapons/c_slam.mdl")
 SWEP.WorldModel	= Model("models/weapons/w_slam.mdl")
 
 --[[TTT config values]]--
@@ -162,9 +163,17 @@ function SWEP:AnimateAttack(animation1, animation2, sound, newSatchel)
 			self:EmitSound(sound)
 		end
 	end)
+	-- RMH: keep ChangeAnimation from replacing the attack animation until both halves have played
+	self.RMH_AnimBusy = CurTime() + holdup + 0.2
 	timer.Simple(holdup, function()
-		if (IsValid(self)) then
+		if (IsValid(self) and IsValid(self:GetOwner()) and self:GetOwner():GetActiveWeapon() == self) then
 			self:SendWeaponAnim(animation2)
+			local vm = self:GetOwner():GetViewModel()
+			local rest = IsValid(vm) and vm:SequenceDuration() or 0
+			self.RMH_AnimBusy = CurTime() + rest
+			timer.Simple(rest, function()
+				if (IsValid(self)) then self:RMH_RefreshAnim() end
+			end)
 		end
 	end)
 	timer.Simple(holdup + 0.1, function()
@@ -178,8 +187,20 @@ end
 function SWEP:ChangeActiveSatchel(amount)
 	if (IsValid(self)) then
 		self:SetActiveSatchel(self:GetActiveSatchel() + amount)
-		self:Deploy()
+		-- RMH: an attack/detonate animation still playing refreshes the pose itself when it ends
+		-- (calling Deploy here cut the second half of every throw/attach and the detonate animation)
+		if (not self.RMH_AnimBusy or self.RMH_AnimBusy <= CurTime()) then
+			self:Deploy()
+		end
 	end
+end
+
+-- RMH: re-pick the idle/draw pose once a busy animation has finished
+function SWEP:RMH_RefreshAnim()
+	-- nil = already refreshed (or redeployed in the meantime); later = a newer animation owns the refresh
+	if (not self.RMH_AnimBusy or self.RMH_AnimBusy > CurTime() + 0.05) then return end
+	self.RMH_AnimBusy = nil
+	self:Deploy()
 end
 
 function SWEP:SecondaryAttack()
@@ -190,11 +211,15 @@ function SWEP:SecondaryAttack()
 		if (self.State == SATCHEL) then
 			self:SendWeaponAnim(ACT_SLAM_THROW_DETONATE)
 		elseif (self.State == TRIPMINE) then
-			self:SendWeaponAnim(ACT_SLAM_STICKWALL_DETONATE)
+			-- RMH: ACT_SLAM_STICKWALL_DETONATE does not exist in the SLAM viewmodel (nothing played)
+			self:SendWeaponAnim(ACT_SLAM_THROW_DETONATE)
 		else
 			self:SendWeaponAnim(ACT_SLAM_DETONATOR_DETONATE)
 		end
 		self:EmitSound(DetonatorSound)
+		local vm = owner:GetViewModel()
+		local dur = IsValid(vm) and vm:SequenceDuration() or 0
+		self.RMH_AnimBusy = CurTime() + dur
 
 		for _, slam in pairs(ents.FindByClass("ttt_slam_satchel")) do
 			if (slam:IsActive() and slam:GetPlacedBy() == self) then
@@ -203,7 +228,10 @@ function SWEP:SecondaryAttack()
 			end
 		end
 
-		self:Deploy()
+		-- RMH: was self:Deploy() right away, which replaced the detonate animation in the same tick
+		timer.Simple(dur, function()
+			if (IsValid(self)) then self:RMH_RefreshAnim() end
+		end)
 	end
 end
 
@@ -268,6 +296,7 @@ function SWEP:ChangeAnimation()
 end
 
 function SWEP:Deploy()
+	self.RMH_AnimBusy = nil
 	if ((self:GetActiveSatchel() <= 0) and self:Clip1() == 0) then
 		-- RMH: only the server may remove the networked weapon
 		if SERVER then self:Remove() end

@@ -29,7 +29,10 @@ SWEP.AllowDrop = true
 SWEP.IsSilent = false
 SWEP.NoSights = true
 
-SWEP.ViewModel			= "models/weapons/v_eq_flashbang.mdl"
+-- RMH: hands-rigged c_ flashbang (player's own hands) instead of the CS:S v_ model with baked CS hands
+SWEP.ViewModel			= "models/weapons/cstrike/c_eq_flashbang.mdl"
+SWEP.UseHands			= true
+SWEP.ViewModelFlip		= false
 SWEP.WorldModel			= "models/lucian/props/stupid_bee.mdl"
 SWEP.Weight				= 5
 SWEP.AutoSpawnable      = false
@@ -82,9 +85,20 @@ if CLIENT then
 			if not IsValid(vmodel) then return end -- RMH
 			local idParent = vmodel:LookupBone("v_weapon.Flashbang_Parent")
 			local idBase = vmodel:LookupBone("v_weapon")
-			if not vmodel:IsValid() or not idParent or not idBase then return end --Ensure the model and bones are valid.
+			if not vmodel:IsValid() or not idParent then return end --Ensure the model and bones are valid.
 			local pos, ang = vmodel:GetBonePosition(idParent)	
-			local pos1, ang1 = vmodel:GetBonePosition(idBase) --Rotations were screwy with the parent's angle; use the models baseinstead.
+			-- RMH: the c_ flashbang has no "v_weapon" root bone. That bone is the view orientation rolled 90
+			-- degrees, and its Up axis is the (mirrored) sideways axis of the flipped CS model, so the c_
+			-- model (not mirrored) uses the same frame with that offset negated.
+			local ang1, side = nil, 1
+			if idBase then
+				local _
+				_, ang1 = vmodel:GetBonePosition(idBase) --Rotations were screwy with the parent's angle; use the models baseinstead.
+			else
+				local va = vmodel:GetAngles()
+				ang1 = Angle(va.p, va.y, va.r + 90)
+				side = -1
+			end
 
 			if not IsValid(self.ModelEntity) then -- RMH
 				self.ModelEntity = ClientsideModel(self.WorldModel)
@@ -93,7 +107,7 @@ if CLIENT then
 			end
 			
 			self.ModelEntity:SetModelScale(0.5,0)
-			self.ModelEntity:SetPos(pos-ang1:Forward()*1.25-ang1:Up()*1.25+2.3*ang1:Right())
+			self.ModelEntity:SetPos(pos-ang1:Forward()*1.25-side*ang1:Up()*1.25+2.3*ang1:Right())
 			self.ModelEntity:SetAngles(ang1)
 			self.ModelEntity:DrawModel()
 		end

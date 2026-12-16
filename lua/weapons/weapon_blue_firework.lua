@@ -5,7 +5,7 @@ SWEP.PrintName = "Blue Firework"
 SWEP.Instructions = [[Left-Click: for Shooting.
 Right-Click: to get a click Noise (I could remove it but I like the click Noise :D).]]
 
-SWEP.ViewModel = "models/weapons/v_crossbow.mdl"
+SWEP.ViewModel = "models/weapons/c_crossbow.mdl" -- RMH: was v_crossbow (baked HEV hands) with UseHands, so two pairs of hands showed
 SWEP.ViewModelFlip = false
 SWEP.UseHands = true
 SWEP.WorldModel = "models/weapons/w_pist_deagle.mdl"

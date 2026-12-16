@@ -94,7 +94,9 @@ function SWEP:PrimaryAttack()
 
 	local hit = tr.Entity
 	if IsValid(hit) then
-		self:SendWeaponAnim(ACT_VM_HITCENTER)
+		-- RMH: c_knife_t has no ACT_VM_HITCENTER (CS:S v_knife_t name). Its slash (ACT_VM_PRIMARYATTACK, 0.8 s) matches this
+		-- knife's 0.8 s swing rate; the 1.3-1.5 s stab/stab-miss animations were restarted mid-way by every swing.
+		self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
 		if (hit:IsPlayer() or hit:GetClass() == "prop_ragdoll") and IsFirstTimePredicted() then
 			local edata = EffectData()
 			edata:SetStart(spos)
@@ -104,7 +106,7 @@ function SWEP:PrimaryAttack()
 			util.Effect("BloodImpact", edata)
 		end
 	else
-		self:SendWeaponAnim(ACT_VM_MISSCENTER)
+		self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
 	end
 	owner:SetAnimation(PLAYER_ATTACK1)
 

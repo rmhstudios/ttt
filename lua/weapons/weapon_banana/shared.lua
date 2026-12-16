@@ -18,7 +18,7 @@ SWEP.Kind = WEAPON_EQUIP2
 SWEP.AutoSpawnable = false
 SWEP.CanBuy = {ROLE_TRAITOR}
 SWEP.LimitedStock = false
-SWEP.HoldType = "melee";
+SWEP.HoldType = "grenade"; -- RMH: was "melee" (see the shared HoldType below)
 SWEP.InLoadoutFor = nil
 end
 SWEP.Primary.NumShots = 0
@@ -39,6 +39,13 @@ end
 SWEP.IsGrenade = true
 SWEP.Kind = WEAPON_EQUIP1;
 SWEP.Base = "weapon_tttbase";
+-- RMH: HoldType was only set inside "if SERVER" blocks, so clients animated the thrower with weapon_tttbase's
+-- "pistol" hold type; set it shared, and use "grenade" (a thrown banana) so PLAYER_ATTACK1 plays a throw.
+SWEP.HoldType = "grenade";
+-- RMH: v_banana is an HL2-style right-handed v_ model; weapon_tttbase's flip/FOV defaults (for CS:S v_ models)
+-- drew it mirrored into the left hand with a stretched FOV.
+SWEP.ViewModelFlip = false;
+SWEP.ViewModelFOV = 54;
 //if on server
 if SERVER then
 	
@@ -46,7 +53,7 @@ if SERVER then
 	AddCSLuaFile("shared.lua");
 	SWEP.Icon = "weapons/bananaicon"
 	//set the hold type
-	SWEP.HoldType			= "melee";
+	SWEP.HoldType			= "grenade"; -- RMH: was "melee"
 
 end
 
@@ -156,6 +163,9 @@ end
 //on initialize
 function SWEP:Initialize()
 
+	-- RMH: this override skips weapon_tttbase's Initialize, so apply the hold type here (shared)
+	self:SetHoldType(self.HoldType);
+
 	//if on server
 	if SERVER then
 		//set the hold type
@@ -216,6 +226,7 @@ function SWEP:PrimaryAttack()
 					Physics:ApplyForceCenter(self.Owner:GetAimVector() * math.Rand(500,800) * Physics:GetMass()*2);
 
 					self.Weapon:SendWeaponAnim(ACT_VM_THROW);
+					self.Owner:SetAnimation(PLAYER_ATTACK1); -- RMH: third-person throw (was missing)
 
 					local function C()
 

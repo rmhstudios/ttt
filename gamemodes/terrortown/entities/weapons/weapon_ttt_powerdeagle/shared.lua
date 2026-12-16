@@ -34,7 +34,8 @@ else
 	SWEP.Icon = "vgui/ttt/icon_powerdeagle"
 
 	-- client side model settings
-	SWEP.UseHands = true -- should the hands be displayed
+	-- RMH: v_powerdeagle has the CS:S hands baked in (not rigged for player hands); UseHands added a second, floating pair
+	SWEP.UseHands = false -- should the hands be displayed
 	SWEP.ViewModelFlip = true -- should the weapon be hold with the left or the right hand
 	SWEP.ViewModelFOV = 72
 

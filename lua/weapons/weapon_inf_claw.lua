@@ -1,5 +1,7 @@
 AddCSLuaFile()
 
+DEFINE_BASECLASS("weapon_tot_base")
+
 SWEP.Base = "weapon_tot_base"
 SWEP.Category = "Town of Terror"
 SWEP.Spawnable = true
@@ -8,7 +10,12 @@ SWEP.PrintName = "Claws"
 SWEP.Instructions = "Left click to attack. Right click to use your selected ability."
 
 SWEP.HoldType = "fist"
-SWEP.ViewModel = "models/weapons/c_arms_cstrike.mdl"
+-- RMH: was c_arms_cstrike without UseHands (always the CS:S arms, mirrored by the inherited flip). c_arms
+-- is GMod's fists model: no arms of its own, the player's own hands are bone-merged onto it.
+SWEP.ViewModel = "models/weapons/c_arms.mdl"
+SWEP.UseHands = true
+SWEP.ViewModelFlip = false
+SWEP.ViewModelFOV = 54
 SWEP.WorldModel = ""
 
 SWEP.Primary.Damage = 65
@@ -113,8 +120,7 @@ function SWEP:PrimaryAttack()
 	if not IsValid(self.Owner) then return end
 
 	local anim = "fists_right"
-	local vm = self.Owner:GetViewModel()
-	vm:SendViewModelMatchingSequence(vm:LookupSequence(anim))
+	self:RMH_PlaySequence(anim)
 	self.Owner:ViewPunch(Angle(4, 4, 0))
 	self.Owner:SetAnimation(PLAYER_ATTACK1)
 
@@ -152,7 +158,7 @@ function SWEP:PrimaryAttack()
 		end
 	else
 		self.Weapon:EmitSound(SOUND_MISS)
-		self.Weapon:SendWeaponAnim(tr.Hit and ACT_VM_HITCENTER or ACT_VM_MISSCENTER)
+		-- RMH: removed SendWeaponAnim(ACT_VM_HITCENTER/MISSCENTER): c_arms has no such activities
 
 		if SERVER and IsValid(hitEnt) then
 			self:OpenEnt(hitEnt)
@@ -168,8 +174,7 @@ function SWEP:SecondaryAttack()
 	self:SetNextSecondaryFire(CurTime() + self.Secondary.Delay)
 	self:SetNextPrimaryFire(CurTime() + self.Primary.Delay)
 
-	local vm = self.Owner:GetViewModel()
-	vm:SendViewModelMatchingSequence(vm:LookupSequence("fists_right"))
+	self:RMH_PlaySequence("fists_right")
 	self.Owner:ViewPunch(Angle(4, 4, 0))
 	self.Owner:SetAnimation(PLAYER_ATTACK1)
 
@@ -181,8 +186,7 @@ function SWEP:SecondaryAttack()
 	local ability_fn = self.InfectedAbilities and self.InfectedAbilities[selected_ability]
 
 	if ability_fn then
-		self.Weapon:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
-
+		-- RMH: removed SendWeaponAnim(ACT_VM_PRIMARYATTACK) (not in c_arms; the fists_right swing above plays)
 		local success, err = pcall(ability_fn, self)
 		if not success then
 			ErrorNoHalt("[TOT] Ability Error (" .. selected_ability .. "): " .. tostring(err) .. "\n")
@@ -198,9 +202,32 @@ function SWEP:SecondaryAttack()
 	self.Owner:LagCompensation(false)
 end
 
+-- RMH: c_arms sequences are played by name; its idles have no ACT_VM_IDLE, so nothing returned the arms
+-- to idle after a swing/draw (they froze on the last frame). Same idle handling as GMod's weapon_fists.
+function SWEP:RMH_PlaySequence(name)
+	local owner = self.Owner
+	local vm = IsValid(owner) and owner:GetViewModel()
+	if not IsValid(vm) then return end
+	vm:SendViewModelMatchingSequence(vm:LookupSequence(name))
+	self.RMH_NextIdle = CurTime() + vm:SequenceDuration() / math.max(vm:GetPlaybackRate(), 0.01)
+end
+
+function SWEP:Think()
+	BaseClass.Think(self)
+
+	if self.RMH_NextIdle and CurTime() > self.RMH_NextIdle then
+		self:RMH_PlaySequence("fists_idle_0" .. math.random(1, 2))
+	end
+end
+
 function SWEP:Deploy()
-	local vm = self.Owner:GetViewModel()
-	vm:SendViewModelMatchingSequence(vm:LookupSequence("fists_draw"))
+	if not IsValid(self.Owner) then return true end
+	self:RMH_PlaySequence("fists_draw")
+	return true
+end
+
+function SWEP:Holster()
+	self.RMH_NextIdle = nil
 	return true
 end
 
