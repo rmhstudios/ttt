@@ -88,8 +88,36 @@ hook.Add("InitPostEntity", "RMHTTT_WorkshopDownloads", function()
 	for _, id in ipairs(R.WorkshopContent) do
 		resource.AddWorkshop(id)
 	end
+end)
+
+-- RMH TTT's own assets (role icons, UI art, sounds). With rmh_content_workshop_id set they come from that
+-- workshop item; without it they are sent straight from the server (or your sv_downloadurl FastDL), so the
+-- new roles never show missing-texture icons. This runs regardless of rmh_workshop_downloads.
+R.OwnContentGlobs = {
+	"materials/vgui/ttt/icon_rmh_*",
+	"materials/vgui/ttt/rmh/*",
+	"materials/rmhttt/*",
+	"sound/rmhttt/*",
+	"resource/fonts/rmhttt_*",
+}
+
+function R.OwnContentFiles()
+	local out = {}
+	for _, glob in ipairs(R.OwnContentGlobs) do
+		local dir = string.GetPathFromFilename(glob)
+		local files = file.Find(glob, "GAME")
+		for _, f in ipairs(files or {}) do out[#out + 1] = dir .. f end
+	end
+	return out
+end
+
+hook.Add("InitPostEntity", "RMHTTT_OwnContent", function()
 	local own = string.Trim(cv_content:GetString())
 	if own ~= "" and tonumber(own) then
 		resource.AddWorkshop(own)
+		return
 	end
+	local files = R.OwnContentFiles()
+	for _, f in ipairs(files) do resource.AddSingleFile(f) end
+	R.Log("sending %d RMH TTT content files directly (set rmh_content_workshop_id to use the workshop instead)", #files)
 end)
