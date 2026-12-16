@@ -21,7 +21,7 @@ function EVENT:Begin()
                 table.insert(plys, ply)
             end
         end
-        local ply = plys[math.random(#plys)]
+        local ply = #plys > 0 and plys[math.random(#plys)] or nil -- RMH: math.random(0) errors
 
         if IsValid(ply) then
             self:SmallNotify(ply:Nick() .. " exploded!")

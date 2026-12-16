@@ -208,6 +208,8 @@ function EVENT:GetConVars()
 end
 
 net.Receive("ReverseDemocracyPlayerVoted", function(ln, ply)
+    -- RMH: these receivers are permanent; only accept votes while the event runs
+    if not IsValid(ply) or not Randomat:IsEventActive("reversedemocracy") then return end
     for k, _ in pairs(playersvoted) do
         if k == ply then
             ply:PrintMessage(HUD_PRINTTALK, "You have already voted.")
@@ -244,6 +246,8 @@ net.Receive("ReverseDemocracyPlayerVoted", function(ln, ply)
             break
         end
     end
+
+    if num == nil then return end -- RMH: unknown name (WriteInt(nil) errored)
 
     net.Start("ReverseDemocracyPlayerVoted")
         net.WriteString(votee)

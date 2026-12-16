@@ -76,6 +76,10 @@ function EVENT:End()
 end
 
 function EVENT:Condition()
+    -- RMH: needs the Custom Roles Clown (ROLE_CLOWN is -1 when it does not exist)
+    if not Randomat:CanRoleSpawn(ROLE_CLOWN) or not ConVarExists("ttt_clown_activation_credits") then
+        return false, "The Clown role is not available"
+    end
     for _, v in ipairs(self:GetAlivePlayers()) do
         if Randomat:IsTraitorTeam(v) then
             return true

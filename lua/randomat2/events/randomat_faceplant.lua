@@ -186,10 +186,25 @@ local function ragdollPlayer(v)
 
     v.ragdoll = ragdoll
     local ragdolltime = 1.5
-    hook.Add("Think", v:Nick() .. "UnragdollTimer", function()
+    -- RMH: unique per-player hook id (Nick-based names collided with the Bad Trip event), and guard invalid player/physobj
+    local hookid = "RMH_RdmtFaceplantUnragdoll_" .. v:EntIndex()
+    v.RMHFaceplantHook = hookid
+    hook.Add("Think", hookid, function()
+        if not IsValid(v) then
+            hook.Remove("Think", hookid)
+            return
+        end
+        -- RMH: follow a replacement ragdoll (DisallowDeleting callback updates v.ragdoll)
+        if IsValid(v.ragdoll) then ragdoll = v.ragdoll end
+        if not IsValid(ragdoll) then
+            hook.Remove("Think", hookid)
+            if v.inRagdoll then unragdollPlayer(v) end
+            return
+        end
+        local physObj = ragdoll:GetPhysicsObjectNum(1)
         -- Turn a ragdoll back into a player if they have essentially stopped moving and have been a ragdoll "long enough"
-        if IsValid(ragdoll) and ragdoll:GetPhysicsObjectNum(1):GetVelocity():Length() <= 10 and (CurTime() - v.lastRagdoll) > ragdolltime then
-            hook.Remove("Think", v:Nick() .. "UnragdollTimer")
+        if IsValid(physObj) and physObj:GetVelocity():Length() <= 10 and (CurTime() - v.lastRagdoll) > ragdolltime then
+            hook.Remove("Think", hookid)
             unragdollPlayer(v)
         end
     end)
@@ -219,10 +234,11 @@ function EVENT:Begin()
 
 	self:AddHook("EntityTakeDamage", function(ent, dmginfo)
         if IsPlayer(ent) and dmginfo:IsFallDamage() then
-		ragdollsound = faceplantSounds[math.random(1, #faceplantSounds)]
+		local ragdollsound = faceplantSounds[math.random(1, #faceplantSounds)]
             for k, v in pairs( ent:GetWeapons() ) do
-				if not WEPS.GetClass(v) == "weapon_ttt_unarmed" then
-					if not (v.Kind == WEAPON_ROLE or v.Kind == WEAPON_CARRY) then
+				-- RMH: "not WEPS.GetClass(v) == ..." compared a boolean, so nothing was ever dropped
+				if IsValid(v) and WEPS.GetClass(v) ~= "weapon_ttt_unarmed" and v.AllowDrop ~= false then
+					if not ((WEAPON_ROLE and v.Kind == WEAPON_ROLE) or v.Kind == WEAPON_CARRY) then
 						ent:DropWeapon( v )
 						if ent:HasWeapon("weapon_ttt_unarmed") then
 							ent:SelectWeapon("weapon_ttt_unarmed")
@@ -261,7 +277,10 @@ function EVENT:End()
         if v.inRagdoll then
             unragdollPlayer(v)
         end
-        hook.Remove("Think", v:Nick() .. "UnragdollTimer")
+        if v.RMHFaceplantHook then
+            hook.Remove("Think", v.RMHFaceplantHook)
+            v.RMHFaceplantHook = nil
+        end
     end
 end
 

@@ -11,7 +11,9 @@ function EVENT:Begin()
     for _, v in ipairs(self:GetAlivePlayers(true)) do
         if v:GetRole() == ROLE_INFECTED then
 			v:Give("weapon_preanimator_claws") -- changed from weapon_preanimator_claws
-            timer.Create("RdmtPreanimatorNotify", 3, 1, function()
+            -- RMH: per-player timer (one shared name only told the last Infected)
+            timer.Create("RdmtPreanimatorNotify" .. v:EntIndex(), 3, 1, function()
+                if not IsValid(v) then return end
                 v:PrintMessage(HUD_PRINTTALK, "Attention, Infected:  You can use your claws to infect other players before you turn into a zombie yourself.")
                 v:PrintMessage(HUD_PRINTCENTER, "Attention, Infected:  You can use your claws to infect other players before you turn into a zombie yourself.")
             end)
@@ -22,10 +24,15 @@ end
 
 
 function EVENT:End()
-    timer.Remove("RdmtPreanimatorNotify")
+    for _, p in player.Iterator() do
+        timer.Remove("RdmtPreanimatorNotify" .. p:EntIndex())
+    end
 end
 
 function EVENT:Condition()
+    -- RMH: Town of Terror's Infected already have infecting claws, and only kills with those claws convert
+    -- (weapon_preanimator_claws kills would not infect). The event needs the Custom Roles zombie mechanics.
+    if not CR_VERSION then return false, "Needs Custom Roles zombie mechanics" end
 
     local has_infected = false
     

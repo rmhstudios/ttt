@@ -38,7 +38,7 @@ end
 
 function EVENT:Condition()
     -- Don't allow this if Loot Goblin role is disabled
-    if ROLE_LOOTGOBLIN == -1 or not GetConVar("ttt_lootgoblin_enabled"):GetBool() then
+    if not Randomat:CanRoleSpawn(ROLE_LOOTGOBLIN) then -- RMH: the convar does not exist when the role is missing
         return false
     end
 

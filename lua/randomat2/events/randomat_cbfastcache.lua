@@ -10,18 +10,20 @@ function EVENT:Begin()
 
 		local target_event = "huntingseason"
 		timer.Simple(5, function()
+			if GetRoundState() ~= ROUND_ACTIVE then return end -- RMH: do not start events after the round ended
 			Randomat:TriggerEvent(target_event, self.owner)
 		end)
 		
 		local target_event = "randomdrops"
 		timer.Simple(10.5, function()
+			if GetRoundState() ~= ROUND_ACTIVE then return end -- RMH: do not start events after the round ended
 			Randomat:TriggerEvent(target_event, self.owner)
 		end)
 		
 end
 
 function EVENT:Condition()
-    if ROLE_LOOTGOBLIN == -1 or not GetConVar("ttt_lootgoblin_enabled"):GetBool() then
+    if not Randomat:CanRoleSpawn(ROLE_LOOTGOBLIN) then -- RMH: the convar does not exist when the role is missing
         return false
     end
 

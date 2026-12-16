@@ -92,11 +92,12 @@ function EVENT:Condition()
     -- Don't run this if there is a Vampire because they won't be able to use their fangs
     for _, v in ipairs(self:GetAlivePlayers()) do
         if v:GetRole() == ROLE_VAMPIRE then
-            return false
+            -- RMH: the reason string was returned on the success path instead of here
+            return false, "There is a vampire in the round, which would prevent them from using their fangs"
         end
     end
 
-    return true, "There is a vampire in the round, which would prevent them from using their fangs"
+    return true
 end
 
 function EVENT:GetConVars()

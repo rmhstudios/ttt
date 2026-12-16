@@ -36,9 +36,20 @@ function EVENT:Begin()
    for _, ply in ipairs(self:GetAlivePlayers()) do
 		local randomColour = colours[math.random(1, #colours)]
 		ply:SetColor(randomColour)
+		ply.RMHRdmtRainbow = true
 		-- local randomColour = colours[math.random(1, #colours)] 
 		-- ply:SetWeaponColor(randomColour) --this spits out errors, god knows why
    end
 end   
+
+-- RMH: player colours used to persist into the next round
+function EVENT:End()
+    for _, ply in player.Iterator() do
+        if ply.RMHRdmtRainbow then
+            ply:SetColor(COLOR_WHITE)
+            ply.RMHRdmtRainbow = nil
+        end
+    end
+end
 
 Randomat:register(EVENT)

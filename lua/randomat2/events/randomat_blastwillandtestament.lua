@@ -15,7 +15,9 @@ function EVENT:Begin()
             local weaponinfo = weapons.GetStored(weaponclass)
             if weaponinfo and weaponinfo.Base == "weapon_tttbasegrenade" then --find weapons that use the ttt grenade base
                 -- Get the live grenade projectile name from the weapon's class
-                local grenade_projectile_name = weaponinfo:GetGrenadeName()
+                -- RMH: the stored SWEP table has no base-class methods; ask the weapon entity
+                local grenade_projectile_name = weapon.GetGrenadeName and weapon:GetGrenadeName()
+                if not isstring(grenade_projectile_name) then continue end
                 -- Spawn live grenade projectile
                 local grenade_projectile = ents.Create(grenade_projectile_name)
 				
@@ -30,7 +32,7 @@ function EVENT:Begin()
                     grenade_projectile:Spawn()
 					grenade_projectile:PhysWake()
 					
-					local fusetime = weaponinfo.detonate_timer
+					local fusetime = weapon.detonate_timer or weaponinfo.detonate_timer
 					if not fusetime then
 						fusetime = 5
 					end

@@ -28,6 +28,7 @@ function EVENT:Begin()
 
     -- Set this as a glitch round so role assignment logic behaves correctly
     SetGlobalBool("ttt_glitch_round", true)
+    self.RMHGlitchRound = true
 
     local players = self:GetAlivePlayers(true)
     local tcount = math.ceil(#players * (GetConVar("randomat_glitch_traitor_pct"):GetInt()/100))
@@ -94,7 +95,20 @@ function EVENT:GiveWep(ply)
         end)
 end
 
+function EVENT:End()
+    -- RMH: the glitch-round flag was never cleared and leaked into later rounds
+    if self.RMHGlitchRound then
+        self.RMHGlitchRound = nil
+        SetGlobalBool("ttt_glitch_round", false)
+    end
+end
+
 function EVENT:Condition()
+    -- RMH: without a Glitch role (missing roles are -1) SetRole is a no-op and the event would do nothing useful
+    if not ROLE_GLITCH or ROLE_GLITCH < 0 then
+        return false, "The Glitch role does not exist"
+    end
+
     local min_traitors = GetConVar("randomat_glitch_min_traitors"):GetInt()
     if min_traitors <= 0 then return true end
 

@@ -21,6 +21,8 @@ net.Receive("RdmtHedgeBetsBegin", function()
     betframe:ShowCloseButton(false)
     betframe:SetVisible(true)
     betframe:SetDeleteOnClose(true)
+    -- RMH: RMH theme styling (no-op without RMHTTT.Theme)
+    if Randomat.RMHStyleFrame then Randomat:RMHStyleFrame(betframe) end
 
     --Player List
     local list = vgui.Create("DListView", betframe)

@@ -16,33 +16,40 @@ function EVENT:Begin()
 	local duration = GetConVar("randomat_nastysideeffect_blindtime"):GetInt()
 
     for _, v in ipairs(self:GetAlivePlayers()) do
-        playerhealth[v:GetName()] = v:Health()
+        playerhealth[v:SteamID64() or v:GetName()] = v:Health()
     end
 
+    -- RMH: per-player blind timers (one shared timer name left earlier players blind forever), no nil compare
+    -- for untracked players, no per-tick table allocation, and the blind state is cleared in End
     self:AddHook("Think", function()
-        for _, v in ipairs(self:GetAlivePlayers()) do
-            local playername = v:GetName()
-            if v:Health() > playerhealth[playername] then
-				----blind the player
+        for _, v in player.Iterator() do
+            if not v:Alive() or v:IsSpec() then continue end
+            local playername = v:SteamID64() or v:GetName()
+            local hp = v:Health()
+            if playerhealth[playername] ~= nil and hp > playerhealth[playername] then
 				v:PrintMessage(HUD_PRINTCENTER, "What was in that stuff?  Healing has blinded you for " .. duration .. " seconds.")
 				v:SetNWBool("blindedbyhealing", true)
 					net.Start("nastysideeffecteventactive")
 					net.Broadcast()
-				----then unblind	
-				timer.Create("NastysideeffectBlindTimer", duration, 1, function()
+
+				timer.Create("NastysideeffectBlindTimer" .. v:EntIndex(), duration, 1, function()
+					if not IsValid(v) then return end
 					v:SetNWBool("blindedbyhealing", false)
 						net.Start("nastysideeffecteventactive")
 						net.Broadcast()
 				end)
-				--------------------			
             end
-            playerhealth[playername] = v:Health()
-            
+            playerhealth[playername] = hp
         end
     end)
 end
 
 function EVENT:End()
+    for _, v in player.Iterator() do
+        timer.Remove("NastysideeffectBlindTimer" .. v:EntIndex())
+        if v:GetNWBool("blindedbyhealing", false) then v:SetNWBool("blindedbyhealing", false) end
+    end
+    table.Empty(playerhealth)
     net.Start("nastysideeffecteventinactive")
 	net.Broadcast()
 end

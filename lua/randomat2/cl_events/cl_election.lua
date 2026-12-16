@@ -31,6 +31,8 @@ net.Receive("ElectionNominateBegin", function()
     nominateframe:ShowCloseButton(false)
     nominateframe:SetVisible(true)
     nominateframe:SetDeleteOnClose(true)
+    -- RMH: RMH theme styling (no-op without RMHTTT.Theme)
+    if Randomat.RMHStyleFrame then Randomat:RMHStyleFrame(nominateframe) end
 
     -- Player List
     local listView = vgui.Create("DListView", nominateframe)
@@ -90,6 +92,8 @@ net.Receive("ElectionVoteBegin", function()
     voteframe:ShowCloseButton(false)
     voteframe:SetVisible(true)
     voteframe:SetDeleteOnClose(true)
+    -- RMH: RMH theme styling (no-op without RMHTTT.Theme)
+    if Randomat.RMHStyleFrame then Randomat:RMHStyleFrame(voteframe) end
 
     -- Player List
     local listView = vgui.Create("DListView", voteframe)

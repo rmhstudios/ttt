@@ -1,4 +1,6 @@
-local EVENT = {}		
+local EVENT = {}
+-- RMH: shared by BeforeEventTrigger and Begin; was an accidental global
+local fakerandomatnumber = 1		
 		
 local function GetEventTitle(fakerandomatnumber)
 	local fakeRandomats = {}
@@ -25,7 +27,7 @@ local function GetEventTitle(fakerandomatnumber)
 			table.insert(fakeRandomats, fakemat7_prizefight)
 			
 			local fakemat8_nervoussystem = {"Nervous System", "When player avatars or NPCs take damage, their AI suffers highly-realistic simulated pain"} --8
-			table.insert(fakeRandomats, fakemat8_prizefight)
+			table.insert(fakeRandomats, fakemat8_nervoussystem) -- RMH: inserted an undefined global (nil)
 			
 			local fakemat9_noethicalconsumption = {"No Ethical Consumption", "All shop items bought this round were manufactured in a sweatshop"} --9
 			table.insert(fakeRandomats, fakemat9_noethicalconsumption)
@@ -301,7 +303,7 @@ local function GetEventTitle(fakerandomatnumber)
 			table.insert(fakeRandomats, fakemat99_enough)	
 
 			local fakemat100_womens = {"Women's Randomat", "This Randomat is dedicated to the ladies"} --100
-			table.insert(fakeRandomats, fakemat100_women)		
+			table.insert(fakeRandomats, fakemat100_womens) -- RMH: typo inserted nil		
 
 			local fakemat101_fatalism = {"Fatalism", "If you are killed, you die"} --101
 			table.insert(fakeRandomats, fakemat101_fatalism)	
@@ -454,7 +456,7 @@ local function GetEventDescription(fakerandomatnumber)
 			table.insert(fakeRandomats, fakemat7_prizefight)
 			
 			local fakemat8_nervoussystem = {"Nervous System", "When player avatars or NPCs take damage, their AI suffers highly-realistic simulated pain"} --8
-			table.insert(fakeRandomats, fakemat8_prizefight)
+			table.insert(fakeRandomats, fakemat8_nervoussystem) -- RMH: inserted an undefined global (nil)
 			
 			local fakemat9_noethicalconsumption = {"No Ethical Consumption", "All shop items bought this round were manufactured in a sweatshop"} --9
 			table.insert(fakeRandomats, fakemat9_noethicalconsumption)
@@ -730,7 +732,7 @@ local function GetEventDescription(fakerandomatnumber)
 			table.insert(fakeRandomats, fakemat99_enough)	
 
 			local fakemat100_womens = {"Women's Randomat", "This Randomat is dedicated to the ladies"} --100
-			table.insert(fakeRandomats, fakemat100_women)		
+			table.insert(fakeRandomats, fakemat100_womens) -- RMH: typo inserted nil		
 
 			local fakemat101_fatalism = {"Fatalism", "If you are killed, you die"} --101
 			table.insert(fakeRandomats, fakemat101_fatalism)				
@@ -894,7 +896,7 @@ function EVENT:BeforeEventTrigger(ply, options, ...)
 			table.insert(fakeRandomats, fakemat7_prizefight)
 			
 			local fakemat8_nervoussystem = {"Nervous System", "When player avatars or NPCs take damage, their AI suffers highly-realistic simulated pain"} --8
-			table.insert(fakeRandomats, fakemat8_prizefight)
+			table.insert(fakeRandomats, fakemat8_nervoussystem) -- RMH: inserted an undefined global (nil)
 			
 			local fakemat9_noethicalconsumption = {"No Ethical Consumption", "All shop items bought this round were manufactured in a sweatshop"} --9
 			table.insert(fakeRandomats, fakemat9_noethicalconsumption)
@@ -1170,7 +1172,7 @@ function EVENT:BeforeEventTrigger(ply, options, ...)
 			table.insert(fakeRandomats, fakemat99_enough)	
 
 			local fakemat100_womens = {"Women's Randomat", "This Randomat is dedicated to the ladies"} --100
-			table.insert(fakeRandomats, fakemat100_women)	
+			table.insert(fakeRandomats, fakemat100_womens) -- RMH: typo inserted nil	
 
 			local fakemat101_fatalism = {"Fatalism", "If you are killed, you die"} --101
 			table.insert(fakeRandomats, fakemat101_fatalism)	

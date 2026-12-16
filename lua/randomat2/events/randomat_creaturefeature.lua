@@ -16,7 +16,8 @@ function EVENT:Begin(duration)
 	local enabled_monster_roles = {}
 	for _, r in ipairs(monster_roles) do
 		local rolestring = ROLE_STRINGS_RAW[r]
-		if DEFAULT_ROLES[r] or GetConVar("ttt_" .. rolestring .. "_enabled"):GetBool() then
+		-- RMH: CanRoleSpawn also works when the role has no "enabled" convar
+		if DEFAULT_ROLES[r] or Randomat:CanRoleSpawn(r) then
 			table.insert(enabled_monster_roles, r)
 		end
 	end
@@ -41,7 +42,7 @@ local hasinnocents = 0
 local haspotentialmonsters = 0
 
    for _, v in ipairs(self:GetAlivePlayers()) do
-        if Randomat:IsInnocentTeam(v) or Randomat:IsDetectveTeam(v) then
+        if Randomat:IsInnocentTeam(v) or Randomat:IsDetectiveTeam(v) then -- RMH: typo IsDetectveTeam
             hasinnocents = (hasinnocents + 1)
         end
     end
@@ -56,7 +57,7 @@ local haspotentialmonsters = 0
 	local cond_enabled_monster_roles = {}
 	for _, r in ipairs(cond_monster_roles) do
 		local rolestring = ROLE_STRINGS_RAW[r]
-		if DEFAULT_ROLES[r] or GetConVar("ttt_" .. rolestring .. "_enabled"):GetBool() then
+		if DEFAULT_ROLES[r] or Randomat:CanRoleSpawn(r) then -- RMH
 			table.insert(cond_enabled_monster_roles, r)
 		end
 	end

@@ -158,7 +158,7 @@ function EVENT:Begin()
     if #pvpModifiers > 0 then
         local chosenModifier = pvpModifiers[math.random(#pvpModifiers)]
         timer.Simple(5, function()
-            if Randomat and chosenModifier then
+            if Randomat and chosenModifier and GetRoundState() == ROUND_ACTIVE then -- RMH: round may have ended
                 Randomat:TriggerEvent(chosenModifier, self.owner)
             end
         end)

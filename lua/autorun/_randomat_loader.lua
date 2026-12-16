@@ -24,6 +24,17 @@ local function AddClient(fil)
     if CLIENT then include(fil) end
 end
 
+-- RMH: Custom Roles compatibility shim (CR role tables, ROLE_* defaults, player meta) - must load before anything else
+AddClient("randomat2/rmh_cr_compat.lua")
+AddServer("randomat2/rmh_cr_compat.lua")
+
+-- RMH: the admin console commands below had no permission check, so any client could run them
+function Randomat:RMHCanAdmin(ply)
+    if not IsValid(ply) then return true end
+    if RMHTTT and RMHTTT.CanConfigure and RMHTTT.CanConfigure(ply) then return true end
+    return ply:IsAdmin()
+end
+
 local auto = CreateConVar("ttt_randomat_auto", 0, FCVAR_REPLICATED, "Whether the Randomat should automatically trigger on round start.")
 CreateConVar("ttt_randomat_allow_client_list", 1, FCVAR_REPLICATED, "Whether to allow the client to view the list of active events.")
 
@@ -31,22 +42,28 @@ if SERVER then
     resource.AddWorkshop("2055805086")
 
     concommand.Add("ttt_randomat_disableall", function(ply, cc, arg)
+        if not Randomat:RMHCanAdmin(ply) then return end
         for _, v in pairs(Randomat.Events) do
-            GetConVar("ttt_randomat_" .. v.Id):SetBool(false)
+            local cv = GetConVar("ttt_randomat_" .. v.Id)
+            if cv then cv:SetBool(false) end
         end
         CallHook("TTTRandomatCommand", nil, ply, cc, arg)
     end)
 
     concommand.Add("ttt_randomat_enableall", function(ply, cc, arg)
+        if not Randomat:RMHCanAdmin(ply) then return end
         for _, v in pairs(Randomat.Events) do
-            GetConVar("ttt_randomat_" .. v.Id):SetBool(true)
+            local cv = GetConVar("ttt_randomat_" .. v.Id)
+            if cv then cv:SetBool(true) end
         end
         CallHook("TTTRandomatCommand", nil, ply, cc, arg)
     end)
 
     concommand.Add("ttt_randomat_resetweights", function(ply, cc, arg)
+        if not Randomat:RMHCanAdmin(ply) then return end
         for _, v in pairs(Randomat.Events) do
-            GetConVar("ttt_randomat_" .. v.Id .. "_weight"):SetInt(-1)
+            local cv = GetConVar("ttt_randomat_" .. v.Id .. "_weight")
+            if cv then cv:SetInt(-1) end
         end
         CallHook("TTTRandomatCommand", nil, ply, cc, arg)
     end)
@@ -152,7 +169,9 @@ if SERVER then
             GetConVarValues(convars, evt.ConVars)
 
             -- And just in case, get the ones defined for ULX too
-            local sliders, checks, textboxes = evt:GetConVars()
+            -- RMH: one broken GetConVars must not stop every other convar from being saved
+            local ok, sliders, checks, textboxes = pcall(evt.GetConVars, evt)
+            if not ok then sliders, checks, textboxes = nil, nil, nil end
             GetConVarValues(convars, sliders, "randomat_" .. evt.id .. "_")
             GetConVarValues(convars, checks, "randomat_" .. evt.id .. "_")
             GetConVarValues(convars, textboxes, "randomat_" .. evt.id .. "_")
@@ -169,6 +188,8 @@ AddServer("randomat2/randomat_base.lua")
 AddServer("randomat2/randomat_shared.lua")
 AddClient("randomat2/randomat_shared.lua")
 AddClient("randomat2/cl_randomat_base.lua")
+-- RMH: optional RMH theme styling helpers for the notification and event UIs (no-op without RMHTTT.Theme)
+AddClient("randomat2/rmh_cl_theme.lua")
 AddClient("randomat2/cl_message.lua")
 
 local files, _ = file.Find("randomat2/events/*.lua", "LUA")

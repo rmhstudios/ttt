@@ -35,10 +35,11 @@ function EVENT:Begin()
             self:SmallNotify("Roles will be revealed in 10 seconds!")
         elseif x == smoketime then
             for _, ply in ipairs(self:GetAlivePlayers(true)) do
-				local roleColor = Randomat:GetRoleColor(ply)
+				local roleColor = Randomat:GetRoleColor(ply) or COLOR_WHITE -- RMH: unknown role colour
 				ply:SetNWVector("RdmtAgendaPartySmokeColor", Vector(roleColor.r, roleColor.g, roleColor.b))
 				ply:SetNWBool("RdmtAgendaPartySmokeEnabled", true)
 				timer.Simple(5, function()
+					if not IsValid(ply) then return end -- RMH
 					ply:SetNWBool("RdmtAgendaPartySmokeEnabled", false)
 				end)
 			end
@@ -50,8 +51,9 @@ end
 function EVENT:End()
     for _, v in ipairs(self:GetPlayers()) do
         v:SetNWBool("RdmtAgendaPartySmokeEnabled", false)
-        v:SetNWVector("RdmtAgendaPartySmokeColor", nil)
+        v:SetNWVector("RdmtAgendaPartySmokeColor", vector_origin) -- RMH: SetNWVector(nil) errors
     end
+    timer.Remove("RandomatRoleSmoke") -- RMH: the countdown kept running into the next round
 
     net.Start("RdmtAgendaRevealPartyEnd")
     net.Broadcast()

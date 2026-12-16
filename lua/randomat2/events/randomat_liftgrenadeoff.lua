@@ -35,6 +35,14 @@ function EVENT:End()
     originalLiftSpeed = nil
 end
 
+-- RMH: the lift speed convar is archived; put it back if the server shuts down or changes map mid-event
+hook.Add("ShutDown", "RMH_LiftGrenadeOffRestore", function()
+    local liftConVar = GetConVar("ttt_liftgrenade_liftspeed")
+    if liftConVar and originalLiftSpeed ~= nil then
+        liftConVar:SetFloat(originalLiftSpeed)
+    end
+end)
+
 function EVENT:Condition()
     return ConVarExists("ttt_liftgrenade_liftspeed")
 end

@@ -211,6 +211,8 @@ function Randomat:AddEventToHistory(event)
 end
 
 concommand.Add("ttt_randomat_clearhistory", function(ply, cc, arg)
+    -- RMH: these commands had no permission check (FCVAR_SERVER_CAN_EXECUTE does not restrict clients)
+    if not Randomat:RMHCanAdmin(ply) then return end
     table.Empty(Randomat.EventHistory)
     SaveEventHistory()
     CallHook("TTTRandomatCommand", nil, ply, cc, arg)
@@ -296,11 +298,24 @@ local function TriggerEvent(event, ply, options, ...)
     event.Owner = owner
     event.Silent = silent
     event.StartTime = CurTime()
-    event:Begin(...)
+    -- RMH: an error in Begin used to leave a half-started event running and abort the caller (round start hook,
+    -- "choose" vote, ...). Log it, end the event cleanly and carry on.
+    local begin_ok, begin_err = pcall(event.Begin, event, ...)
+    if not begin_ok then
+        ErrorNoHalt("WARNING: Randomat event '" .. event.Id .. "' caused an error when it was being started:\n", begin_err, "\n")
+        for idx = #Randomat.ActiveEvents, 1, -1 do
+            if Randomat.ActiveEvents[idx] == event then
+                table.remove(Randomat.ActiveEvents, idx)
+                break
+            end
+        end
+        EndEvent(event)
+        return
+    end
 
     -- Run this after the "Begin" so we have the latest title and description
     local title = Randomat:GetEventTitle(event)
-    local message = "[RANDOMAT] Event '" .. title .. "' (" .. event.Id .. ") started by " .. owner:Nick()
+    local message = "[RANDOMAT] Event '" .. title .. "' (" .. event.Id .. ") started by " .. (IsValid(owner) and owner:Nick() or "the server")
     Randomat:LogEvent(message)
     MsgN(message)
 
@@ -503,11 +518,18 @@ function Randomat:CanEventRun(event, ignore_history)
 
     if not event:Enabled() then return false, "Not enabled" end
 
-    can_run, reason = event:Condition()
+    -- RMH: a Condition() that errors (e.g. on a missing CR role) must not break random event selection
+    local cond_ok
+    cond_ok, can_run, reason = pcall(event.Condition, event)
+    if not cond_ok then
+        ErrorNoHalt("WARNING: Randomat event '" .. tostring(event.Id) .. "' Condition() errored: " .. tostring(can_run) .. "\n")
+        return false, "Condition errored"
+    end
     if not can_run then return false, reason or "Condition not fulfilled" end
 
     -- Check there are enough players
-    local min_players = GetConVar("ttt_randomat_" .. event.Id .. "_min_players"):GetInt()
+    local min_players_cvar = GetConVar("ttt_randomat_" .. event.Id .. "_min_players")
+    local min_players = min_players_cvar and min_players_cvar:GetInt() or 0
     local player_count = player.GetCount()
     if min_players > 0 and player_count < min_players then return false, "Not enough players (" .. player_count .. " vs. " .. min_players .. " required)" end
 
@@ -571,13 +593,19 @@ function Randomat:CanEventRun(event, ignore_history)
     return true
 end
 
+-- RMH: rewritten. The old version picked from every event and retried with "while not CanEventRun" which
+-- could spin forever (weight 0 on all runnable events) and called math.random(0) on an empty list.
+-- Now the weighted list is built from runnable events only.
 local function GetRandomWeightedEvent(events, can_run)
     local weighted_events = {}
+    local runnable = {}
+    local default_weight = GetConVar("ttt_randomat_event_weight"):GetInt()
     for id, event in pairs(events) do
         if can_run and not can_run(event) then continue end
+        TableInsert(runnable, id)
 
-        local weight = GetConVar("ttt_randomat_" .. id .. "_weight"):GetInt()
-        local default_weight = GetConVar("ttt_randomat_event_weight"):GetInt()
+        local weight_cvar = GetConVar("ttt_randomat_" .. id .. "_weight")
+        local weight = weight_cvar and weight_cvar:GetInt() or -1
         -- Use the default if the per-event weight is invalid
         if weight < 0 then
             weight = default_weight
@@ -587,35 +615,28 @@ local function GetRandomWeightedEvent(events, can_run)
         end
     end
 
+    -- Every runnable event has weight 0: pick uniformly instead of not at all
+    if #weighted_events == 0 then
+        weighted_events = runnable
+    end
+    if #weighted_events == 0 then return nil end
+
     -- Randomize the weighted list
     table.Shuffle(weighted_events)
 
     -- Then get a random index from the random list for more randomness
-    local count = table.Count(weighted_events)
-    local idx = math.random(count)
-    local key = weighted_events[idx]
-
+    local key = weighted_events[math.random(#weighted_events)]
     return events[key]
 end
 
 function Randomat:GetRandomEvent(skip_history, can_run)
     local events = Randomat.Events
+    local event = GetRandomWeightedEvent(events, function(evt)
+        return Randomat:CanEventRun(evt) and ((not can_run) or can_run(evt))
+    end)
 
-    local found = false
-    for _, v in pairs(events) do
-        if Randomat:CanEventRun(v) and ((not can_run) or can_run(v)) then
-            found = true
-            break
-        end
-    end
-
-    if not found then
+    if not event then
         error("Could not find valid event, consider enabling more")
-    end
-
-    local event = GetRandomWeightedEvent(events, can_run)
-    while not Randomat:CanEventRun(event) do
-        event = GetRandomWeightedEvent(events, can_run)
     end
 
     -- Only add randomly selected events to the history so specifically-triggered events don't get tracked
@@ -850,6 +871,13 @@ end
 
 -- Players
 
+-- RMH: CR gives non-playing spectators ROLE_NONE (-1). In vanilla TTT ROLE_NONE == ROLE_INNOCENT, so the old
+-- "role ~= ROLE_NONE" test dropped every dead innocent. Outside CR, exclude forced spectators instead.
+local function IsDeadPlayer(ply)
+    if CR_VERSION then return ply:GetRole() ~= ROLE_NONE end
+    return not (ply.GetForceSpec and ply:GetForceSpec())
+end
+
 function Randomat:GetPlayers(shuffle, alive_only, dead_only, dead_includes_spec)
     local plys = {}
     -- Optimize this to get the full raw list if both alive and dead should be included
@@ -863,7 +891,7 @@ function Randomat:GetPlayers(shuffle, alive_only, dead_only, dead_includes_spec)
             -- Alive and non-spec
                 (alive_only and (ply:Alive() and not ply:IsSpec())) or
             -- Dead but not spec unless that's enabled
-                (dead_only and (not ply:Alive() or ply:IsSpec()) and (dead_includes_spec or ply:GetRole() ~= ROLE_NONE))) then
+                (dead_only and (not ply:Alive() or ply:IsSpec()) and (dead_includes_spec or IsDeadPlayer(ply)))) then
                 TableInsert(plys, ply)
             end
         end
@@ -886,10 +914,41 @@ end
 
 -- Roles
 
+-- RMH: CRVersion() only exists in the real Custom Roles
+local function IsCRVersionAtLeast(version)
+    return CR_VERSION ~= nil and isfunction(CRVersion) and CRVersion(version)
+end
+
+-- RMH: outside CR, tell ToT/vanilla about the new role the same way ToT's own force-role command does
+local function SyncRoleNonCR(ply, old_role, role)
+    -- ToT's Serial Killer only receives its knife at round start
+    if ROLE_SERIALKILLER and ROLE_SERIALKILLER >= 0 and role == ROLE_SERIALKILLER and weapons.GetStored("weapon_sk_knife") and not ply:HasWeapon("weapon_sk_knife") then
+        ply:StripWeapon("weapon_zm_improvised")
+        ply:Give("weapon_sk_knife")
+    end
+
+    -- conversion, not a force: TTTPlayerRoleAssigned (which grants the Infected prime) is deliberately not fired
+    hook.Run("TTTPlayerRoleChanged", ply, old_role, role)
+
+    if util.NetworkStringToID("TOT_Role") ~= 0 then
+        net.Start("TOT_Role")
+        net.WriteUInt(role, 8)
+        net.Send(ply)
+    end
+
+    -- events usually change several roles at once: send one full state update next tick
+    timer.Create("RMH_RdmtRoleSync", 0, 1, function()
+        if GetRoundState() ~= ROUND_PREP then SendFullStateUpdate() end
+    end)
+end
+
 function Randomat:SetRole(ply, role, set_max_hp, scale_hp)
+    if not IsValid(ply) or type(role) ~= "number" then return end
+    -- RMH: missing CR roles are negative; never hand those out
+    if role < 0 then return end
     local old_role = ply:GetRole()
     ply:SetRole(role)
-    if old_role ~= role and not CRVersion("2.5.4") then
+    if old_role ~= role and not IsCRVersionAtLeast("2.5.4") then
         Randomat:StripRoleWeapons(ply)
         RunHook("PlayerLoadout", ply)
     end
@@ -919,6 +978,12 @@ function Randomat:SetRole(ply, role, set_max_hp, scale_hp)
         end
     end
 
+    if not CR_VERSION then
+        -- RMH: TTT_RoleChanged has no receiver outside CR and broadcasting it would leak roles
+        if old_role ~= role then SyncRoleNonCR(ply, old_role, role) end
+        return
+    end
+
     net.Start("TTT_RoleChanged")
     net.WriteString(ply:SteamID64())
     if CR_VERSION then
@@ -930,10 +995,47 @@ function Randomat:SetRole(ply, role, set_max_hp, scale_hp)
     net.Broadcast()
 end
 
+-- RMH: used by Rigor Mortis and "So That's What That Feels Like" but missing from this copy of the base
+function Randomat:IsBodyDependentRole(ply)
+    if not IsValid(ply) then return false end
+    if Randomat.RMHCompat then return Randomat.RMHCompat.IsBodyDependentRole(ply:GetRole()) end
+    return false
+end
+
+-- RMH: moves a player to the basic role of their team. Players outside the innocent/traitor teams go to
+-- "scope" ("Traitor" or "Innocent"). Returns true if the player newly joined the traitor team.
+function Randomat:SetToBasicRole(ply, scope, skip_notify)
+    if not IsValid(ply) then return false end
+    local was_traitor = Randomat:IsTraitorTeam(ply)
+    local new_role
+    if was_traitor then
+        new_role = ROLE_TRAITOR
+    elseif Randomat:IsDetectiveTeam(ply) then
+        new_role = ROLE_DETECTIVE
+    elseif Randomat:IsInnocentTeam(ply) then
+        new_role = ROLE_INNOCENT
+    elseif scope == "Innocent" then
+        new_role = ROLE_INNOCENT
+    else
+        new_role = ROLE_TRAITOR
+    end
+
+    if ply:GetRole() ~= new_role then
+        Randomat:SetRole(ply, new_role)
+        if not skip_notify then
+            Randomat:PrintMessage(ply, MSG_PRINTBOTH, "Your role has been changed to " .. Randomat:GetRoleString(new_role))
+        end
+    end
+    return new_role == ROLE_TRAITOR and not was_traitor
+end
+
 function Randomat:StripRoleWeapons(ply, skip_add_crowbar)
     if not IsValid(ply) then return end
 
-    if ply.StripRoleWeapons then
+    if not CR_VERSION and Randomat.RMHCompat then
+        -- RMH: CR and ToT role weapons
+        Randomat.RMHCompat.StripRoleWeapons(ply)
+    elseif ply.StripRoleWeapons then
         ply:StripRoleWeapons()
     else
         ply:StripWeapon("weapon_hyp_brainwash")
@@ -1337,7 +1439,7 @@ end
 local function GetRandomRoleWeapon(roles, blocklist, droppable_only)
     local tbl = {}
     for _, role in ipairs(roles) do
-        for _, i in ipairs(table.Copy(EquipmentItems[role]) or {}) do
+        for _, i in ipairs(EquipmentItems and EquipmentItems[role] and table.Copy(EquipmentItems[role]) or {}) do
             tbl[i.id] = {i, role}
         end
 
@@ -1348,7 +1450,8 @@ local function GetRandomRoleWeapon(roles, blocklist, droppable_only)
         end
     end
 
-    if #tbl == 0 then
+    -- RMH: tbl is keyed by item id / class name, so "#tbl == 0" was wrong (weapon-only lists always failed)
+    if next(tbl) == nil then
         return nil, nil, nil, nil
     end
 
@@ -1408,9 +1511,10 @@ local function GiveWep(ply, roles, blocklist, include_equipment, tracking, settr
         ply:GiveEquipmentItem(item_id)
     elseif swep_table then
         onitemgiven(nil, item.ClassName, item_role)
-        ply:Give(item.ClassName)
-        if swep_table.WasBought then
-            swep_table:WasBought(ply)
+        -- RMH: WasBought belongs to the weapon entity (vanilla calls it on the given weapon), not the stored table
+        local wep = ply:Give(item.ClassName)
+        if IsValid(wep) and wep.WasBought then
+            wep:WasBought(ply)
         end
     end
 end
@@ -1419,9 +1523,51 @@ function Randomat:GiveRandomShopItem(ply, roles, blocklist, include_equipment, g
     GiveWep(ply, roles, blocklist, include_equipment, gettrackingvar(), settrackingvar, onitemgiven, droppable_only)
 end
 
+-- RMH: "alerteventtrigger" asks a client to translate a weapon name and answer with "AlertTriggerFinal".
+-- The answer is broadcast as a notification, so only accept as many answers as requests were sent to that
+-- client, only while the event is active, and with a bounded length.
+function Randomat:RMHAlertSent(ply)
+    if not IsValid(ply) then return end
+    ply.RMHRdmtPendingAlerts = math.min((ply.RMHRdmtPendingAlerts or 0) + 1, 50)
+end
+
+function Randomat:RMHAlertTake(ply, event_id)
+    if not IsValid(ply) or not Randomat:IsEventActive(event_id) then return false end
+    local pending = ply.RMHRdmtPendingAlerts or 0
+    if pending <= 0 then return false end
+    ply.RMHRdmtPendingAlerts = pending - 1
+    return true
+end
+
+function Randomat:RMHAlertString(str)
+    str = tostring(str or "")
+    if #str > 100 then str = string.sub(str, 1, 100) end
+    return str
+end
+
+hook.Add("TTTPrepareRound", "RMH_RdmtAlertReset", function()
+    for _, p in player.Iterator() do p.RMHRdmtPendingAlerts = nil end
+end)
+
 function Randomat:CallShopHooks(isequip, id, ply)
     hook.Call("TTTOrderedEquipment", GAMEMODE, ply, id, isequip, true)
     ply:AddBought(id)
+
+    -- RMH: vanilla TTT's TTT_BoughtItem reads a bool and, for items, the power-of-two exponent of the item id
+    if not CR_VERSION then
+        local is_item = isequip and true or false
+        local bits = is_item and util.BitsRequired(math.log(EQUIP_MAX) / math.log(2))
+        local exponent = is_item and math.Round(math.log(id) / math.log(2))
+        net.Start("TTT_BoughtItem")
+        net.WriteBool(is_item)
+        if is_item then
+            net.WriteUInt(exponent, bits)
+        else
+            net.WriteString(id)
+        end
+        net.Send(ply)
+        return
+    end
 
     net.Start("TTT_BoughtItem")
     -- Not a boolean so we can't write it directly
@@ -1595,6 +1741,39 @@ end
 
 -- Hooks
 
+-- RMH: Town of Terror's TTTCheckForWin hook ("TOTCheckForWin") always returns a result, and hook order is
+-- arbitrary, so an event's win override (e.g. Defuse Mode) could be ignored. While an event has a
+-- TTTCheckForWin hook, ToT's hook is wrapped so event overrides are asked first; the original function is
+-- put back when the last override is removed.
+local win_overrides = {}
+local tot_win_original = nil
+local function RMHWinWrapper(...)
+    for _, fn in pairs(win_overrides) do
+        local ok, res = pcall(fn, ...)
+        if not ok then
+            ErrorNoHalt("WARNING: Randomat TTTCheckForWin override errored: " .. tostring(res) .. "\n")
+        elseif res ~= nil then
+            return res
+        end
+    end
+    if tot_win_original then return tot_win_original(...) end
+end
+
+local function UpdateWinWrapper()
+    if CR_VERSION then return end
+    local hooks = hook.GetTable().TTTCheckForWin
+    local current = hooks and hooks.TOTCheckForWin
+    if next(win_overrides) ~= nil then
+        if current and current ~= RMHWinWrapper then
+            tot_win_original = current
+            hook.Add("TTTCheckForWin", "TOTCheckForWin", RMHWinWrapper)
+        end
+    elseif current == RMHWinWrapper then
+        hook.Add("TTTCheckForWin", "TOTCheckForWin", tot_win_original)
+        tot_win_original = nil
+    end
+end
+
 function randomat_meta:AddHook(hooktype, callbackfunc, suffix)
     callbackfunc = callbackfunc or self[hooktype]
 
@@ -1603,6 +1782,10 @@ function randomat_meta:AddHook(hooktype, callbackfunc, suffix)
         id = id .. ":" .. suffix
     end
     hook.Add(hooktype, id, callbackfunc)
+    if hooktype == "TTTCheckForWin" then
+        win_overrides[id] = callbackfunc
+        UpdateWinWrapper()
+    end
 
     self.Hooks = self.Hooks or {}
 
@@ -1617,6 +1800,10 @@ function randomat_meta:RemoveHook(hooktype, suffix)
     for idx, ahook in ipairs(self.Hooks or {}) do
         if ahook[1] == hooktype and ahook[2] == id then
             hook.Remove(ahook[1], ahook[2])
+            if win_overrides[id] then
+                win_overrides[id] = nil
+                UpdateWinWrapper()
+            end
             table.remove(self.Hooks, idx)
             return
         end
@@ -1628,6 +1815,10 @@ function randomat_meta:CleanUpHooks()
 
     for _, ahook in ipairs(self.Hooks) do
         hook.Remove(ahook[1], ahook[2])
+        if win_overrides[ahook[2]] then
+            win_overrides[ahook[2]] = nil
+            UpdateWinWrapper()
+        end
     end
 
     table.Empty(self.Hooks)
@@ -1750,6 +1941,16 @@ function randomat_meta:SwapWeapons(ply, weapon_list)
     local old_unarmed = ply:GetWeapon("weapon_ttt_unarmed")
     local old_carry = ply:GetWeapon("weapon_zm_carry")
     local old_improvised = ply:GetWeapon("weapon_zm_improvised")
+    -- RMH: keep ToT role weapons (Infected claws, Serial Killer knife, Jester stick) across the swap
+    local tot_role_weapons = {}
+    if not new_cr and Randomat.RMHCompat then
+        for _, cls in ipairs(Randomat.RMHCompat.ROLE_WEAPONS) do
+            if ply:HasWeapon(cls) and weapons.GetStored(cls) then
+                TableInsert(tot_role_weapons, cls)
+            end
+        end
+    end
+    local function PAP(wep) return IsValid(wep) and wep.PAPUpgrade or nil end
     self:HandleWeaponAddAndSelect(ply, function()
         ply:StripWeapons()
         -- Reset FOV to unscope
@@ -1757,7 +1958,10 @@ function randomat_meta:SwapWeapons(ply, weapon_list)
 
         -- Have roles keep their special weapons if we're not already tracking them in the role_weapons table
         if not new_cr then
-            if ply:GetRole() == ROLE_ZOMBIE then
+            for _, cls in ipairs(tot_role_weapons) do
+                ply:Give(cls)
+            end
+            if ply:GetRole() == ROLE_ZOMBIE and weapons.GetStored("weapon_zom_claws") then
                 ply:Give("weapon_zom_claws")
             elseif ply:GetRole() == ROLE_VAMPIRE then
                 ply:Give("weapon_vam_fangs")
@@ -1783,9 +1987,10 @@ function randomat_meta:SwapWeapons(ply, weapon_list)
 
         -- Make sure everyone has these weapons
         -- Roles that shouldn't, like the non-prime Zombie, won't be able to pick them up anyway
-        self:HandleWeaponPAP(ply:Give("weapon_ttt_unarmed"), old_unarmed.PAPUpgrade)
-        self:HandleWeaponPAP(ply:Give("weapon_zm_carry"), old_carry.PAPUpgrade)
-        self:HandleWeaponPAP(ply:Give("weapon_zm_improvised"), old_improvised.PAPUpgrade)
+        -- RMH: the player may not have had these (NULL entity)
+        self:HandleWeaponPAP(ply:Give("weapon_ttt_unarmed"), PAP(old_unarmed))
+        self:HandleWeaponPAP(ply:Give("weapon_zm_carry"), PAP(old_carry))
+        self:HandleWeaponPAP(ply:Give("weapon_zm_improvised"), PAP(old_improvised))
 
         -- Handle inventory weapons last to make sure the roles get their specials
         for _, v in ipairs(weapon_list) do
@@ -1867,8 +2072,8 @@ end
 -- Misc.
 
 function randomat_meta:NotifyTeamChange(newMembers, roleTeam)
-    -- This method only works with CR for TTT
-    if not CR_VERSION then return end
+    -- This method only works with CR for TTT (RMH: or with the CR compatibility shim)
+    if not CR_VERSION and not (Randomat.RMHCompat and Randomat.RMHCompat.Installed) then return end
     if #newMembers <= 0 then return end
 
     local members = Randomat:GetPlayerNameListString(newMembers, true)
@@ -1943,6 +2148,7 @@ local function ClearAutoComplete(cmd, args)
 end
 
 concommand.Add("ttt_randomat_clearevent", function(ply, cc, arg)
+    if not Randomat:RMHCanAdmin(ply) then return end -- RMH
     local cmd = arg[1]
     if not cmd or #cmd == 0 then
         ErrorNoHalt("Required 'ID' parameter not provided")
@@ -1953,6 +2159,7 @@ concommand.Add("ttt_randomat_clearevent", function(ply, cc, arg)
 end, ClearAutoComplete, "Clears a specific randomat active event", FCVAR_SERVER_CAN_EXECUTE)
 
 concommand.Add("ttt_randomat_clearevents", function(ply, cc, arg)
+    if not Randomat:RMHCanAdmin(ply) then return end -- RMH
     Randomat:EndActiveEvents()
     CallHook("TTTRandomatCommand", nil, ply, cc, arg)
 end, nil, "Clears all active events", FCVAR_SERVER_CAN_EXECUTE)
@@ -1969,16 +2176,19 @@ local function TriggerAutoComplete(cmd, args)
 end
 
 concommand.Add("ttt_randomat_safetrigger", function(ply, cc, arg)
+    if not Randomat:RMHCanAdmin(ply) then return end -- RMH
     Randomat:SafeTriggerEvent(arg[1], nil, true)
     CallHook("TTTRandomatCommand", nil, ply, cc, arg)
 end, TriggerAutoComplete, "Triggers a specific randomat event with conditions", FCVAR_SERVER_CAN_EXECUTE)
 
 concommand.Add("ttt_randomat_trigger", function(ply, cc, arg)
+    if not Randomat:RMHCanAdmin(ply) then return end -- RMH
     Randomat:TriggerEvent(arg[1], nil)
     CallHook("TTTRandomatCommand", nil, ply, cc, arg)
 end, TriggerAutoComplete, "Triggers a specific randomat event without conditions", FCVAR_SERVER_CAN_EXECUTE)
 
 concommand.Add("ttt_randomat_triggerrandom", function(ply, cc, arg)
+    if not Randomat:RMHCanAdmin(ply) then return end -- RMH
     local rdmply = Randomat:GetValidPlayer(nil)
     Randomat:TriggerRandomEvent(rdmply)
     CallHook("TTTRandomatCommand", nil, ply, cc, arg)

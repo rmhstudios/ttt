@@ -47,14 +47,15 @@ function EVENT:Begin()
 
     self:AddHook("PlayerDeath", function(victim, entity, killer)
         if not IsValid(victim) then return end
-        timer.Remove(victim:GetName() .. "RdmtCakeDamageTimer")
+        -- RMH: timer is keyed by entity index now (see ttt_randomat_cake)
+        timer.Remove("RdmtCakeDamageTimer_" .. victim:EntIndex())
     end)
 end
 
 function EVENT:End()
     timer.Remove("RdmtCakeSpawnTimer")
-    for _, ply in player.Iterator() do
-        timer.Remove(ply:GetName() .. "RdmtCakeDamageTimer")
+    for i = 1, game.MaxPlayers() do
+        timer.Remove("RdmtCakeDamageTimer_" .. i)
     end
 end
 

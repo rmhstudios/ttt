@@ -17,6 +17,8 @@ function EVENT:Begin()
 end
 
 function EVENT:Condition()
+	-- RMH: needs the Mad Radar addon's equipment items (EQUIP_MAD_RADAR / EQUIP_MAD_DEATHRADAR)
+	if not EQUIP_MAD_RADAR or not EQUIP_MAD_DEATHRADAR then return false, "Mad radar equipment is not installed" end
 	local numberofdetectives = 0
     for _, v in ipairs(self:GetAlivePlayers()) do
         if Randomat:IsDetectiveLike(v) then 

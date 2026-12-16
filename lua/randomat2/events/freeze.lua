@@ -44,6 +44,7 @@ function EVENT:Begin()
                 v:Freeze(true)
                 v.isFrozen = true
                 timer.Simple(GetConVar("randomat_freeze_duration"):GetInt(), function()
+                    if not IsValid(v) then return end -- RMH
                     v:Freeze(false)
                     v.isFrozen = false
                 end)
@@ -61,6 +62,13 @@ end
 
 function EVENT:End()
     timer.Remove("RdmtFreezeTimer")
+    -- RMH: players frozen when the round ended stayed frozen and immune into the next round
+    for _, v in player.Iterator() do
+        if v.isFrozen then
+            v:Freeze(false)
+            v.isFrozen = false
+        end
+    end
 end
 
 function EVENT:GetConVars()

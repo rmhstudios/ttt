@@ -18,6 +18,8 @@ function EVENT:Begin()
     voteframe:ShowCloseButton(false)
     voteframe:SetVisible(true)
     voteframe:SetDeleteOnClose(true)
+    -- RMH: RMH theme styling (no-op without RMHTTT.Theme)
+    if Randomat.RMHStyleFrame then Randomat:RMHStyleFrame(voteframe) end
 
     --Player List
     local list = vgui.Create("DListView", voteframe)

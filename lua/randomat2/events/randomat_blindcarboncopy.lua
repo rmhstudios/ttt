@@ -40,11 +40,11 @@ function EVENT:Begin()
 					-- print("gave item to")
 					-- print(p)
                 else
-                    p:Give(item)
+                    local wep = p:Give(item) -- RMH: item is a class name; WasBought lives on the weapon
 					-- print("gave item to")
 					-- print(p)
-                    if item.WasBought then
-                        item:WasBought(p)
+                    if IsValid(wep) and wep.WasBought then
+                        wep:WasBought(p)
                     end
                 end
 				givenonealready = true

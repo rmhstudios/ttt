@@ -27,9 +27,21 @@ local function GetEventDescription()
     return "A random vanilla " .. Randomat:GetRoleString(ROLE_INNOCENT):lower() .. " is " .. action
 end
 
+-- RMH: the client answers the role choice with a net message; only the offered player may answer, once
+local upgrade_target = nil
+local function TakeChoice(ply)
+    if not IsValid(ply) or ply ~= upgrade_target or not Randomat:IsEventActive("upgrade") or not ply:Alive() then return false end
+    upgrade_target = nil
+    return true
+end
+
 local function UpdateToMerc(ply)
     Randomat:SetRole(ply, ROLE_MERCENARY)
-    if ply.SetDefaultCredits then
+    -- RMH: vanilla SetDefaultCredits gives non-traitor/detective roles nothing; use the RMH Mercenary's convar
+    local merc_credits = not CR_VERSION and GetConVar("ttt_mercenary_credits_starting")
+    if merc_credits then
+        ply:SetCredits(merc_credits:GetInt())
+    elseif ply.SetDefaultCredits then
         ply:SetDefaultCredits()
     else
         ply:SetCredits(GetConVar("ttt_mer_credits_starting"):GetInt())
@@ -49,8 +61,10 @@ function EVENT:Begin()
     for _, ply in ipairs(self:GetAlivePlayers(true)) do
         if ply:GetRole() == ROLE_INNOCENT then
             if choose then
+                upgrade_target = ply
                 -- Wait for the notification to go away first
                 timer.Create("RdmtUpgradeBegin", 5, 1, function()
+                    if not IsValid(ply) then return end
                     net.Start("RdmtUpgradeBegin")
                     net.Send(ply)
                 end)
@@ -72,11 +86,12 @@ end
 
 function EVENT:End()
     timer.Remove("RdmtUpgradeBegin")
+    upgrade_target = nil
 end
 
 function EVENT:Condition()
-    -- Don't allow this if Mercenary is disabled
-    if Randomat:CanRoleSpawn(ROLE_MERCENARY) then
+    -- Don't allow this if Mercenary is disabled (RMH: this check was inverted)
+    if not Randomat:CanRoleSpawn(ROLE_MERCENARY) then
         return false, "Mercenary is disabled, so this event cannot run"
     end
 
@@ -119,13 +134,15 @@ function EVENT:GetConVars()
 end
 
 net.Receive("RdmtPlayerChoseKiller", function(len, ply)
+    if not TakeChoice(ply) then return end -- RMH: any client could make itself a Killer at any time
     Randomat:SetRole(ply, ROLE_KILLER, false)
     SendFullStateUpdate()
 
     if ply.SetDefaultCredits then
         ply:SetDefaultCredits()
     else
-        ply:SetCredits(GetConVar("ttt_kil_credits_starting"):GetInt())
+        local kil_credits = GetConVar("ttt_kil_credits_starting")
+        if kil_credits then ply:SetCredits(kil_credits:GetInt()) end
     end
 
     -- Only run this if the version of Custom Roles with a knife exists and it is enabled
@@ -158,6 +175,7 @@ net.Receive("RdmtPlayerChoseKiller", function(len, ply)
 end)
 
 net.Receive("RdmtPlayerChoseMercenary", function(len, ply)
+    if not TakeChoice(ply) then return end -- RMH: any client could make itself a Mercenary at any time
     UpdateToMerc(ply)
 end)
 

@@ -27,7 +27,7 @@ local function SwapperfyPlayer(ply, skip_missing_corpse, pos) --when respawning 
     local body = ply.server_ragdoll or ply:GetRagdollEntity()
 	
 	
-	playerhaslreadydied = clowntablecontains(Alreadydiedonce, ply:Nick())
+	local playerhaslreadydied = clowntablecontains(Alreadydiedonce, ply:Nick())
 	if not playerhaslreadydied then --checks if player has been through this function before and already been put on the table for players who have died 
 		
 		if skip_missing_corpse and not IsValid(body) then return false end --cannot respawn them if they have no body to respawn from
@@ -37,7 +37,7 @@ local function SwapperfyPlayer(ply, skip_missing_corpse, pos) --when respawning 
 			ply:SetCredits(0)
 			Alreadydiedonce[ply:Nick()] = true --marks player as having died so this can't be repeated
 			--determine if the respawner should be a clown or a swapper
-			playerisafutureclown = clowntablecontains(Futureclowns, ply:Nick())----------------------------------------------------------------------------
+			local playerisafutureclown = clowntablecontains(Futureclowns, ply:Nick())----------------------------------------------------------------------------
 				if playerisafutureclown then --if player name is in the futureclowns list assigned at the start of the randomat...
 						ply:SetRole(ROLE_CLOWN) --..they respawn as clown..
 					else						--otherwise

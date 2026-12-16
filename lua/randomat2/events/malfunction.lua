@@ -26,7 +26,8 @@ function EVENT:Begin()
                 if wep ~= nil and wep.Primary and type(wep.Primary.Delay) == "number" and wep.Primary.Delay > 0 then
                     local dur = GetConVar("randomat_malfunction_duration"):GetFloat()
                     local repeats = math.floor(dur/wep.Primary.Delay) + 1
-                    timer.Create("RdmtMalfunctionActive", wep.Primary.Delay, repeats, function()
+                    -- RMH: per-player timer (with "affect all" only the last player's weapon malfunctioned)
+                    timer.Create("RdmtMalfunctionActive" .. ply:EntIndex(), wep.Primary.Delay, repeats, function()
                         if not IsValid(wep) then return end
                         if wep:Clip1() ~= 0 then
                             wep:PrimaryAttack()
@@ -45,6 +46,9 @@ end
 function EVENT:End()
     timer.Remove("RdmtMalfunctionMain")
     timer.Remove("RdmtMalfunctionActive")
+    for _, p in player.Iterator() do
+        timer.Remove("RdmtMalfunctionActive" .. p:EntIndex())
+    end
 end
 
 function EVENT:GetConVars()

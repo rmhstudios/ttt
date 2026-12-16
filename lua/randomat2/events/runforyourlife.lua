@@ -42,7 +42,8 @@ end
 
 function EVENT:Condition()
     -- The "TTTSprintStaminaPost" and "TTTSprintStateChange" hooks are only available in the new CR
-    if not CR_VERSION then return false, "This event is only available in the new CR" end
+    -- RMH: also available through the RMH Sprint Custom Roles hook bridge
+    if not Randomat.RMHCompat.HasSprintHooks() then return false, "Sprint hooks are not available" end
 
     -- If the enabled convar doesn't exist we assume sprint exists
     local has_sprint = not ConVarExists("ttt_sprint_enabled") or GetConVar("ttt_sprint_enabled"):GetBool()

@@ -24,7 +24,7 @@ function EVENT:Begin()
 end
 
 function EVENT:GiveWep(v)
-    Randomat:GiveRandomShopItem(v, {ROLE_TRAITOR}, blocklist, false, --check this
+    Randomat:GiveRandomShopItem(v, {ROLE_TRAITOR}, nil, false, -- RMH: "blocklist" was an undefined global
         -- gettrackingvar
         function()
             return v.pocketweptries

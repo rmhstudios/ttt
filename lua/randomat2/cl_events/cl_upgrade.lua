@@ -13,6 +13,9 @@ EVENT.End = CloseFrame
 
 Randomat:register(EVENT)
 
+-- RMH: cached instead of allocating a Color every frame in Paint
+local COLOR_FRAME_BG = Color(0, 0, 10, 200)
+
 net.Receive("RdmtUpgradeBegin", function()
     --Frame Setup
     upgradeFrame = vgui.Create("DFrame")
@@ -28,8 +31,10 @@ net.Receive("RdmtUpgradeBegin", function()
     upgradeFrame:SetDeleteOnClose(true)
     upgradeFrame:SetZPos(32767)
     upgradeFrame.Paint = function(self, w, h)
-        draw.RoundedBox(8, 0, 0, w, h, Color(0, 0, 10, 200))
+        draw.RoundedBox(8, 0, 0, w, h, COLOR_FRAME_BG)
     end
+    -- RMH: RMH theme styling (no-op without RMHTTT.Theme)
+    if Randomat.RMHStyleFrame then Randomat:RMHStyleFrame(upgradeFrame) end
 
     --Player List
     local bht = (ht-((gap*3)+25))/2
@@ -40,8 +45,10 @@ net.Receive("RdmtUpgradeBegin", function()
     btn1:SetPos(gap, gap+25)
     btn1:SetSize(bwt,bht)
     btn1:SetText(Randomat:Capitalize(Randomat:GetRoleString(ROLE_MERCENARY)))
+    -- RMH: resolve the colour once instead of every frame
+    local btn1col = Randomat:GetRoleColor(ROLE_MERCENARY) or COLOR_FRAME_BG
     btn1.Paint = function(self, w, h)
-        draw.RoundedBox(8, 0, 0, w, h, Randomat:GetRoleColor(ROLE_MERCENARY))
+        draw.RoundedBox(8, 0, 0, w, h, btn1col)
     end
     btn1.DoClick = function()
         net.Start("RdmtPlayerChoseMercenary")
@@ -55,8 +62,9 @@ net.Receive("RdmtUpgradeBegin", function()
     btn2:SetPos(gap, gap * 2 + bht + 25)
     btn2:SetSize(bwt,bht)
     btn2:SetText(Randomat:Capitalize(Randomat:GetRoleString(ROLE_KILLER)))
+    local btn2col = Randomat:GetRoleColor(ROLE_KILLER) or COLOR_FRAME_BG
     btn2.Paint = function(self, w, h)
-        draw.RoundedBox(8, 0, 0, w, h, Randomat:GetRoleColor(ROLE_KILLER))
+        draw.RoundedBox(8, 0, 0, w, h, btn2col)
     end
     btn2.DoClick = function()
         net.Start("RdmtPlayerChoseKiller")

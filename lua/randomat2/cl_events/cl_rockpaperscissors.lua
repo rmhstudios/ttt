@@ -13,6 +13,9 @@ EVENT.End = CloseFrame
 
 Randomat:register(EVENT)
 
+-- RMH: cached instead of allocating a Color every frame in Paint
+local COLOR_FRAME_BG = Color(0, 0, 10, 200)
+
 net.Receive("RockPaperScissorsEventBegin", function()
     --Frame Setup
     rockPaperScissorsFrame = vgui.Create("DFrame")
@@ -30,8 +33,10 @@ net.Receive("RockPaperScissorsEventBegin", function()
     rockPaperScissorsFrame:SetDeleteOnClose(true)
     rockPaperScissorsFrame:SetZPos(32767)
     rockPaperScissorsFrame.Paint = function(self, w, h)
-        draw.RoundedBox(8, 0, 0, w, h, Color(0, 0, 10, 200))
+        draw.RoundedBox(8, 0, 0, w, h, COLOR_FRAME_BG)
     end
+    -- RMH: RMH theme styling (no-op without RMHTTT.Theme)
+    if Randomat.RMHStyleFrame then Randomat:RMHStyleFrame(rockPaperScissorsFrame) end
 
     -- Rock
     local button_pos = side_margin + margin

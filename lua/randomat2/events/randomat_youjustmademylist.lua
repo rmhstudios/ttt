@@ -25,7 +25,7 @@ local alivePlys = self:GetAlivePlayers(true)
 		alivePlys [i]:SetHealth(100)
 		alivePlys [i]:SetMaxHealth(100)
 		
-		message2 = "You are an Innocent.  Find and kill the Assassin."
+		local message2 = "You are an Innocent.  Find and kill the Assassin."
 			timer.Simple(5, function()
 				RoleMessage(alivePlys[i], message2)
 			end)
@@ -41,7 +41,7 @@ alivePlys [1]:SetHealth(assassin_health)
 alivePlys [1]:SetMaxHealth(assassin_health)
 alivePlys [1]:SetCredits(assassin_creds)
 
-message1 = "You are the Assassin.  Eliminate all of the Innocents."
+local message1 = "You are the Assassin.  Eliminate all of the Innocents."
 timer.Simple(3, function()
 	alivePlys [1].pocketweptries = 0 ----------check this part where it calls the function to give the item
 	self:GiveWep(alivePlys [1])
@@ -57,7 +57,7 @@ SendFullStateUpdate()
 end
 
 function EVENT:GiveWep(v)
-    Randomat:GiveRandomShopItem(v, {ROLE_TRAITOR}, blocklist, false,
+    Randomat:GiveRandomShopItem(v, {ROLE_TRAITOR}, nil, false, -- RMH: "blocklist" was an undefined global
         -- gettrackingvar
         function()
             return v.pocketweptries
@@ -73,7 +73,10 @@ function EVENT:GiveWep(v)
 end
 
 function EVENT:End()
-    timer.Remove("RdmtYoujustmademylistTimer")
+    -- RMH: the timers are per player
+    for _, p in player.Iterator() do
+        timer.Remove("RdmtYoujustmademylistTimer" .. p:EntIndex())
+    end
 end
 
 function EVENT:Condition()

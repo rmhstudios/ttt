@@ -11,7 +11,9 @@ EVENT.Categories = {"stats", "item", "eventtrigger", "smallimpact"}
 function EVENT:Begin()
   
   
-	    onlybecauseblocklist = {}
+	    -- RMH: was an accidental global, and GiveWep read an undefined "blocklist" instead
+	    self.onlybecauseblocklist = {}
+	    local onlybecauseblocklist = self.onlybecauseblocklist
     for blocked_id in string.gmatch(GetConVar("randomat_onlybecause_blocklist"):GetString(), "([^,]+)") do --collect blocklist
         table.insert(onlybecauseblocklist, blocked_id:Trim())
     end
@@ -43,6 +45,7 @@ function EVENT:Begin()
 			timer.Simple(5, function()
 				self:SmallNotify("NOBODY has perfect karma? Here's your just desserts!")
 				timer.Simple(5, function()
+					if GetRoundState() ~= ROUND_ACTIVE then return end -- RMH: do not start events after the round ended
 					Randomat:TriggerEvent("bees")
 				end)
 			end)
@@ -75,7 +78,7 @@ function EVENT:Begin()
 end
 
 function EVENT:GiveWep(ply)
-    Randomat:GiveRandomShopItem(ply, Randomat:GetShopRoles(), blocklist, false,
+    Randomat:GiveRandomShopItem(ply, Randomat:GetShopRoles(), self.onlybecauseblocklist, false,
         -- gettrackingvar
         function()
             return ply.pocketweptries

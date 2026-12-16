@@ -117,6 +117,8 @@ function EVENT:Condition()
 end
 
 net.Receive("RdmtHedgeBetsPlayerBet", function(ln, ply)
+    -- RMH: these receivers are permanent; only accept votes while the event runs
+    if not IsValid(ply) or not Randomat:IsEventActive("bets") then return end
     local sid = ply:SteamID64()
     for k, v in pairs(playerswhobet) do
         if k == sid and v ~= nil then

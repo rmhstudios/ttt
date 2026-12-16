@@ -1,3 +1,11 @@
+-- RMH: colours cached at file scope instead of being allocated every HUDPaint frame
+local RMH_BAR_COLORS = {
+    border = Color(255, 255, 255), -- COLOR_WHITE is not defined yet when autorun loads this file
+    background = Color(17, 115, 135, 222),
+    fill = Color(82, 226, 255, 255)
+}
+local RMH_TITLE_COLOR = Color(0, 0, 10, 200)
+
 local EVENT = {}
 EVENT.id = "boo"
 
@@ -18,15 +26,11 @@ net.Receive("RdmtBooBegin", function()
         local progress = Randomat.Client:GetNWInt("RdmtBooPower", 0)
         local progress_percentage = progress / 100
 
-        local colors = {
-            border = COLOR_WHITE,
-            background = Color(17, 115, 135, 222),
-            fill = Color(82, 226, 255, 255)
-        }
+        local colors = RMH_BAR_COLORS
 
         Randomat:PaintBar(8, x, y, width, height, colors, progress_percentage)
 
-        draw.SimpleText("SCARE POWER", "HealthAmmo", ScrW() / 2, y,  Color(0, 0, 10, 200), TEXT_ALIGN_CENTER)
+        draw.SimpleText("SCARE POWER", "HealthAmmo", ScrW() / 2, y,  RMH_TITLE_COLOR, TEXT_ALIGN_CENTER)
         draw.SimpleText("Press JUMP to scare your target (must be spectating a player)", "TabLarge", ScrW() / 2, y - margin, COLOR_WHITE, TEXT_ALIGN_CENTER)
     end)
 end)

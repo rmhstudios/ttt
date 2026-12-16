@@ -13,6 +13,7 @@ local function RoleMessage(ply, message)
     ply:PrintMessage(HUD_PRINTTALK, message)
 
     timer.Create("RdmtTwoeggsscrambledTimer" .. ply:EntIndex(), 2, 2, function()
+        if not IsValid(ply) then return end -- RMH
         ply:PrintMessage(HUD_PRINTCENTER, message)
     end)
 end
@@ -31,9 +32,9 @@ local alivePlys = self:GetAlivePlayers(true)
 				alivePlys [i]:SetHealth(100)
 				alivePlys [i]:SetMaxHealth(100)
 				
-				message2 = "You are a Swapper.  Swap with one of the other roles to have a chance at winning."
+				local message2 = "You are a Swapper.  Swap with one of the other roles to have a chance at winning."
 					timer.Simple(5, function()
-						RoleMessage(alivePlys[i], message2)
+						if IsValid(alivePlys[i]) then RoleMessage(alivePlys[i], message2) end
 					end)
 			end
 	end
@@ -45,7 +46,7 @@ SendFullStateUpdate()
 alivePlys [1]:SetHealth(200)
 alivePlys [1]:SetMaxHealth(200)
 alivePlys [1]:SetCredits(0)
-message1 = "You are the Detective.  Kill the Traitor without killing any Swappers."
+local message1 = "You are the Detective.  Kill the Traitor without killing any Swappers."
 
 --traitor	
 self:StripRoleWeapons(alivePlys[2])
@@ -54,14 +55,14 @@ SendFullStateUpdate()
 alivePlys [2]:SetHealth(100)
 alivePlys [2]:SetMaxHealth(100)
 alivePlys [2]:SetCredits(0)
-message3 = "You are the Traitor.  Kill the Detective without killing any Swappers."
+local message3 = "You are the Traitor.  Kill the Detective without killing any Swappers."
 
 
 
 
 timer.Simple(5, function()
-  RoleMessage(alivePlys [1], message1)
-  RoleMessage(alivePlys [2], message3)  
+  if IsValid(alivePlys [1]) then RoleMessage(alivePlys [1], message1) end
+  if IsValid(alivePlys [2]) then RoleMessage(alivePlys [2], message3) end  
 end)
 
 
@@ -71,11 +72,16 @@ end
 
 
 function EVENT:End()
-    timer.Remove("RdmtTwoeggsscrambledTimer")
+    -- RMH: the timers are per player
+    for _, p in player.Iterator() do
+        timer.Remove("RdmtTwoeggsscrambledTimer" .. p:EntIndex())
+    end
 end
 
 function EVENT:Condition()
-    return ConVarExists("ttt_swapper_enabled") ---only enabled if the swapper is
+    -- RMH: needs a Detective, a Traitor and at least one Swapper; works with the RMH Swapper
+    if #self:GetAlivePlayers() < 3 then return false, "Not enough players alive" end
+    return ConVarExists("ttt_swapper_enabled") and Randomat:CanRoleSpawn(ROLE_SWAPPER) ---only enabled if the swapper is
 end
 
 Randomat:register(EVENT)

@@ -9,16 +9,19 @@ function EVENT:Begin()
 
 		local target_event = "corpsehighlight"
 		timer.Simple(5, function()
+			if GetRoundState() ~= ROUND_ACTIVE then return end -- RMH: do not start events after the round ended
 			Randomat:TriggerEvent(target_event, self.owner)
 		end)
 		
 		local target_event = "deadchat"
 		timer.Simple(10.5, function()
+			if GetRoundState() ~= ROUND_ACTIVE then return end -- RMH: do not start events after the round ended
 			Randomat:TriggerEvent(target_event, self.owner)
 		end)
 		
 		local target_event = "patientconfidentiality"
 		timer.Simple(16, function()
+			if GetRoundState() ~= ROUND_ACTIVE then return end -- RMH: do not start events after the round ended
 			Randomat:TriggerEvent(target_event, self.owner)
 		end)
 end

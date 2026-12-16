@@ -51,11 +51,14 @@ local notify_small_size = CreateClientConVar("cl_randomat_notify_small_size", "3
 local function BuildFormattedFont(bold, italic, underline, strikethrough, shadow, outline, big)
     local key = (bold and "B" or "") .. (italic and "I" or "") .. (underline and "U" or "") .. (strikethrough and "St" or "") .. (shadow and "Sh" or "") .. (outline and "O" or "") .. (big and "Big" or "Small")
     local size = big and notify_big_size:GetInt() or notify_small_size:GetInt()
-    local name = "RandomatFont_" .. (key == "" and "Normal" or key) .. size
+    -- RMH: follow the RMH UI font face (rmh_ui_font) when the RMH theme is loaded; the face is part of the name
+    -- so changing it creates a new font instead of reusing a stale one
+    local face = Randomat.RMHTheme and Randomat.RMHTheme.FontFace() or "Roboto"
+    local name = "RandomatFont_" .. (key == "" and "Normal" or key) .. size .. (face ~= "Roboto" and ("_" .. face) or "")
 
     if not createdFonts[name] then
         SurfaceCreateFont(name, {
-            font = "Roboto",
+            font = face,
             size = size,
             weight = bold and 700 or 500,
             italic = italic or false,
@@ -375,6 +378,18 @@ local function ShowMessage()
     local bg = VguiCreate("DPanel", panel)
     bg:SetBackgroundColor(COLOR_BACKGROUND)
     bg:Dock(FILL)
+    -- RMH: themed background (panel colour, corner radius, accent bar in the message colour) when the RMH theme exists
+    local RT = Randomat.RMHTheme
+    if RT and RT.Active() then
+        function bg:Paint(w, h)
+            if RT.Active() then
+                RT.PaintMessage(self, w, h, font_color)
+            else
+                SurfaceSetDrawColor(COLOR_BACKGROUND)
+                SurfaceDrawRect(0, 0, w, h)
+            end
+        end
+    end
     function bg:OnRemove()
         local parent = bg:GetParent()
         if not IsValid(parent) then return end

@@ -23,6 +23,7 @@ function EVENT:Begin()
     local timername = "RandomxnTimer" .. timernum
     table.insert(timers, timername)
     timer.Create(timername, GetConVar("randomat_randomxn_timer"):GetInt(), GetConVar("randomat_randomxn_triggers"):GetInt(), function()
+        if GetRoundState() ~= ROUND_ACTIVE then return end -- RMH: do not start events after the round ended
         Randomat:TriggerRandomEvent(self.owner)
     end)
 end

@@ -10,11 +10,13 @@ function EVENT:Begin()
 
 		local target_event = "screenwriting101"
 		timer.Simple(5, function()
+			if GetRoundState() ~= ROUND_ACTIVE then return end -- RMH: do not start events after the round ended
 			Randomat:TriggerEvent(target_event, self.owner)
 		end)
 		
 		local target_event = "lostweekender"
 		timer.Simple(10.5, function()
+			if GetRoundState() ~= ROUND_ACTIVE then return end -- RMH: do not start events after the round ended
 			Randomat:TriggerEvent(target_event, self.owner)
 		end)
 		

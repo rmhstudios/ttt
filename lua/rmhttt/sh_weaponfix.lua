@@ -40,8 +40,29 @@ hook.Add("PreRegisterSWEP", "RMHTTT_WeaponFix", function(swep)
 end)
 
 -- and anything already registered / modified by other addons' Initialize code
+-- TTT calls these on every weapon a player carries without checking they exist (death drop, equipment checks).
+-- Weapons not derived from weapon_tttbase (some gun packs, Randomat/role tools) crashed DoPlayerDeath.
+local TTT_STUBS = {
+	DampenDrop = function(self)
+		local phys = IsValid(self) and self:GetPhysicsObject()
+		if IsValid(phys) then phys:SetVelocityInstantaneous(Vector(0, 0, -75) + phys:GetVelocity() * 0.001) end
+	end,
+	IsEquipment = function(self)
+		return WEPS and WEPS.IsEquipment and WEPS.IsEquipment(self) or false
+	end,
+}
+
 R.AfterInit("weaponfix", function()
+	local stubbed = 0
 	for _, w in ipairs(weapons.GetList()) do
-		FixSWEP(weapons.GetStored(w.ClassName))
+		local stored = weapons.GetStored(w.ClassName)
+		FixSWEP(stored)
+		local full = weapons.Get(w.ClassName) -- resolved through its base classes
+		if full and stored then
+			for name, fn in pairs(TTT_STUBS) do
+				if not isfunction(full[name]) then stored[name] = fn stubbed = stubbed + 1 end
+			end
+		end
 	end
+	if stubbed > 0 then R.Log("added %d missing TTT weapon methods (DampenDrop/IsEquipment) to non-TTT weapons", stubbed) end
 end, 0.6)

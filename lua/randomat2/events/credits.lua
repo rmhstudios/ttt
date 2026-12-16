@@ -6,9 +6,12 @@ EVENT.id = "credits"
 EVENT.Categories = {"moderateimpact"}
 
 function EVENT:Begin()
-    timer.Create("GiveCredsTimer", 0, 0, function()
+    -- RMH: was a 0-second timer calling SetCredits (a networked value) for everyone every tick
+    timer.Create("GiveCredsTimer", 0.5, 0, function()
         for _, ply in player.Iterator() do
-            ply:SetCredits(10)
+            if ply:GetCredits() ~= 10 then
+                ply:SetCredits(10)
+            end
         end
     end)
 end

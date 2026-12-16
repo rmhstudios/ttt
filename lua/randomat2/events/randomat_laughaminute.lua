@@ -19,21 +19,27 @@ local function PickCategorisedEvent(categories)
 
     -- Pick the first event that is not secret, can run, and is not already running
     for _, event in ipairs(events) do
-        if IsEventNotSecret(event) and Randomat:CanEventRun(event) and not Randomat:IsEventActive(event) then
+        if IsEventNotSecret(event) and Randomat:CanEventRun(event) and not Randomat:IsEventActive(event.Id) then -- RMH: takes an id, not the event table
             return event
         end
     end
 
     -- If none were found, just pick a random non-secret one
-    return Randomat:GetRandomEvent(true, IsEventNotSecret)
+    -- RMH: GetRandomEvent errors when nothing can run; return nil instead
+    local ok, evt = pcall(Randomat.GetRandomEvent, Randomat, true, IsEventNotSecret)
+    return ok and evt or nil
 end
 
 function EVENT:Begin()
 	timer.Simple(5, function()
-		Randomat:TriggerEvent(PickCategorisedEvent({"fun", "smallimpact"}).Id, self.owner)
+		if GetRoundState() ~= ROUND_ACTIVE then return end -- RMH: do not start events after the round ended
+		local evt = PickCategorisedEvent({"fun", "smallimpact"})
+        if evt then Randomat:TriggerEvent(evt.Id, self.owner) end
 	end)	
     timer.Create("RandomatLaughaminuteTimer", GetConVar("randomat_laughaminute_timer"):GetInt() , 0, function()
-        Randomat:TriggerEvent(PickCategorisedEvent({"fun"}).Id, self.owner)
+        if GetRoundState() ~= ROUND_ACTIVE then return end -- RMH: do not start events after the round ended
+        local evt = PickCategorisedEvent({"fun"})
+        if evt then Randomat:TriggerEvent(evt.Id, self.owner) end
     end)
 end
 

@@ -43,7 +43,7 @@ function EVENT:Begin()
         end
 
         local det = ply:Give("weapon_ttt_randomatdetonator")
-        if det then
+        if IsValid(det) then -- RMH: Give returns NULL on failure
             det.Target = target
         end
     end

@@ -45,17 +45,27 @@ function EVENT:Begin(target)
             local zombified = false
             for _, v in ipairs(self:GetAlivePlayers()) do
                 if Randomat:IsInnocentTeam(v) then
-                    net.Start("TTT_Zombified")
-                    net.WriteString(v:Nick())
-                    net.Broadcast()
+                    -- RMH: only Custom Roles clients handle this message
+                    if CR_VERSION then
+                        net.Start("TTT_Zombified")
+                        net.WriteString(v:Nick())
+                        net.Broadcast()
+                    end
 
                     v:SetCredits(0)
-                    v:SetRole(ROLE_ZOMBIE)
+                    if CR_VERSION then
+                        v:SetRole(ROLE_ZOMBIE)
+                    else
+                        Randomat:SetRole(v, ROLE_ZOMBIE, false) -- RMH: Town of Terror Infected
+                    end
                     if v.SetZombiePrime then
                         v:SetZombiePrime(false)
                     end
                     v:StripWeapons()
-                    v:Give("weapon_zom_claws")
+                    -- RMH: Town of Terror's Infected use weapon_inf_claw
+                    local claws = weapons.GetStored("weapon_zom_claws") and "weapon_zom_claws" or "weapon_inf_claw"
+                    v:Give(claws)
+                    v:SelectWeapon(claws)
                     zombified = true
                 end
             end

@@ -134,6 +134,8 @@ function EVENT:GetConVars()
 end
 
 net.Receive("PumpYouUpPlayerVoted", function(ln, ply)
+    -- RMH: these receivers are permanent; only accept votes while the event runs
+    if not IsValid(ply) or not Randomat:IsEventActive("pumpyouup") then return end
     local votee = net.ReadString()
     if not GetConVar("randomat_pumpyouup_allow_self_vote"):GetBool() and ply:Nick() == votee then
         ply:PrintMessage(HUD_PRINTTALK, "You can't vote for yourself.")
@@ -181,6 +183,8 @@ net.Receive("PumpYouUpPlayerVoted", function(ln, ply)
             break
         end
     end
+
+    if num == nil then return end -- RMH: unknown name (WriteInt(nil) errored)
 
     net.Start("PumpYouUpPlayerVoted")
         net.WriteString(votee)

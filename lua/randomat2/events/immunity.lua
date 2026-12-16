@@ -137,6 +137,8 @@ function EVENT:GetConVars()
 end
 
 net.Receive("RdmtHerdImmunityPlayerVoted", function(ln, ply)
+    -- RMH: these receivers are permanent; only accept votes while the event runs
+    if not IsValid(ply) or not Randomat:IsEventActive("immunity") then return end
     for k, _ in pairs(playersvoted) do
         if k == ply then
             ply:PrintMessage(HUD_PRINTTALK, "You have already voted.")
@@ -145,6 +147,7 @@ net.Receive("RdmtHerdImmunityPlayerVoted", function(ln, ply)
     end
 
     local vote = net.ReadString()
+    if #vote == 0 or #vote > 64 then return end -- RMH: bound what gets echoed to everyone
     if not votes[vote] then
         votes[vote] = 0
     end
@@ -153,6 +156,8 @@ net.Receive("RdmtHerdImmunityPlayerVoted", function(ln, ply)
     votes[vote] = num
 
     playersvoted[ply] = vote
+
+    if num == nil then return end -- RMH: unknown name (WriteInt(nil) errored)
 
     net.Start("RdmtHerdImmunityPlayerVoted")
     net.WriteString(vote)

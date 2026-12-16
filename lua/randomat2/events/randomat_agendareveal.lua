@@ -16,11 +16,12 @@ function EVENT:Begin()
     net.Broadcast()
 
     self:AddHook("TTTPlayerRoleChanged", function(ply, oldRole, newRole)
-		if ply:Alive() and oldRole ~= newRole then --player changed role and is alive
-			local roleColor = Randomat:GetRoleColor(newRole)
+		if IsValid(ply) and ply:Alive() and oldRole ~= newRole then --player changed role and is alive
+			local roleColor = Randomat:GetRoleColor(newRole) or COLOR_WHITE -- RMH: unknown role colour
 			ply:SetNWVector("RdmtAgendaSmokeColor", Vector(roleColor.r, roleColor.g, roleColor.b))
 			ply:SetNWBool("RdmtAgendaSmokeEnabled", true)
 			timer.Simple(9, function()
+				if not IsValid(ply) then return end -- RMH
 				ply:SetNWBool("RdmtAgendaSmokeEnabled", false)
 			end)
 		end
@@ -34,7 +35,7 @@ end
 function EVENT:End()
     for _, v in ipairs(self:GetPlayers()) do
         v:SetNWBool("RdmtAgendaSmokeEnabled", false)
-        v:SetNWVector("RdmtAgendaSmokeColor", nil)
+        v:SetNWVector("RdmtAgendaSmokeColor", vector_origin) -- RMH: SetNWVector(nil) errors
     end
 
     net.Start("RdmtAgendaRevealEnd")

@@ -12,12 +12,15 @@ function EVENT:Begin()
 	self:AddHook("EntityTakeDamage", function(target, dmginfo)
 		if target:IsPlayer() and target:Alive() then
 			local attacker = dmginfo:GetAttacker()
-			if attacker:IsPlayer() then
-				local attackersweapon = attacker:GetActiveWeapon():GetClass()
+			-- RMH: guard a NULL active weapon; "not WEPS.GetClass(v) == ..." compared a boolean so nothing ever
+			-- dropped; WEAPON_ROLE only exists in CR; never drop undroppable weapons (crowbar)
+			local attackerswep = IsValid(attacker) and attacker:IsPlayer() and attacker:GetActiveWeapon()
+			if IsValid(attackerswep) then
+				local attackersweapon = attackerswep:GetClass()
 				if attackersweapon == "weapon_zm_improvised" then
-					for k, v in pairs( target:GetWeapons() ) do 
-						if not WEPS.GetClass(v) == "weapon_ttt_unarmed" then
-							if not (v.Kind == WEAPON_ROLE or v.Kind == WEAPON_CARRY) then
+					for k, v in pairs( target:GetWeapons() ) do
+						if IsValid(v) and WEPS.GetClass(v) ~= "weapon_ttt_unarmed" and v.AllowDrop ~= false then
+							if not ((WEAPON_ROLE and v.Kind == WEAPON_ROLE) or v.Kind == WEAPON_CARRY) then
 								target:DropWeapon( v )
 								if target:HasWeapon("weapon_ttt_unarmed") then
 									target:SelectWeapon("weapon_ttt_unarmed")

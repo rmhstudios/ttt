@@ -99,6 +99,9 @@ function EVENT:Begin()
                             net.Start("DemocracyJesterRevenge")
                             net.WriteTable(jestervoters, true)
                             net.Send(slainply)
+                            -- RMH: remember who may take revenge on whom (see DemocracyJesterVoted)
+                            self.RMHRevengeJester = slainply
+                            self.RMHRevengeTargets = jestervoters
                         else
                             local voter = nil
                             for _, v in RandomPairs(jestervoters) do
@@ -106,6 +109,10 @@ function EVENT:Begin()
                                     voter = v
                                 end
                             end
+                            -- RMH: nobody alive may have voted for the jester
+                            if not IsValid(voter) then
+                                -- nothing to punish
+                            else
                             self:SmallNotify(voter:Nick() .. " was dumb enough to vote for the " .. Randomat:GetRoleString(ROLE_JESTER) .. "!")
 
                             -- Only kill the jester if we know they are a Jester or a Swapper. The other ones might not like being killed so much
@@ -123,6 +130,7 @@ function EVENT:Begin()
                                 end)
                             else
                                 voter:Kill()
+                            end
                             end
                         end
                     else
@@ -153,6 +161,8 @@ end
 
 function EVENT:End()
     timer.Remove("votekilltimer")
+    self.RMHRevengeJester = nil
+    self.RMHRevengeTargets = nil
 end
 
 function EVENT:GetConVars()
@@ -194,6 +204,8 @@ net.Receive("DemocracyPlayerVoted", function(ln, ply)
         end
     end
 
+    -- RMH: only while the vote runs
+    if not Randomat:IsEventActive("democracy") then return end
     local votee = net.ReadString()
     local num
     for k, v in pairs(votableplayers) do
@@ -217,6 +229,8 @@ net.Receive("DemocracyPlayerVoted", function(ln, ply)
         end
     end
 
+    -- RMH: an unknown name left num nil (WriteInt error) and would echo any string to everyone
+    if not num then return end
     net.Start("DemocracyPlayerVoted")
         net.WriteString(votee)
         net.WriteInt(num, 32)
@@ -224,8 +238,15 @@ net.Receive("DemocracyPlayerVoted", function(ln, ply)
 end)
 
 net.Receive("DemocracyJesterVoted", function(ln, ply)
+    -- RMH: any client could kill any player with this message. Only the voted-out jester, once, and only one
+    -- of the players who voted for them.
+    local evt = Randomat.Events["democracy"]
+    if not evt or not Randomat:IsEventActive("democracy") or not IsValid(ply) or evt.RMHRevengeJester ~= ply then return end
+    local targets = evt.RMHRevengeTargets or {}
+    evt.RMHRevengeJester = nil
+    evt.RMHRevengeTargets = nil
     local votee = net.ReadString()
-    for _, v in pairs(votableplayers) do
+    for _, v in pairs(targets) do
         -- Find which player was voted for and kill them
         if IsPlayer(v) and v:Nick() == votee then
             v:Kill()

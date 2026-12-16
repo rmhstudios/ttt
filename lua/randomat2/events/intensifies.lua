@@ -13,6 +13,7 @@ EVENT.Categories = {"eventtrigger", "largeimpact"}
 
 function EVENT:Begin()
     timer.Create("RandomatIntensifiesTimer", GetConVar("randomat_intensifies_timer"):GetInt() , 0, function()
+        if GetRoundState() ~= ROUND_ACTIVE then return end -- RMH: do not start events after the round ended
         Randomat:TriggerRandomEvent(self.owner)
     end)
 end

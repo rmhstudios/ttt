@@ -205,7 +205,7 @@ function SWEP:WasBought(rpg_buyer) -- Adds primary ammo. Names the player who bo
       -- RMH: the tube is now loaded on purchase (DefaultClip 1), so give 2 spare instead of 3
       -- to keep the author's total of 3 rockets.
       rpg_buyer:GiveAmmo( 2, "RPG_Round", false )
-	  self.Weapon:SetNextPrimaryFire(0)
+	  if IsValid(self) then self:SetNextPrimaryFire(0) end -- RMH: guard (some addons call this on the stored table)
    end
 end
 

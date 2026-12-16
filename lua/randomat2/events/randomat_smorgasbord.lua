@@ -30,7 +30,7 @@ function EVENT:Condition()
     local has_randoman = false
 
     -- Don't allow this if Randoman role is disabled
-    if ROLE_RANDOMAN == -1 or not GetConVar("ttt_randoman_enabled"):GetBool() then
+    if not Randomat:CanRoleSpawn(ROLE_RANDOMAN) then -- RMH: the convar does not exist when the role is missing
         return false
 	end	
 		

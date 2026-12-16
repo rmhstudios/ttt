@@ -199,7 +199,7 @@ function EVENT:Begin()
 	local sewercolour = Color( 186, 134, 45) 
 	sewerMan:SetColor(sewercolour)
 	
-	sewerManusername = sewerMan:Nick()
+	local sewerManusername = sewerMan:Nick() -- RMH: was a global
 	
 	self:SmallNotify(sewerManusername .. " is a sewer man.")
 	timer.Simple( 1, function()
@@ -274,9 +274,9 @@ function EVENT:Begin()
 	local delay_min = GetConVar("randomat_sewermanmessage_timer_min"):GetInt()
     local delay_max = math.max(delay_min, GetConVar("randomat_sewermanmessage_timer_max"):GetInt())
     local delay = math.random(delay_min, delay_max)
-	speaker = sewerMan:Nick()
+	local speaker = sewerMan:Nick() -- RMH: was a global
     timer.Create("SewermanMessageDelay", delay, 0, function()
-        sewermanMessage = sewermanMessages[math.random(1, #sewermanMessages)]
+        local sewermanMessage = sewermanMessages[math.random(1, #sewermanMessages)]
 		if sewerMan:Alive() then
 			SendSewerManMessage(sewermanMessage,speaker)
 		end
@@ -311,6 +311,10 @@ end
 
 -- Disallow french randomat to trigger at the same time as either event's role renaming may persist between rounds
 function EVENT:Condition()
+	-- RMH: needs the Custom Roles Old Man (and its convars); has_oldmanalready was a global that, once set,
+	-- disabled this event for the rest of the map
+	if not Randomat:CanRoleSpawn(ROLE_OLDMAN) or not ConVarExists("ttt_oldman_adrenaline_rush") then return false, "The Old Man role is not available" end
+	local has_oldmanalready = false
 	 ----check if there is an old man
 	for _, v in ipairs(self:GetAlivePlayers()) do
         if v:GetRole() == ROLE_OLDMAN then

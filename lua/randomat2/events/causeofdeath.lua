@@ -21,6 +21,7 @@ local function TriggerAlert(item, ply, victim_name)
     net.WriteUInt(0, 32)
     net.WriteInt(ply:GetRole(), 16)
     net.Send(ply)
+    Randomat:RMHAlertSent(ply) -- RMH: see Randomat:RMHAlertTake
 end
 
 function EVENT:Begin()
@@ -56,12 +57,14 @@ function EVENT:Begin()
     end)
 
     --Event started in cl_networkstrings
-    net.Receive("AlertTriggerFinal", function()
+    net.Receive("AlertTriggerFinal", function(len, sender)
+        -- RMH: only answers to our own requests, only while this event runs
+        if not Randomat:RMHAlertTake(sender, EVENT.id) then return end
         local event = net.ReadString()
         if event ~= EVENT.id then return end
 
-        local name = self:RenameWeps(net.ReadString())
-        local nick = net.ReadString()
+        local name = self:RenameWeps(Randomat:RMHAlertString(net.ReadString()))
+        local nick = Randomat:RMHAlertString(net.ReadString())
 
         self:SmallNotify(nick .. " was killed by another player with the following weapon: " .. name)
     end)

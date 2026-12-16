@@ -14,15 +14,16 @@ end
 
 
 function EVENT:Begin()
-	defaultScantime = GetConVar("ttt_informant_scanner_time"):GetFloat() --remembers old scanner time for reseting at the end of the round
-	scantime = GetConVar("randomat_allseeingi_informantscannertime"):GetFloat() --sets scanner time to whatever is defined by the randomat's convar
+	self.defaultScantime = GetConVar("ttt_informant_scanner_time"):GetFloat() --remembers old scanner time for reseting at the end of the round
+	local scantime = GetConVar("randomat_allseeingi_informantscannertime"):GetFloat() --sets scanner time to whatever is defined by the randomat's convar
 	SetScantime(scantime)
 end	
 
 
 function EVENT:End()
-	scantime = defaultScantime
-    SetScantime(scantime)
+	-- RMH: these were accidental globals
+	SetScantime(self.defaultScantime)
+	self.defaultScantime = nil
 end
 
 
@@ -48,7 +49,7 @@ end
 
 function EVENT:Condition()
     -- Don't allow this if Informant role is disabled
-    if ROLE_INFORMANT == -1 or not GetConVar("ttt_informant_enabled"):GetBool() then
+    if not Randomat:CanRoleSpawn(ROLE_INFORMANT) then -- RMH: the convar does not exist when the role is missing
         return false
     end
 

@@ -22,7 +22,7 @@ function EVENT:Begin()
     end)
 
 	
-	outroSound = "randomat/laughtrackoutro.wav"
+	local outroSound = "randomat/laughtrackoutro.wav" -- RMH: was an accidental global
     net.Start("LaughTrackOutroRandomatSound")
     net.WriteString(outroSound)
     net.Broadcast()

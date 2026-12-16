@@ -47,9 +47,10 @@ function EVENT:Begin()
 end
 
 function EVENT:Condition()
-    if not Randomat:IsEventActive("bees") then
+    -- RMH: these checks were inverted (the event could only run while the conflicting events were active)
+    if Randomat:IsEventActive("bees") then
         return false, "Conflicting event found: bees"
-    elseif not Randomat:IsEventActive("grave") then
+    elseif Randomat:IsEventActive("grave") then
         return false, "Conflicting event found: grave"
     end
     return true

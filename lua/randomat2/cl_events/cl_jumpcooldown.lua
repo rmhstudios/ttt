@@ -30,7 +30,8 @@ net.Receive("JumpCooldownBegin", function()
         end
     end)
 
-    if CRHUD and CRHUD.PaintBar then
+    -- RMH: CRHUD only exists in Custom Roles; fall back to Randomat's own bar so the cooldown is visible elsewhere
+    do
         local margin = 10
         local width, height = 200, 25
         local x = ScrW() / 2 - width / 2
@@ -42,7 +43,11 @@ net.Receive("JumpCooldownBegin", function()
         hook.Add("HUDPaint", "RdmtJumpCooldownHUDPaintHook", function()
             local diff = nextJump - CurTime()
             if diff > 0 then
-                CRHUD:PaintBar(8, x, y, width, height, colors, 1 - (diff / cooldown))
+                if CRHUD and CRHUD.PaintBar then
+                    CRHUD:PaintBar(8, x, y, width, height, colors, 1 - (diff / cooldown))
+                else
+                    Randomat:PaintBar(8, x, y, width, height, colors, 1 - (diff / cooldown))
+                end
                 draw.SimpleText("JUMP COOLDOWN", "Cooldown", ScrW() / 2, y + 1, COLOR_WHITE, TEXT_ALIGN_CENTER)
             end
         end)

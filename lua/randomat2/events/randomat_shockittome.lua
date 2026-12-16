@@ -38,7 +38,8 @@ local function RemovePlayerNades()
 end
 
 local function RemoveWorldNades()
-    for _, ent in ents.Iterator() do
+    -- RMH: was ents.Iterator() over every entity 4x a second; only weapons can be grenades
+    for _, ent in ipairs(ents.FindByClass("weapon_*")) do
         if IsOtherNormalGrenade(ent) and not IsValid(ent:GetOwner()) then
             ent:Remove()
         end

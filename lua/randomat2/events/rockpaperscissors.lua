@@ -68,18 +68,24 @@ function EVENT:Begin()
     net.Start("RockPaperScissorsEventBegin")
     net.Send(ply2)
 
-    net.Receive("RdmtPlayerChoseRock", function()
+    net.Receive("RdmtPlayerChoseRock", function(len, sender)
         local steam64 = net.ReadUInt64()
+        -- RMH: a client could answer for the other player; only accept a player's own choice while running
+        if not IsValid(sender) or sender:SteamID64() ~= steam64 or not Randomat:IsEventActive("rockpaperscissors") then return end
         self:HandleRound(steam64, CHOSEN_ROCK)
     end)
 
-    net.Receive("RdmtPlayerChosePaper", function()
+    net.Receive("RdmtPlayerChosePaper", function(len, sender)
         local steam64 = net.ReadUInt64()
+        -- RMH: a client could answer for the other player; only accept a player's own choice while running
+        if not IsValid(sender) or sender:SteamID64() ~= steam64 or not Randomat:IsEventActive("rockpaperscissors") then return end
         self:HandleRound(steam64, CHOSEN_PAPER)
     end)
 
-    net.Receive("RdmtPlayerChoseScissors", function()
+    net.Receive("RdmtPlayerChoseScissors", function(len, sender)
         local steam64 = net.ReadUInt64()
+        -- RMH: a client could answer for the other player; only accept a player's own choice while running
+        if not IsValid(sender) or sender:SteamID64() ~= steam64 or not Randomat:IsEventActive("rockpaperscissors") then return end
         self:HandleRound(steam64, CHOSEN_SCISSORS)
     end)
 
@@ -228,6 +234,7 @@ function EVENT:ScoreRound()
                 Randomat:LogEvent("[RANDOMAT] Rock, Paper, Scissors ended in a tie!")
                 timer.Create("RdmtRockPaperScissorsEndSoulTimer", 5, 1, function()
                     -- Start the "Soul Mates" event after a short delay
+                    if GetRoundState() ~= ROUND_ACTIVE or not IsValid(ply1) or not IsValid(ply2) then return end -- RMH
                     Randomat:TriggerEvent("soulmates", self.owner, false, ply1, ply2)
                 end)
             end

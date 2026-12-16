@@ -1,3 +1,7 @@
+-- RMH: "time" and "current" were accidental globals
+local time = 0
+local current
+
 net.Receive("MourningRandomatTrigger", function()
     local bowTime = net.ReadInt(8)
     time = CurTime()

@@ -15,26 +15,42 @@ local function ShouldZombify(ply)
     return not ply:Alive() and ply:GetRole() ~= ROLE_ZOMBIE
 end
 
+-- RMH: outside Custom Roles ROLE_ZOMBIE is Town of Terror's Infected, whose claws are weapon_inf_claw
+local function ZombieClaws()
+    if weapons.GetStored("weapon_zom_claws") then return "weapon_zom_claws" end
+    return "weapon_inf_claw"
+end
+
 local function ZombifyPlayer(ply, skip_missing_corpse)
     ply:SetNWBool("IsZombifying", false)
+    if ply.SetInfectedConverting then ply:SetInfectedConverting(false) end
 
     local body = ply.server_ragdoll or ply:GetRagdollEntity()
     if skip_missing_corpse and not IsValid(body) then return false end
 
-    net.Start("TTT_Zombified")
-    net.WriteString(ply:Nick())
-    net.Broadcast()
+    -- RMH: only Custom Roles clients handle this message
+    if CR_VERSION then
+        net.Start("TTT_Zombified")
+        net.WriteString(ply:Nick())
+        net.Broadcast()
+    end
 
     ply:SpawnForRound(true)
     ply:SetCredits(0)
-    ply:SetRole(ROLE_ZOMBIE)
+    if CR_VERSION then
+        ply:SetRole(ROLE_ZOMBIE)
+    else
+        Randomat:SetRole(ply, ROLE_ZOMBIE, false) -- RMH: also syncs the role with Town of Terror
+    end
     if ply.SetZombiePrime then
         ply:SetZombiePrime(false)
     end
     ply:SetHealth(GetConVar("randomat_grave_health"):GetInt())
     ply:SetMaxHealth(GetConVar("randomat_grave_health"):GetInt())
     ply:StripWeapons()
-    ply:Give("weapon_zom_claws")
+    local claws = ZombieClaws()
+    ply:Give(claws)
+    ply:SelectWeapon(claws)
     if IsValid(body) then
         ply:SetEyeAngles(Angle(0, body:GetAngles().y, 0))
         body:Remove()
@@ -71,11 +87,17 @@ function EVENT:Begin(filter_class)
 
         if ShouldZombify(victim) then
             victim:SetNWBool("IsZombifying", true)
+            -- RMH: Town of Terror's win check counts converting players as alive, so the round does not end
+            -- during the conversion delay
+            if victim.SetInfectedConverting then victim:SetInfectedConverting(true) end
         end
         timer.Create(victim:SteamID64() .. "RdmtZombieTimer", 0.25, 1, function()
-            if ShouldZombify(victim) then
+            if not IsValid(victim) then return end
+            if ShouldZombify(victim) and GetRoundState() == ROUND_ACTIVE then
                 ZombifyPlayer(victim, false)
                 SendFullStateUpdate()
+            elseif victim.SetInfectedConverting then
+                victim:SetInfectedConverting(false)
             end
         end)
     end)
@@ -87,6 +109,7 @@ function EVENT:Begin(filter_class)
         if Randomat:IsZombifying(ply) then
             timer.Remove(ply:SteamID64() .. "RdmtZombieTimer")
             ply:SetNWBool("IsZombifying", false)
+            if ply.SetInfectedConverting then ply:SetInfectedConverting(false) end
         end
     end)
 end
@@ -105,6 +128,10 @@ function EVENT:Condition()
                 return false, "A Mad Scientist is alive"
             end
         end
+    end
+    -- RMH: outside Custom Roles the zombie is Town of Terror's Infected (ROLE_ZOMBIE alias)
+    if not CR_VERSION then
+        return ROLE_ZOMBIE ~= nil and ROLE_ZOMBIE >= 0, "The Zombie/Infected role does not exist on this server"
     end
     return ConVarExists("ttt_zombie_enabled"), "The Zombie role does not exist on this server"
 end

@@ -21,7 +21,8 @@ end
 
 function EVENT:Begin()
     self:AddHook("PlayerDeath", function(victim, entity, killer)
-        if not IsValid(victim) or not IsValid(killer) then return end
+        -- RMH: only player kills, and suicides do not count
+        if not IsValid(victim) or not IsPlayer(killer) or killer == victim then return end
 
         -- Initial scale is 0
         if killer.HeadScale == nil then

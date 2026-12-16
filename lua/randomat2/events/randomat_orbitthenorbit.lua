@@ -37,6 +37,7 @@ end
 function EVENT:Begin()
 	local target_event = "recoil"
 		timer.Simple(5, function()
+			if GetRoundState() ~= ROUND_ACTIVE then return end -- RMH: do not start events after the round ended
 			Randomat:SilentTriggerEvent(target_event, self.owner)
 	end)
 
@@ -93,7 +94,7 @@ function EVENT:Begin()
             end
 
             -- Workaround the case where people can respawn as Zombies while this is running
-            updatedPly, new_traitor = self:HandleRoleWeapons(ply)
+            local updatedPly, new_traitor = self:HandleRoleWeapons(ply) -- RMH: were globals
             updated = updated or updatedPly
 
             if new_traitor then

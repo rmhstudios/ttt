@@ -231,19 +231,32 @@ function EVENT:RagdollPlayer(v)
 
     v.ragdoll = ragdoll
     local ragdolltime = GetConVar("randomat_ragdoll_time"):GetFloat()
-    hook.Add("Think", v:Nick() .. "UnragdollTimer", function()
-        if not IsValid(v) then return end
+    -- RMH: unique per-player hook id (Nick-based names collided with the Faceplant event and leaked on rename/disconnect)
+    local hookid = "RMH_RdmtRagdollUnragdoll_" .. v:EntIndex()
+    v.RMHRagdollHook = hookid
+    hook.Add("Think", hookid, function()
+        if not IsValid(v) then
+            hook.Remove("Think", hookid)
+            return
+        end
 
         v:DrawViewModel(false)
 
-        if not IsValid(ragdoll) then return end
+        -- RMH: follow a replacement ragdoll (DisallowDeleting callback updates v.ragdoll)
+        if IsValid(v.ragdoll) then ragdoll = v.ragdoll end
+        -- RMH: if the ragdoll was removed by something else, restore the player instead of leaving them spectating forever
+        if not IsValid(ragdoll) then
+            hook.Remove("Think", hookid)
+            if v.inRagdoll then self:UnRagdollPlayer(v) end
+            return
+        end
 
         local physObj = ragdoll:GetPhysicsObjectNum(1)
         if not IsValid(physObj) then return end
 
         -- Turn a ragdoll back into a player if they have essentially stopped moving and have been a ragdoll "long enough"
         if physObj:GetVelocity():Length() <= 10 and (CurTime() - v.lastRagdoll) > ragdolltime then
-            hook.Remove("Think", v:Nick() .. "UnragdollTimer")
+            hook.Remove("Think", hookid)
             self:UnRagdollPlayer(v)
         end
     end)
@@ -312,7 +325,10 @@ function EVENT:End()
         if v.inRagdoll then
             self:UnRagdollPlayer(v)
         end
-        hook.Remove("Think", v:Nick() .. "UnragdollTimer")
+        if v.RMHRagdollHook then
+            hook.Remove("Think", v.RMHRagdollHook)
+            v.RMHRagdollHook = nil
+        end
     end
 end
 

@@ -32,10 +32,14 @@ function EVENT:Begin()
 
     -- After a player dies
     self:AddHook("PostPlayerDeath", function(ply)
-        return timer.Simple(0.5, function()
+        timer.Simple(0.5, function()
             -- Find their ragdoll and freeze it
-            local corpse = findcorpse(ply)
+            -- RMH: the corpse can be missing (gibbed, removed, player left)
+            if not IsValid(ply) then return end
+            local corpse = IsValid(ply.server_ragdoll) and ply.server_ragdoll or findcorpse(ply)
+            if not IsValid(corpse) then return end
 			local corpseobj = corpse:GetPhysicsObject()
+			if not IsValid(corpseobj) then return end
 			local bones = {}
 			for _, bone in ipairs(corpse:GetChildBones( 0 )) do
 				table.insert(bones, bone)
@@ -46,6 +50,7 @@ function EVENT:Begin()
             corpseobj:SetInertia(Vector(0, 0, 0)) 
 			for i=0, corpse:GetPhysicsObjectCount() - 1 do -- "ragdoll" being a ragdoll entity
 				local phys = corpse:GetPhysicsObjectNum(i)
+				if not IsValid(phys) then continue end
 				phys:SetVelocity(Vector(0, 0, 0)) 
 				phys:SetInertia(Vector(0, 0, 0)) 
 				phys:EnableMotion(false)

@@ -74,37 +74,35 @@ local function EndEvent(evt)
     net.Broadcast()
 end
 
+-- RMH: ended events through Randomat:EndActiveEvent so they also leave Randomat.ActiveEvents (the local copy
+-- left them in the list, so the next cycle called End on them again); timers check the round is still running
+-- and that an event was actually found.
+local function NextShow(owner)
+	if GetRoundState() ~= ROUND_ACTIVE then return end
+	local ids = {}
+	for _, evt in pairs(Randomat.ActiveEvents) do
+		if istable(evt) and evt.Id and evt.Id ~= "varietyshow" then ids[#ids + 1] = evt.Id end
+	end
+	for _, id in ipairs(ids) do Randomat:EndActiveEvent(id, true) end
+	local chosenevent = PickUnCategorisedEvent("eventtrigger")
+	if chosenevent and chosenevent.Id then
+		Randomat:TriggerEvent(chosenevent.Id, IsValid(owner) and owner or nil)
+	end
+end
+
 function EVENT:Begin()
 	--triggers one randomat as soon as the Variety Show text disappears
-	timer.Simple(5, function()
-		if Randomat.ActiveEvents ~= {} then
-			for k, evt in ipairs(Randomat.ActiveEvents) do--changed from pairs to ipairs
-				if evt.Id ~= "varietyshow" then
-					EndEvent(evt)
-					--table.remove(Randomat.ActiveEvents, k)
-				end
-			end
-		end
-		local chosenevent = PickUnCategorisedEvent("eventtrigger")
-		Randomat:TriggerEvent(chosenevent.Id, self.owner)
-	end)
+	timer.Create("RandomatVarietyshowFirst", 5, 1, function() NextShow(self.owner) end)
 	--for the rest of the round, we trigger a new randomat on the convar-defined interval
-    timer.Create("RandomatVarietyshowTimer", GetConVar("randomat_varietyshow_timer"):GetInt() , 0, function()
-		PrintMessage( HUD_PRINTTALK, "Previous event ceased - time for the next one!")
-		if Randomat.ActiveEvents ~= {} then
-			for k, evt in ipairs(Randomat.ActiveEvents) do--changed from pairs to ipairs
-				if evt.Id ~= "varietyshow" then
-					EndEvent(evt)
-					--table.remove(Randomat.ActiveEvents, k)
-				end
-			end
-		end
-        local chosenevent = PickUnCategorisedEvent("eventtrigger")
-		Randomat:TriggerEvent(chosenevent.Id, self.owner)
-    end)
+	timer.Create("RandomatVarietyshowTimer", GetConVar("randomat_varietyshow_timer"):GetInt(), 0, function()
+		if GetRoundState() ~= ROUND_ACTIVE then return end
+		PrintMessage(HUD_PRINTTALK, "Previous event ceased - time for the next one!")
+		NextShow(self.owner)
+	end)
 end
 
 function EVENT:End()
+    timer.Remove("RandomatVarietyshowFirst")
     timer.Remove("RandomatVarietyshowTimer")
 end
 

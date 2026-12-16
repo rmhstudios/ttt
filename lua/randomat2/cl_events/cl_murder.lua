@@ -284,6 +284,16 @@ local weaponHints = {
 local reloadKey
 local reloadKeyName = ""
 
+-- RMH: reusable colour objects so the intro/blindness overlays don't allocate Colors every frame
+local overlayBgColour = Color(0, 0, 0, 255)
+local overlayTextColour = Color(255, 255, 255, 255)
+local overlaySubColour = Color(255, 255, 255, 255)
+local overlayHintColour = Color(255, 255, 255, 255)
+local function SetColour(target, src, a)
+    target.r, target.g, target.b, target.a = src.r, src.g, src.b, a
+    return target
+end
+
 -- Black intro screen and role info/player blindness
 local function DrawOverlay()
     local client = LocalPlayer()
@@ -294,7 +304,8 @@ local function DrawOverlay()
         local alpha     = timePassed < introBlackTime and 255 or 255 * (1 - (timePassed - introBlackTime) / introFadeTime)
         local textAlpha = alpha == 255 and 255 or MathMax(0, alpha - 200)
 
-        DrawRoundedBox(0, 0, 0, scrW, scrH, Color(0, 0, 0, alpha))
+        overlayBgColour.a = alpha
+        DrawRoundedBox(0, 0, 0, scrW, scrH, overlayBgColour)
 
         if client:Alive() and not client:IsSpec() then
             local title
@@ -317,10 +328,10 @@ local function DrawOverlay()
                 colour = colours.bystander
             end
 
-            colour = Color(colour.r, colour.g, colour.b, textAlpha)
+            colour = SetColour(overlayTextColour, colour, textAlpha)
             ShadowText(title, "Rdmt_Murder_Large", scrW / 2, scrH * 0.25, colour, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
             if subtitle then
-                ShadowText(subtitle, "Rdmt_Murder_Small", scrW / 2, scrH * 0.25 + DrawGetFontHeight("Rdmt_Murder_Large") * 0.7, Color(colours.hasGun.r, colours.hasGun.g, colours.hasGun.b, textAlpha), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                ShadowText(subtitle, "Rdmt_Murder_Small", scrW / 2, scrH * 0.25 + DrawGetFontHeight("Rdmt_Murder_Large") * 0.7, SetColour(overlaySubColour, colours.hasGun, textAlpha), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
             end
 
             local line_height = DrawGetFontHeight("Rdmt_Murder_Small")
@@ -328,7 +339,7 @@ local function DrawOverlay()
                 ShadowText(line, "Rdmt_Murder_Small", scrW / 2, scrH * 0.75 + (i - 1) * line_height, colour, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
             end
 
-            colour = Color(COLOR_WHITE.r, COLOR_WHITE.g, COLOR_WHITE.b, textAlpha)
+            colour = SetColour(overlayHintColour, COLOR_WHITE, textAlpha)
             ShadowText("Hint: Hold [" .. reloadKeyName .. "] to taunt!", "Rdmt_Murder_Smaller", scrW / 2, scrH - 20, colour, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
         end
     end
@@ -348,9 +359,10 @@ local function DrawOverlay()
         local textAlpha = 255
         if alpha ~= 254 then textAlpha = MathMax(0, alpha - 150) end
 
-        DrawRoundedBox(0, 0, 0, scrW, scrH, Color(0, 0, 0, alpha))
+        overlayBgColour.a = alpha
+        DrawRoundedBox(0, 0, 0, scrW, scrH, overlayBgColour)
 
-        local colour = Color(colours.bystander.r, colours.bystander.g, colours.bystander.b, textAlpha)
+        local colour = SetColour(overlayTextColour, colours.bystander, textAlpha)
         ShadowText("You killed an innocent Bystander!", "Rdmt_Murder_Large", scrW / 2, scrH * 0.25, colour, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 
         for i, line in ipairs(tkPhrase) do

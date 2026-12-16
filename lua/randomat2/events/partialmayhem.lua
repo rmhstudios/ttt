@@ -10,6 +10,7 @@ function EVENT:Begin()
         if not IsPlayer(ply) or not tgt:IsSameTeam(ply) then return end
 
         timer.Create("RdmtPartialMayhemDelay" .. tgt:Nick(), 0.1, 1, function()
+            if not IsValid(tgt) then return end -- RMH
             local explode = ents.Create("env_explosion")
             explode:SetPos(tgt:GetPos())
             explode:SetOwner(ply)
@@ -29,14 +30,16 @@ function EVENT:End()
 end
 
 function EVENT:Condition()
-    -- Required for IsSameTeam function
-    if not CR_VERSION then return false, "This event is only available in the new CR" end
+    -- Required for IsSameTeam function (RMH: provided by rmh_cr_compat.lua outside CR)
+    local plymeta = FindMetaTable("Player")
+    if not plymeta.IsSameTeam then return false, "IsSameTeam is not available" end
 
     -- 'Contagious Morality' + this event causes rocket propelled corpses because
     -- the player that is killed keeps exploding as they change role over and over
-    if not Randomat:IsEventActive("contagiousmorality") then
+    -- RMH: these checks were inverted (the event could only run while the conflicting events were active)
+    if Randomat:IsEventActive("contagiousmorality") then
         return false, "Conflicting event found: contagiousmorality"
-    elseif not Randomat:IsEventActive("mayhem") then
+    elseif Randomat:IsEventActive("mayhem") then
         return false, "Conflicting event found: mayhem"
     end
     return true

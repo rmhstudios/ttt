@@ -12,7 +12,8 @@ CreateConVar("randomat_biologicalclock_health", 2, {FCVAR_ARCHIVE, FCVAR_NOTIFY}
 local randomatbleeddmginfo = DamageInfo() -- Create a server-side damage information class for the bleed effect
 
 
-function TakeDamage( victim )
+-- RMH: this was a global function named TakeDamage
+local function TakeDamage( victim )
   local bleeddamage = GetConVar("randomat_biologicalclock_health"):GetInt()
   randomatbleeddmginfo:SetDamage( bleeddamage )
   randomatbleeddmginfo:SetDamageType( DMG_SLASH ) -- leave blood trail but don't make death sound
@@ -30,7 +31,9 @@ function EVENT:Begin()
 	
 	
     self:AddHook("Think", function()
-        for _, v in ipairs(self:GetAlivePlayers()) do
+        -- RMH: no per-tick table allocation
+        for _, v in player.Iterator() do
+            if not v:Alive() or v:IsSpec() then continue end
 			
 			if not v.biologicalclockbleedeffect then
                 v.biologicalclockbleedeffect = CurTime() + bleedtime
@@ -48,6 +51,7 @@ function EVENT:Begin()
 					v:PrintMessage(HUD_PRINTCENTER, "You're bleeding out!  Heal to full to stop it.")
 					v:SetNWBool("knowstheyrebleeding", true)
 					timer.Simple(20, function()
+						if not IsValid(v) then return end -- RMH
 						v:SetNWBool("knowstheyrebleeding", false) --remind player if 20 seconds pass and they're still bleeding
 					end)
 				end
@@ -57,6 +61,13 @@ function EVENT:Begin()
     end)	
 end
 
+
+-- RMH: the bleed timestamps carried over into the next time this event ran
+function EVENT:End()
+    for _, v in player.Iterator() do
+        v.biologicalclockbleedeffect = nil
+    end
+end
 
 function EVENT:GetConVars()
     local sliders = {}

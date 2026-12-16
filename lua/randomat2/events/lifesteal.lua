@@ -16,6 +16,8 @@ function EVENT:Begin()
     end
     local health = GetConVar("randomat_lifesteal_health"):GetInt()
     self:AddHook("PlayerDeath", function(victim, inflictor, attacker)
+        -- RMH: the attacker can be the world, an entity, or the victim (suicide)
+        if not IsPlayer(attacker) or attacker == victim or not attacker:Alive() then return end
         local new_health = attacker:Health() + health
         if cap > 0 and new_health > cap then
             new_health = cap

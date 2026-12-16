@@ -15,7 +15,8 @@ local MathRandom = math.random
 local function GetDelay()
     local min = GetConVar("randomat_redlight_mindelay"):GetInt()
     local max = GetConVar("randomat_redlight_maxdelay"):GetInt()
-    if min < max then
+    -- RMH: was "min < max", so the random delay was never used
+    if min >= max then
         return max
     end
 
@@ -32,12 +33,12 @@ function EVENT:Begin()
 		for _, e in ipairs(all_entities) do
 			local entity_class = e:GetClass()
 			if (string.StartsWith(entity_class, "prop_door") or string.StartsWith(entity_class, "func_door")) then
-				e:Fire("toggle")			
+				e:Fire("toggle")
 			end
-
-			delay = GetDelay()
-			timer.Adjust("RdmtFunnydoorsTimer", delay)
 		end
+		-- RMH: adjust once per tick, not once per entity
+		delay = GetDelay()
+		timer.Adjust("RdmtFunnydoorsTimer", delay)
     end)
 	
 

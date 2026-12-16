@@ -30,14 +30,13 @@ function EVENT:Begin()
     for _, c in pairs(player.GetAll()) do
         if c:Alive() and c:IsInWorld() then
             c:ScreenFade(SCREENFADE.OUT, Color(0, 0, 0), 0.1, 4)
-            timer.Simple(3, function() 
-                print("Number of spawns found: " .. #allspawnsofmap)
+            timer.Simple(3, function()
+                if not IsValid(c) or not c:Alive() then return end -- RMH
                 if #allspawnsofmap > 0 then
                     local selectedspawn = allspawnsofmap[math.random(1, #allspawnsofmap)]
                     local warplocation = selectedspawn:GetPos()
                     c:SetPos(warplocation)
                     table.RemoveByValue(allspawnsofmap, selectedspawn)
-                    print("Removed a spawn from the list")
                 end 
             end)
         end

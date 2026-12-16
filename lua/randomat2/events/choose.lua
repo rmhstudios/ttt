@@ -44,6 +44,15 @@ EVENT.Description = GetEventDescription(0)
 EVENT.id = "choose"
 EVENT.Categories = {"eventtrigger", "moderateimpact"}
 
+-- RMH: the chooser answers with "ChoosePlayerChose"; accept one answer, from the chooser, for an offered event
+local awaiting_choice = false
+local function IsOfferedChoice(id)
+    for _, v in ipairs(EventChoices or {}) do
+        if v.id == id then return true end
+    end
+    return false
+end
+
 local function StartEventAndAddToHistory(id)
     Randomat:TriggerEvent(id, owner)
     Randomat:AddEventToHistory(id)
@@ -134,9 +143,11 @@ function EVENT:Begin(vote, dead_can_vote, vote_predicate, choices, choice_list)
         net.WriteInt(choices, 32)
         net.WriteTable(EventChoices, true)
         net.Send(owner)
+        awaiting_choice = true
 
         if limitchoosetime then
             timer.Create("RdmtChooseTimer", votetimer, 1, function()
+                awaiting_choice = false
                 local message = "You took too long to choose!"
                 if limitchoosetime_random then
                     message = message .. " Choosing a random one for you..."
@@ -152,6 +163,7 @@ function EVENT:Begin(vote, dead_can_vote, vote_predicate, choices, choice_list)
 end
 
 function EVENT:End()
+    awaiting_choice = false
     timer.Remove("RdmtChooseVoteTimer")
     timer.Remove("RdmtChooseTimer")
 end
@@ -186,10 +198,13 @@ function EVENT:GetConVars()
     return sliders, checks
 end
 
-net.Receive("ChoosePlayerChose", function()
+net.Receive("ChoosePlayerChose", function(ln, ply)
+    -- RMH: any client could start any event at any time with this message
+    local str = net.ReadString()
+    if not awaiting_choice or ply ~= owner or not Randomat:IsEventActive("choose") or not IsOfferedChoice(str) then return end
+    awaiting_choice = false
     timer.Remove("RdmtChooseTimer")
 
-    local str = net.ReadString()
     StartEventAndAddToHistory(str)
 end)
 
@@ -205,6 +220,8 @@ net.Receive("ChoosePlayerVoted", function(ln, ply)
     if (ply:Alive() and not ply:IsSpec()) or allow_dead or GetConVar("randomat_choose_deadvoters"):GetBool() then
         if not voted then
             local str = net.ReadString()
+            -- RMH: only while voting, and only for offered events (nil + 1 errored)
+            if not Randomat:IsEventActive("choose") or not EventVotes or EventVotes[str] == nil then return end
             EventVotes[str] = EventVotes[str] + 1
             net.Start("ChoosePlayerVoted")
             net.WriteString(str)

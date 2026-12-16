@@ -22,6 +22,8 @@ net.Receive("RdmtHerdImmunityBegin", function()
     voteframe:ShowCloseButton(false)
     voteframe:SetVisible(true)
     voteframe:SetDeleteOnClose(true)
+    -- RMH: RMH theme styling (no-op without RMHTTT.Theme)
+    if Randomat.RMHStyleFrame then Randomat:RMHStyleFrame(voteframe) end
 
     local list = vgui.Create("DListView", voteframe)
     list:Dock(FILL)

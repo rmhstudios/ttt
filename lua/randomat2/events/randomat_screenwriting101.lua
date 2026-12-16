@@ -25,6 +25,7 @@ function EVENT:Begin()
             if screenwriting101TriggerOnce == false then 
                screenwriting101TriggerOnce = true --so the extra randomat can only be triggered once
 			   --timer.Simple(5., function()
+				if GetRoundState() ~= ROUND_ACTIVE then return end -- RMH: do not start events after the round ended
 				Randomat:TriggerRandomEvent(self.owner)
 			   --end)     --removed timer delay before new randomat is triggered because it's built into the end of the checkforwin function already
             end

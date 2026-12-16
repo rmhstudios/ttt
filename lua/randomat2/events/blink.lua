@@ -17,14 +17,17 @@ function EVENT:Begin()
         if plys[player_index] ~= nil then
             -- Get the first alive player
             local ply = plys[player_index]
-            while not ply:Alive() or ply:IsSpec() do
+            -- RMH: the loop ran past the end of the list (nil:Alive()) when the remaining players were dead
+            while ply ~= nil and (not IsValid(ply) or not ply:Alive() or ply:IsSpec()) do
                 player_index = player_index + 1
                 ply = plys[player_index]
             end
+            if ply == nil then return end
 
             -- Spawn an Angel if we have a cap and we haven't bypassed it
             if count < cap or cap == 0 then
                 local ent = ents.Create("weepingangel")
+                if not IsValid(ent) then return end
                 ent:SetPos(ply:GetAimVector())
                 ent:Spawn()
                 ent:Activate()

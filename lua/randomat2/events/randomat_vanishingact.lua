@@ -11,6 +11,7 @@ function EVENT:Begin()
         if not IsPlayer(ply) then return end
         local pos = ply:GetPos()
             local smokegren = ents.Create("tot_smokenade")
+            if not IsValid(smokegren) then return end -- RMH: entity class missing
             smokegren:SetPos(pos + Vector(math.random(-100, 100), math.random(-100, 100), 0))
             smokegren:Spawn()
     end)

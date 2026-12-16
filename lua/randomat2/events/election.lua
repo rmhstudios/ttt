@@ -192,6 +192,11 @@ function EVENT:SwearIn(winner)
     local credits = GetConVar("randomat_election_winner_credits"):GetInt()
     -- Wait 3 seconds before applying the affect
     timer.Simple(3, function()
+        -- RMH: the winner may have left, or the round may be over
+        if not IsValid(winner) or GetRoundState() ~= ROUND_ACTIVE then
+            Randomat:EndActiveEvent(self.id, true)
+            return
+        end
         local winnerRole = winner:GetRole()
         -- Just in case
         if winnerRole == Randomat.MISSING_ROLE then
@@ -462,7 +467,7 @@ function EVENT:SwearIn(winner)
                 v:SetNWFloat("TTTGuesserDamageDealt", 0)
             end
 
-            local chosen = voters[math.random(#voters)]
+            local chosen = #voters > 0 and voters[math.random(#voters)] or winner -- RMH: nobody else voted for them
 
             winner:SetNWBool("TTTGuesserWasGuesser", true)
             Randomat:PrintMessage(winner, MSG_PRINTBOTH, "You have taken " .. chosen:Nick() .. "'s place!")
@@ -526,7 +531,7 @@ function EVENT:SwearIn(winner)
                     table.insert(voters, voter)
                 end
             end
-            local attacker = voters[math.random(#voters)]
+            local attacker = #voters > 0 and voters[math.random(#voters)] or game.GetWorld() -- RMH: nobody else voted
 
             local dmginfo = DamageInfo()
             dmginfo:SetDamage(10000)
@@ -637,7 +642,7 @@ function EVENT:SwearIn(winner)
                     end
                 end
 
-                target = voters[math.random(#voters)]
+                target = #voters > 0 and voters[math.random(#voters)] or winner -- RMH: nobody else voted
                 Randomat:PrintMessage(target, MSG_PRINTBOTH, "The president you voted for has recruited you to their legion of monsters")
             else
                 context_str = "brought back from the dead and "
@@ -677,6 +682,9 @@ end
 
 function EVENT:End()
     ResetVotes()
+    -- RMH: stale players from the previous election stayed votable
+    table.Empty(votableplayers)
+    table.Empty(playervotes)
     timer.Remove("ElectionNominateTimer")
     timer.Remove("ElectionVoteTimer")
 end
@@ -713,6 +721,8 @@ function EVENT:GetConVars()
 end
 
 local function HandleVote(ply, message)
+    -- RMH: only while the election runs (the receivers are permanent)
+    if not IsValid(ply) or not Randomat:IsEventActive("election") then return end
     for k, _ in pairs(playersvoted) do
         if k == ply then
             ply:PrintMessage(HUD_PRINTTALK, "You have already voted.")
@@ -744,6 +754,8 @@ local function HandleVote(ply, message)
         end
     end
 
+    -- RMH: never broadcast a name that is not a candidate (the client could send any string)
+    if num == 0 then return end
     net.Start(message)
         net.WriteString(votee)
         net.WriteInt(num, 32)

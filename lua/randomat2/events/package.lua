@@ -20,7 +20,10 @@ function EVENT:Begin()
             table.insert(spawns, e)
         end
     end
+    -- RMH: maps without spawn points/items would index nil
+    if #spawns == 0 then return end
     local random_spawn = spawns[math.random(#spawns)]
+    if not IsValid(random_spawn) then return end
     local pos = random_spawn:GetPos()
 
     local ent = ents.Create("ttt_randomat_carepackage")

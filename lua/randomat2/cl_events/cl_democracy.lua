@@ -27,6 +27,8 @@ net.Receive("DemocracyEventBegin", function()
     voteframe:ShowCloseButton(false)
     voteframe:SetVisible(true)
     voteframe:SetDeleteOnClose(true)
+    -- RMH: RMH theme styling (no-op without RMHTTT.Theme)
+    if Randomat.RMHStyleFrame then Randomat:RMHStyleFrame(voteframe) end
 
     --Player List
     local list = vgui.Create("DListView", voteframe)
@@ -81,6 +83,8 @@ net.Receive("DemocracyJesterRevenge", function()
     jesterframe:ShowCloseButton(false)
     jesterframe:SetVisible(true)
     jesterframe:SetDeleteOnClose(true)
+    -- RMH: RMH theme styling (no-op without RMHTTT.Theme)
+    if Randomat.RMHStyleFrame then Randomat:RMHStyleFrame(jesterframe) end
 
     --Player List
     local plylist = vgui.Create("DListView", jesterframe)

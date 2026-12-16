@@ -84,6 +84,7 @@ function EVENT:UpdatePlayerWeapon(ply, wepKind, wepIndex, wepClass, fail)
     net.WriteUInt(0, 32)
     net.WriteInt(ply:GetRole(), 16)
     net.Send(ply)
+    Randomat:RMHAlertSent(ply) -- RMH: see Randomat:RMHAlertTake
 end
 
 function EVENT:RemoveLevel(ply, weps, wepIndex, wepKind)
@@ -429,12 +430,14 @@ function EVENT:Begin()
 
     -- Print out which weapon the player is now using
     -- Event started in cl_networkstrings
-    net.Receive("AlertTriggerFinal", function()
+    net.Receive("AlertTriggerFinal", function(len, sender)
+        -- RMH: only answers to our own requests, only while this event runs
+        if not Randomat:RMHAlertTake(sender, EVENT.id) then return end
         local event = net.ReadString()
         if event ~= EVENT.id then return end
 
-        local name = self:RenameWeps(net.ReadString())
-        local sid64 = net.ReadString()
+        local name = self:RenameWeps(Randomat:RMHAlertString(net.ReadString()))
+        local sid64 = Randomat:RMHAlertString(net.ReadString())
         local fail = false
         -- Use this as a hacky way of telling whether the player failed and lost a level
         if string.StartsWith(sid64, "-") then

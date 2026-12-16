@@ -50,6 +50,8 @@ local function OpenFrame(x, vote)
     frame:ShowCloseButton(false)
     frame:SetVisible(true)
     frame:SetDeleteOnClose(true)
+    -- RMH: RMH theme styling (no-op without RMHTTT.Theme)
+    if Randomat.RMHStyleFrame then Randomat:RMHStyleFrame(frame) end
     return frame
 end
 

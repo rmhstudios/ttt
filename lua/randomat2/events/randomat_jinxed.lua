@@ -20,16 +20,21 @@ local jinxedstartingmaxhealth = 100
 	jinxednewhealth = (jinxedstartinghealth/2)
 	jinxednewmaxhealth = (jinxedstartingmaxhealth*2)
 	
-	ply:SetHealth(jinxednewhealth)
+	ply:SetHealth(math.max(1, math.floor(jinxednewhealth))) -- RMH: no fractional / zero health
 	ply:SetMaxHealth(jinxednewmaxhealth)
 end
 
 
 
 
+-- RMH: every alive player is jinxed, but only the first one was told (and that errored with no players)
 timer.Create("RdmtJinxedNotify", 5, 1, function()
-                alivePlys[1]:PrintMessage(HUD_PRINTTALK, "You've been jinxed:  your health is halved but your max health is doubled.")
-                alivePlys[1]:PrintMessage(HUD_PRINTCENTER, "You've been jinxed:  your health is halved but your max health is doubled.")
+                for _, p in ipairs(alivePlys) do
+                    if IsValid(p) then
+                        p:PrintMessage(HUD_PRINTTALK, "You've been jinxed:  your health is halved but your max health is doubled.")
+                        p:PrintMessage(HUD_PRINTCENTER, "You've been jinxed:  your health is halved but your max health is doubled.")
+                    end
+                end
             end)
 end
 

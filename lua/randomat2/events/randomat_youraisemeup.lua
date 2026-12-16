@@ -21,9 +21,13 @@ local function ClearPlayerData(sid)
 end
 
 function EVENT:Begin()
+    self.RMHActive = true
     self:AddHook("FinishMove", function(ply, mv)
         if ply:Alive() and not ply:IsSpec() then
             playermoveloc[ply:SteamID64()] = ply:GetPos()
+        else
+            -- RMH: forget dead players' last position (standing where someone died triggered grenades)
+            playermoveloc[ply:SteamID64()] = nil
         end
     end)
 
@@ -76,17 +80,19 @@ function EVENT:Begin()
 
     self:AddHook("PlayerSpawn", function(ply)
         local sid = ply:SteamID64()
-        if plys[sid] ~= nil then
-            plys[sid] = nil
-        end
+        -- RMH: keep tracking respawned players (they were dropped from the event for good)
+        plys[sid] = ply
         ClearPlayerData(sid)
     end)
 end
 
 function EVENT:End()
+    -- RMH: End also runs when the event never started; only reset gravity after a real run
+    local was_active = self.RMHActive
+    self.RMHActive = false
     for _, v in ipairs(player.GetAll()) do
         ClearPlayerData(v:SteamID64())
-		v:SetGravity(1)
+		if was_active then v:SetGravity(1) end
     end
 end
 

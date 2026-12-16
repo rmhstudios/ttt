@@ -24,6 +24,7 @@ local function TriggerAlert(item, role, is_item, ply)
     net.WriteUInt(is_item ~= nil and is_item or 0, 32)
     net.WriteInt(ply:GetRole(), 16)
     net.Send(ply)
+    Randomat:RMHAlertSent(ply) -- RMH: see Randomat:RMHAlertTake
 end
 
 function EVENT:BeforeEventTrigger(ply, options, ...)
@@ -96,13 +97,15 @@ function EVENT:Begin()
     end)
 
     -- Event started in cl_networkstrings
-    net.Receive("AlertTriggerFinal", function(len, ply)
+    net.Receive("AlertTriggerFinal", function(len, sender)
+        -- RMH: only answers to our own requests, only while this event runs
+        if not Randomat:RMHAlertTake(sender, EVENT.id) then return end
         local event = net.ReadString()
         if event ~= EVENT.id then return end
-        if not IsPlayer(ply) then return end
+        if not IsPlayer(sender) then return end
 
-        local weap_name = self:RenameWeps(net.ReadString())
-        local role = net.ReadString()
+        local weap_name = self:RenameWeps(Randomat:RMHAlertString(net.ReadString()))
+        local role = Randomat:RMHAlertString(net.ReadString())
 
         if not someone_has_connies then
             someone_has_connies = true

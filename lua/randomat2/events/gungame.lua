@@ -20,10 +20,15 @@ function EVENT:Begin()
             table.insert(weps, wep)
         end
     end
+    -- RMH: no spawnable guns -> nothing to hand out
+    if #weps == 0 then return end
     timer.Create("RdmtWeaponShuffle", GetConVar("randomat_gungame_timer"):GetInt(), 0, function()
         for _, v in player.Iterator() do
+            -- RMH: only alive players, and guard a NULL active weapon
+            if not v:Alive() or v:IsSpec() then continue end
             local ac = false
-            if v:GetActiveWeapon().Kind == WEAPON_HEAVY or v:GetActiveWeapon().Kind == WEAPON_PISTOL then
+            local active = v:GetActiveWeapon()
+            if IsValid(active) and (active.Kind == WEAPON_HEAVY or active.Kind == WEAPON_PISTOL) then
                 ac = true
             end
             for _, wep in ipairs(v:GetWeapons()) do

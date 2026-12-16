@@ -20,6 +20,9 @@ function EVENT:Begin()
         end
     end
 
+    -- RMH: maps/servers without spawnable heavy or pistol weapons would index nil
+    if #tbl1 == 0 or #tbl2 == 0 then return end
+
     for _, ply in ipairs(self:GetAlivePlayers()) do
         self:HandleWeaponAddAndSelect(ply, function(active_class, active_kind)
             for _, wep in ipairs(ply:GetWeapons()) do
@@ -39,8 +42,8 @@ function EVENT:Begin()
             local wep1 = ply:Give(rdmwep1.ClassName)
             local wep2 = ply:Give(rdmwep2.ClassName)
 
-            wep1.AllowDrop = false
-            wep2.AllowDrop = false
+            if IsValid(wep1) then wep1.AllowDrop = false end
+            if IsValid(wep2) then wep2.AllowDrop = false end
         end)
     end
 end

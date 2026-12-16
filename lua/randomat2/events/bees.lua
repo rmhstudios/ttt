@@ -20,11 +20,13 @@ function EVENT:Begin(color, count)
     end
 
     timer.Create("randomatbees", 0.1, count*x, function()
-        local rdmply = plys[math.random(#plys)]
-        while (not rdmply:Alive()) or rdmply:IsSpec() do
-            rdmply = plys[math.random(#plys)]
+        -- RMH: the old "while dead, pick again" loop froze the server once every listed player was dead
+        local alive = {}
+        for _, p in ipairs(plys) do
+            if IsValid(p) and p:Alive() and not p:IsSpec() then table.insert(alive, p) end
         end
-        Randomat:SpawnBee(rdmply, color)
+        if #alive == 0 then return end
+        Randomat:SpawnBee(alive[math.random(#alive)], color)
     end)
 end
 

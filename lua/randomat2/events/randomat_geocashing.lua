@@ -9,7 +9,10 @@ EVENT.id = "geocashing"
 EVENT.SingleUse = false
 EVENT.Categories = {"entityspawn", "item", "smallimpact"}
 
-local function SpawnPrinter()
+local function SpawnPrinter(tries)
+    -- RMH: give up instead of recursing forever when the entity never gets physics
+    tries = tries or 0
+    if tries > 10 then return end
     local all_entities = ents.GetAll()
     local spawns = {}
     for _, e in ipairs(all_entities) do
@@ -19,17 +22,19 @@ local function SpawnPrinter()
         end
     end
 	local random_spawn = table.Random(spawns)
+    if not IsValid(random_spawn) then return end -- RMH: no weapon/item spawns on this map
     local pos = random_spawn:GetPos()
 	
 	
 	local entname = GetConVar("randomat_geocashing_entid"):GetString()
     local ent = ents.Create(entname)
+    if not IsValid(ent) then return end -- RMH: unknown entity class
     ent:SetPos(pos)
     ent:Spawn()
 	local phys = ent:GetPhysicsObject()
     if not IsValid(phys) then
 		ent:Remove()
-		SpawnPrinter()
+		SpawnPrinter(tries + 1)
 	end
 end
 

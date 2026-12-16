@@ -172,6 +172,8 @@ function EVENT:GetConVars()
 end
 
 net.Receive("FanFavoritePlayerVoted", function(ln, ply)
+    -- RMH: these receivers are permanent; only accept votes while the event runs
+    if not IsValid(ply) or not Randomat:IsEventActive("fanfavorite") then return end
     for k, _ in pairs(playersvoted) do
         if k == ply then
             ply:PrintMessage(HUD_PRINTTALK, "You have already voted.")
@@ -206,6 +208,8 @@ net.Receive("FanFavoritePlayerVoted", function(ln, ply)
             end
         end
     end
+
+    if num == nil then return end -- RMH: unknown name (WriteInt(nil) errored)
 
     net.Start("FanFavoritePlayerVoted")
         net.WriteString(votee)

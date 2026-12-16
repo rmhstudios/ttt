@@ -88,17 +88,30 @@ end
 
 -- Team Functions
 
+-- RMH: outside Custom Roles, use the CR team computed from Town of Terror's role data (rmh_cr_compat.lua) so
+-- every event agrees on teams (e.g. Infected = monster, Swapper = jester). Returns nil when CR is running.
+local function RMHTeam(ply)
+    if CR_VERSION then return nil end
+    local rc = Randomat.RMHCompat
+    if not rc or not rc.Installed or not IsValid(ply) then return nil end
+    return rc.RoleTeam(ply:GetRole())
+end
+
 function Randomat:IsInnocentTeam(ply, skip_detective)
     -- Handle this early because IsInnocentTeam doesn't
     if skip_detective and Randomat:IsGoodDetectiveLike(ply) then
         return false
     end
+    local rmh_team = RMHTeam(ply)
+    if rmh_team ~= nil then return rmh_team == ROLE_TEAM_INNOCENT or rmh_team == ROLE_TEAM_DETECTIVE end
     if ply.IsInnocentTeam then return ply:IsInnocentTeam() end
     local role = ply:GetRole()
     return role == ROLE_DETECTIVE or role == ROLE_INNOCENT or role == ROLE_MERCENARY or role == ROLE_PHANTOM or role == ROLE_GLITCH
 end
 
 function Randomat:IsDetectiveTeam(ply)
+    local rmh_team = RMHTeam(ply)
+    if rmh_team ~= nil then return rmh_team == ROLE_TEAM_DETECTIVE end
     if ply.IsDetectiveTeam then return ply:IsDetectiveTeam() end
     return ply:GetRole() == ROLE_DETECTIVE
 end
@@ -108,6 +121,8 @@ function Randomat:IsTraitorTeam(ply, skip_evil_detective)
     if skip_evil_detective and Randomat:IsEvilDetectiveLike(ply) then
         return false
     end
+    local rmh_team = RMHTeam(ply)
+    if rmh_team ~= nil then return rmh_team == ROLE_TEAM_TRAITOR or (ply.GetTraitor ~= nil and ply:GetTraitor()) end
     if player.IsTraitorTeam then return player.IsTraitorTeam(ply) end
     if ply.IsTraitorTeam then return ply:IsTraitorTeam() end
     local role = ply:GetRole()
@@ -115,18 +130,24 @@ function Randomat:IsTraitorTeam(ply, skip_evil_detective)
 end
 
 function Randomat:IsMonsterTeam(ply)
+    local rmh_team = RMHTeam(ply)
+    if rmh_team ~= nil then return rmh_team == ROLE_TEAM_MONSTER end
     if ply.IsMonsterTeam then return ply:IsMonsterTeam() end
     local role = ply:GetRole()
     return role == ROLE_ZOMBIE or role == ROLE_VAMPIRE
 end
 
 function Randomat:IsJesterTeam(ply)
+    local rmh_team = RMHTeam(ply)
+    if rmh_team ~= nil then return rmh_team == ROLE_TEAM_JESTER end
     if ply.IsJesterTeam then return ply:IsJesterTeam() end
     local role = ply:GetRole()
     return role == ROLE_JESTER or role == ROLE_SWAPPER
 end
 
 function Randomat:IsIndependentTeam(ply)
+    local rmh_team = RMHTeam(ply)
+    if rmh_team ~= nil then return rmh_team == ROLE_TEAM_INDEPENDENT end
     if ply.IsIndependentTeam then return ply:IsIndependentTeam() end
     local role = ply:GetRole()
     return role == ROLE_KILLER
@@ -154,6 +175,8 @@ function Randomat:CanRoleSpawn(role)
 end
 
 function Randomat:IsDetectiveLike(ply)
+    local rmh_team = RMHTeam(ply)
+    if rmh_team ~= nil then return rmh_team == ROLE_TEAM_DETECTIVE end
     if ply.IsDetectiveLike then return ply:IsDetectiveLike() end
     local role = ply:GetRole()
     return role == ROLE_DETECTIVE or role == ROLE_DETRAITOR
@@ -319,7 +342,8 @@ end
 function Randomat:GetValidRoles(roles, check)
     local valid_roles = {}
     for _, r in ipairs(roles) do
-        if r ~= -1 and (not check or check(r)) then
+        -- RMH: also drop roles that do not exist (Randomat.MISSING_ROLE / any negative id)
+        if type(r) == "number" and r >= 0 and (not check or check(r)) then
             table.insert(valid_roles, r)
         end
     end
@@ -337,7 +361,18 @@ function Randomat:GetShopRoles()
         end
     end
 
-    return Randomat:GetValidRoles(initial_roles, WEPS.DoesRoleHaveWeapon)
+    -- RMH: WEPS.DoesRoleHaveWeapon only exists in CR
+    local check = WEPS.DoesRoleHaveWeapon
+    if not check then
+        check = function(role)
+            if EquipmentItems and istable(EquipmentItems[role]) and #EquipmentItems[role] > 0 then return true end
+            for _, w in ipairs(weapons.GetList()) do
+                if istable(w.CanBuy) and table.HasValue(w.CanBuy, role) then return true end
+            end
+            return false
+        end
+    end
+    return Randomat:GetValidRoles(initial_roles, check)
 end
 
 function Randomat:CanUseShop(ply)
@@ -349,7 +384,8 @@ function Randomat:CanUseShop(ply)
 end
 
 function Randomat:IsZombifying(ply)
-    return (ply.IsZombifying and ply:IsZombifying()) or ply:GetNWBool("IsZombifying", false) or ply:GetPData("IsZombifying", 0) == 1
+    -- RMH: GetPData is an SQL query; only old CR stored this in PData
+    return (ply.IsZombifying and ply:IsZombifying()) or ply:GetNWBool("IsZombifying", false) or (CR_VERSION ~= nil and SERVER and ply:GetPData("IsZombifying", 0) == 1) or false
 end
 
 function Randomat:GetRoleTeamName(role_team)

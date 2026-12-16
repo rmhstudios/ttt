@@ -38,7 +38,8 @@ local function RemovePlayerNades()
 end
 
 local function RemoveWorldNades()
-    for _, ent in ents.Iterator() do
+    -- RMH: was ents.Iterator() over every entity 4x a second; only weapons can be grenades
+    for _, ent in ipairs(ents.FindByClass("weapon_*")) do
         if IsOtherNormalGrenade(ent) and not IsValid(ent:GetOwner()) then
             ent:Remove()
         end
@@ -51,6 +52,7 @@ local function RemoveOtherNades()
 end
 
 function EVENT:Begin()
+    self.RMHActive = true
     RemoveOtherNades()
 
     timer.Create(purgeTimer, 0.25, 0, function()
@@ -70,6 +72,9 @@ function EVENT:End()
     timer.Remove(purgeTimer)
     timer.Remove(giveTimer)
 
+    -- RMH: End also runs when the event was never started; only reset gravity after a real run
+    if not self.RMHActive then return end
+    self.RMHActive = false
     for _, v in ipairs(player.GetAll()) do
         v:SetGravity(1)
     end

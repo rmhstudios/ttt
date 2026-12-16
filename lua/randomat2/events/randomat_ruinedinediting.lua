@@ -6,13 +6,15 @@ EVENT.id = "ruinedinediting"
 EVENT.Categories = {"fun", "moderateimpact"}
 
 function EVENT:Begin()
-	eventowner = self.owner
+	local eventowner = self.owner -- RMH: was an accidental global
 
 	timer.Simple(6, function()
+		if GetRoundState() ~= ROUND_ACTIVE then return end -- RMH: do not start events after the round ended
 		Randomat:TriggerEvent("scenemissing",eventowner)
 	end)
 
     timer.Create("RandomatRuinedineditingTimer", math.random(30, 90), 0, function()
+		if GetRoundState() ~= ROUND_ACTIVE then return end -- RMH: do not start events after the round ended
 		Randomat:TriggerEvent("scenemissing",eventowner)
     end)
 end

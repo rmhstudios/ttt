@@ -19,8 +19,9 @@ function EVENT:Begin()
     for _, p in ipairs(alive_players) do
         p:StripWeapons()
         local weap = p:Give("weapon_zm_rifle")
-        if weap then
+        if IsValid(weap) then
             weap.AllowDrop = false
+            weap.RMHRdmtEyeToEye = true
         end
     end
    
@@ -37,23 +38,32 @@ function EVENT:Begin()
     end)
 
     self:AddHook("Think", function()
-        for _, v in ipairs(self:GetAlivePlayers()) do
-            local active_weapon = v:GetActiveWeapon()
-            if IsValid(active_weapon) then
+        -- RMH: no per-tick table allocation
+        for _, v in player.Iterator() do
+            local active_weapon = v:Alive() and v:GetActiveWeapon()
+            if IsValid(active_weapon) and active_weapon.Primary and (active_weapon.Primary.ClipSize or -1) > 0 then
                 active_weapon:SetClip1(active_weapon.Primary.ClipSize)
             end
         end
     end)
 end
 
-function EVENT:End()
-    for _, ply in ipairs(player.GetAll()) do
-        ply:Give("weapon_ttt_unarmed")
-        ply:Give("weapon_zm_carry")
-        ply:Give("weapon_zm_improvised")
-        local weap = ply:GetActiveWeapon()
-        if weap then
-            weap.AllowDrop = true
+-- RMH: End() also runs for every event at round prep. Only act if this event actually ran, only give the
+-- default weapons to alive players, and only make the event's own rifle droppable again (it used to set
+-- AllowDrop on whatever weapon was active, e.g. the crowbar).
+function EVENT:End(is_active)
+    if not is_active then return end
+    for _, ply in player.Iterator() do
+        if ply:Alive() and not ply:IsSpec() then
+            ply:Give("weapon_ttt_unarmed")
+            ply:Give("weapon_zm_carry")
+            ply:Give("weapon_zm_improvised")
+        end
+        for _, weap in ipairs(ply:GetWeapons()) do
+            if IsValid(weap) and weap.RMHRdmtEyeToEye then
+                weap.AllowDrop = true
+                weap.RMHRdmtEyeToEye = nil
+            end
         end
     end
 end

@@ -61,9 +61,22 @@ function EVENT:Begin()
         -- Track role weapons when using the version of CR for TTT that can do that
         local sid = victim:SteamID64()
         roleweapons[sid] = {}
+        -- RMH: outside CR, WEAPON_CATEGORY_ROLE is nil, so every weapon without a Category and AllowDrop=false
+        -- (Randomat-4000, defibs, ...) was treated as a role weapon and handed back on respawn. Use the compat
+        -- shim's role weapon list there instead.
+        local rc = Randomat.RMHCompat
+        local use_rc = not CR_VERSION and rc ~= nil and rc.IsRoleWeapon ~= nil
+        local role = victim:GetRole()
         for _, wep in ipairs(victim:GetWeapons()) do
-            if wep.Category == WEAPON_CATEGORY_ROLE and not wep.AllowDrop then
-                table.insert(roleweapons[sid], WEPS.GetClass(wep))
+            local cls = WEPS.GetClass(wep)
+            local is_role_weapon
+            if use_rc then
+                is_role_weapon = rc.IsRoleWeapon(cls, role)
+            else
+                is_role_weapon = WEAPON_CATEGORY_ROLE ~= nil and wep.Category == WEAPON_CATEGORY_ROLE and not wep.AllowDrop
+            end
+            if is_role_weapon then
+                table.insert(roleweapons[sid], cls)
             end
         end
     end)
@@ -102,6 +115,8 @@ function EVENT:Begin()
 
         -- Respawn them after the delay and keep track of when it happens
         timer.Create("RdmtBlergRespawnTimer_" .. sid, respawntimer, 1, function()
+            -- RMH: the player may have disconnected, or the round ended, during the delay
+            if not IsValid(victim) or GetRoundState() ~= ROUND_ACTIVE then return end
             Randomat:PrintMessage(victim, MSG_PRINTBOTH, "You're back! Try to survive without weapons for " .. weapondelay .. " seconds")
             respawntime[sid] = CurTime()
             respawncount[sid] = respawncount[sid] + 1
@@ -116,6 +131,7 @@ function EVENT:Begin()
             victim:SetCredits(credits)
             -- Let them know when they can use weapons and give their defaults back
             timer.Create("RdmtBlergWeaponTimer_" .. sid, weapondelay, 1, function()
+                if not IsValid(victim) or not victim:Alive() or victim:IsSpec() then return end
                 Randomat:PrintMessage(victim, MSG_PRINTBOTH, "You made it! Get some weapons and get back to killing!")
 
                 if not victim:HasWeapon("weapon_ttt_unarmed") then

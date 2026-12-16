@@ -19,7 +19,9 @@ function EVENT:Begin()
     end
 
     self:AddHook("WeaponEquip", function(wep, ply)
-        timer.Create("SosigDelay", 0.1, 1, function()
+        -- RMH: one shared timer name meant only the last weapon picked up in a 0.1 s window was converted
+        timer.Simple(0.1, function()
+            if not IsValid(wep) or not IsValid(ply) or not Randomat:IsEventActive("sosig") then return end
             net.Start("RdmtSosigUpdateWeaponSounds")
             net.Send(ply)
             Randomat:OverrideWeaponSound(wep, sosig_sound)
