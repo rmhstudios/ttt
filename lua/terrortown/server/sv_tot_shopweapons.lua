@@ -25,15 +25,23 @@ local function SendShopWeapons(ply)
 	net.Send(ply)
 end
 hook.Add("PlayerInitialSpawn", "TOTSendShopWeapons", SendShopWeapons)
+-- RMH: PlayerInitialSpawn runs while the client is still on "Starting Lua", so this message could be lost (late joiners
+-- then saw a shop the server would refuse). Also (re)sent on player_activate, when the client can receive net messages.
+gameevent.Listen("player_activate")
+hook.Add("player_activate", "RMH_TOTSendShopWeapons", function(data)
+	local ply = Player(data.userid)
+	if IsValid(ply) then SendShopWeapons(ply) end
+end)
 
 -- both checks live in this one hook since hook.Call stops at the first non-nil return, a second hook.Add here would silently never run
 hook.Add("TTTCanOrderEquipment", "TOTRestrictShopWeapons", function(ply, id, is_item)
-	if is_item then return true end
+	-- RMH: return nil (no opinion) instead of true. Returning true made plain hook.Run/hook.Call stop here, so every
+	-- TTTCanOrderEquipment hook added after this one (Randomat events, role restrictions) was silently skipped.
+	-- rmhttt/sv_equipment.lua already polls every hook, but nil is correct with either dispatcher. Denials unchanged.
+	if is_item then return end
 
 	local list = TOT_GetShopWeapons()
 	if list and not table.HasValue(list, id) then return false end
 
 	if TOT_IsRandomShopAllowed and not TOT_IsRandomShopAllowed(ply, id) then return false end
-
-	return true
 end)

@@ -1,4 +1,17 @@
+-- RMH: when the spectator respawned, PlayerPostThink removed the ProjectedTexture but kept the reference and went
+-- on to call SetPos/Update on the removed texture (Lua error every frame, for the rest of the map). References are
+-- now cleared on removal and validity-checked; the angle/position vector is reused instead of allocated per frame.
 local flashlightOn = false
+local offset = Vector()
+
+local function RemoveFlashlight(ply)
+    if IsValid(ply.SpectatorFlashlight) then
+        ply.SpectatorFlashlight:Remove()
+    end
+
+    ply.SpectatorFlashlight = nil
+    flashlightOn = false
+end
 
 local function IsSpectator(ply)
     if not ply:Alive() then return true end
@@ -12,12 +25,9 @@ hook.Add("PlayerBindPress", "SpectatorFlashlight", function(ply, bind, pressed, 
     if not IsSpectator(ply) then return end
 
     if flashlightOn then
-        if ply.SpectatorFlashlight then
-            ply.SpectatorFlashlight:Remove()
-        end
-
-        flashlightOn = false
+        RemoveFlashlight(ply)
     else
+        RemoveFlashlight(ply)
         ply.SpectatorFlashlight = ProjectedTexture()
         ply.SpectatorFlashlight:SetTexture("effects/flashlight001")
         ply.SpectatorFlashlight:SetFarZ(600)
@@ -29,14 +39,16 @@ end)
 hook.Add("PlayerPostThink", "SpectatorFlashlight", function(ply)
     if not ply.SpectatorFlashlight then return end
 
-    if ply.SpectatorFlashlight and not IsSpectator(ply) then
-        ply.SpectatorFlashlight:Remove()
-        flashlightOn = false
+    if not IsValid(ply.SpectatorFlashlight) or not IsSpectator(ply) then
+        RemoveFlashlight(ply)
+        return
     end
 
-    local position = ply:GetPos()
-    local newposition = Vector(position[1], position[2], position[3] + 15) + ply:GetForward() * 20
-    ply.SpectatorFlashlight:SetPos(newposition)
+    offset:Set(ply:GetForward())
+    offset:Mul(20)
+    offset:Add(ply:GetPos())
+    offset.z = offset.z + 15
+    ply.SpectatorFlashlight:SetPos(offset)
     ply.SpectatorFlashlight:SetAngles(ply:EyeAngles())
     ply.SpectatorFlashlight:Update()
 end)

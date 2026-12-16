@@ -47,10 +47,12 @@ local PitchIncrement = 10
  
 if CLIENT then language.Add("Undone_CrabLaunch", "Undone Headcrab Canister.") end
   
-function SWEP:Initialize() if SERVER then self:SetWeaponHoldType(self.HoldType) end self:SetNWBool("Used", false) end
+-- RMH: call the TTT base Initialize (per-weapon fingerprints table for the DNA scanner, deploy speed)
+function SWEP:Initialize() self.BaseClass.Initialize(self) if SERVER then self:SetWeaponHoldType(self.HoldType) end self:SetNWBool("Used", false) end
   
 function SWEP:PrimaryAttack(bSecondary)
     if self:Clip1()<1 then return end
+    if not IsValid(self.Owner) then return end -- RMH
 	//if ( !self:CanPrimaryAttack() ) then return end
 	
 	self.Weapon:SetNextPrimaryFire( CurTime() + 1)
@@ -90,7 +92,7 @@ function SWEP:PrimaryAttack(bSecondary)
         self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
         if SERVER then
             self.Owner:SetAnimation(PLAYER_ATTACK1)
-            local iRand = math.random(3,iHits)
+            local iRand = math.random(math.min(3, iHits),iHits) -- RMH: math.random(3, n) errors when n < 3
             local tRand = tValidHits[iRand]                    
             local ent = ents.Create("env_headcrabcanister")			
             ent:SetPos(aBasePos)
@@ -115,6 +117,7 @@ function SWEP:PrimaryAttack(bSecondary)
 
             ent:Spawn()
              
+            ent.RMH_DamageOwner = self.Owner -- RMH: see OnEntityCreated hook below
             ent:Input("FireCanister", self.Owner, self.Owner)
 			/*
 				timer.Simple(2.6, function()
@@ -147,4 +150,20 @@ function SWEP:PrimaryAttack(bSecondary)
 end
 function SWEP:ShouldDropOnDie()
     return false
+end
+
+-- RMH: credit headcrab kills to the traitor who fired the canister. The canister's headcrabs are owned by
+-- the canister (see the undo function above); TTT's own attribution (GM:PlayerTakeDamage) turns the
+-- damage owner into the attacker, so the kills no longer count as NPC/world kills.
+if SERVER then
+	hook.Add("OnEntityCreated", "RMH_HeadcrabLauncherOwner", function(ent)
+		if not IsValid(ent) or string.sub(ent:GetClass(), 1, 12) ~= "npc_headcrab" then return end
+		timer.Simple(0, function()
+			if not IsValid(ent) then return end
+			local can = ent:GetOwner()
+			if IsValid(can) and IsValid(can.RMH_DamageOwner) and ent.SetDamageOwner then
+				ent:SetDamageOwner(can.RMH_DamageOwner)
+			end
+		end)
+	end)
 end

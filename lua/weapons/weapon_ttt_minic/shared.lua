@@ -1,4 +1,9 @@
-resource.AddFile("materials/VGUI/ttt/icon_rg_mimic.vmt")
+-- RMH: resource.* is server-only (this shared file errored on clients) and the weapon file was never
+-- sent to clients (no AddCSLuaFile).
+if SERVER then
+	AddCSLuaFile()
+	resource.AddFile("materials/vgui/ttt/icon_rg_mimic.vmt")
+end
 
 SWEP.Base				= "weapon_tttbasegrenade"
 
@@ -29,11 +34,9 @@ if CLIENT then
    	SWEP.PrintName	 = "Mimic Spawner"
 	SWEP.Slot		 = 7
 
-	if file.Exists("materials/VGUI/ttt/icon_rg_mimic.png", "GAME") then
-		SWEP.Icon = "VGUI/ttt/icon_rg_mimic"
-	else
-		SWEP.Icon = "VGUI/ttt/icon_nades"
-	end
+	-- RMH: the icon ships with this pack (vgui/ttt/icon_rg_mimic.vmt); the old upper-case
+	-- file.Exists() check could fail on case-sensitive filesystems and fall back to the nade icon.
+	SWEP.Icon = "vgui/ttt/icon_rg_mimic"
    -- Text shown in the equip menu
 	SWEP.EquipMenuData = {
    
@@ -55,8 +58,9 @@ if CLIENT then
 			self.Weapon:DrawModel() --Draw the actual model when not held.
 			return
 		end
-		if self.ModelEntity:IsValid() == false then
+		if not IsValid(self.ModelEntity) then -- RMH: was self.ModelEntity:IsValid() (errors when nil)
 			self.ModelEntity = ClientsideModel(self.WorldModel)
+			if not IsValid(self.ModelEntity) then return end
 			self.ModelEntity:SetNoDraw(true)
 		end
 		
@@ -69,14 +73,16 @@ if CLIENT then
 		local ply = self.Owner
 		if ply:IsValid() and ply == LocalPlayer() then
 			local vmodel = ply:GetViewModel()
+			if not IsValid(vmodel) then return end -- RMH
 			local idParent = vmodel:LookupBone("v_weapon.Flashbang_Parent")
 			local idBase = vmodel:LookupBone("v_weapon")
 			if not vmodel:IsValid() or not idParent or not idBase then return end --Ensure the model and bones are valid.
 			local pos, ang = vmodel:GetBonePosition(idParent)	
 			local pos1, ang1 = vmodel:GetBonePosition(idBase) --Rotations were screwy with the parent's angle; use the models baseinstead.
 
-			if self.ModelEntity:IsValid() == false then
+			if not IsValid(self.ModelEntity) then -- RMH
 				self.ModelEntity = ClientsideModel(self.WorldModel)
+				if not IsValid(self.ModelEntity) then return end
 				self.ModelEntity:SetNoDraw(true)
 			end
 			
@@ -116,30 +122,39 @@ function SWEP:OnRemove()
       RunConsoleCommand("use", "weapon_ttt_unarmed")
    end
    
-   if CLIENT then
+   if CLIENT and IsValid(self.ModelEntity) then -- RMH: IsValid
    self.ModelEntity:Remove()
    end
 end
   
+-- RMH: rewritten minimally. It ran in both realms (client tried to Remove() a server entity and
+-- count client-side ents), only told vanilla ROLE_TRAITOR players, and the mimics' damage was
+-- credited to the mimic itself instead of the traitor who spawned them.
+-- NOTE: lua/autorun/stig_ttt_weapon_fixes.lua (TTT Tweaks and Fixes) replaces this function via
+-- PreRegisterSWEP; that override should be dropped so this version is used.
 function SWEP:PrimaryAttack()
-	mymodel = 60
-local oneman = 1
-local maxmodel = 60 
-if mymodel > 60 then
-maxmodel = 60
-else
-maxmodel = mymodel
-end
-if SERVER then
-	for i=1,math.random( 1, maxmodel ) do 
-			local ent = ents.Create("ttt_minictest") -- This creates our npc entity
+	if CLIENT then return end
+	local owner = self:GetOwner()
+	if not IsValid(owner) then return end
+
+	local maxmodel = 60
+	for i = 1, math.random( 1, maxmodel ) do
+		local ent = ents.Create("ttt_minictest") -- This creates our npc entity
+		if IsValid(ent) then
 			ent:Spawn()
-	end 
-end
-for k, v in pairs( player.GetAll() ) do
-if v:GetRole() == ROLE_TRAITOR then
-v:PrintMessage( HUD_PRINTTALK, table.Count(ents.FindByClass( "ttt_minictest" )) .. " Mimics Spawned" )
-end
-end
-self:Remove()
+			if IsValid(ent) then
+				if ent.SetAttacker then ent:SetAttacker(owner) end
+				if ent.SetDamageOwner then ent:SetDamageOwner(owner) end -- TTT damage attribution
+			end
+		end
+	end
+
+	local count = #ents.FindByClass( "ttt_minictest" )
+	for _, v in player.Iterator() do
+		local traitorSide = (RMHTTT and RMHTTT.IsTraitorTeam and RMHTTT.IsTraitorTeam(v)) or v:GetRole() == ROLE_TRAITOR
+		if traitorSide then
+			v:PrintMessage( HUD_PRINTTALK, count .. " Mimics Spawned" )
+		end
+	end
+	self:Remove()
 end

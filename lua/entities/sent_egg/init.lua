@@ -28,10 +28,7 @@ function ENT:BreakEffects( pos, norm )
 
 	norm = norm or Vector( 0, 0, 1 )
 
-	local fx = EffectData()
-	fx:SetOrigin( pos )
-	fx:SetNormal( norm )
-	util.Effect( "egg_break", fx )
+	-- RMH: removed util.Effect( "egg_break" ): that effect is not shipped with this pack
 	
 	self:EmitSound( sndBreak )
 
@@ -41,6 +38,7 @@ function ENT:PhysicsCollide( data )
 
 	timer.Simple( 0.05, function() 
 		
+		if not IsValid( self ) then return end -- RMH: an earlier collision's timer already removed us
 		if self.Spawning then return end
 		self.Spawning = true
 
@@ -60,8 +58,8 @@ function ENT:PhysicsCollide( data )
 		
 		-- Set its owner
 		local owner = self:GetOwner()
-		if not owner:IsValid() then owner = chicken end
-		chicken:SetAttacker( owner )
+		if not IsValid( owner ) then owner = chicken end
+		if IsValid( chicken ) then chicken:SetAttacker( owner ) end
 		
 		-- Kill yourself
 		self:Remove()

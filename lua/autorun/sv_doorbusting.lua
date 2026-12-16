@@ -18,6 +18,26 @@ cvars.AddChangeCallback("db_doorhealth", function()
 	print("[DoorBuster] Health changed. Updating doors...")
 end)
 
+-- RMH: fixes
+--  * door health was only set once, 5s after map load. TTT runs game.CleanUpMap() every round, which recreates every
+--    prop_door_rotating with the engine default health 0 - so from round 2 on any single bullet "broke" any door.
+--    Health is now (re)applied after every map cleanup and lazily on a door's first damage.
+--  * knockedDoors was an array with nil holes (#t undefined -> db_resetdoors/!resetdoor skipped doors). Now a set.
+--  * the respawn timer could restore a door from a previous round; it now checks it is still the same knock.
+-- Interplay: the Door Locker weapon (weapon_ttt_locker) handles damage to LOCKED doors with its own NW health and may
+-- remove the door; both hooks run (different names), whichever reaches 0 first wins.
+local function PrepDoor(door)
+	door:SetHealth(GetConVar("db_doorhealth"):GetInt())
+	door.RMH_DBPrepped = true
+end
+
+hook.Add("PostCleanupMap", "RMH_DoorBustingPrep", function()
+	knockedDoors = {}
+	for _, v in ipairs(ents.FindByClass("prop_door_rotating")) do
+		PrepDoor(v)
+	end
+end)
+
 hook.Add( "InitPostEntity", "ITSALLIIIVVEEE", function()
 	timer.Simple(5, function()
 		for k,v in pairs( ents.GetAll() ) do
@@ -30,10 +50,12 @@ hook.Add( "InitPostEntity", "ITSALLIIIVVEEE", function()
 	end )
 end)
 
-knockedDoors = knockedDoors or {}
+knockedDoors = knockedDoors or {} -- RMH: set, knockedDoors[door] = true
 
 hook.Add("EntityTakeDamage","BigBadWolfIsJealous", function(prop, dmginfo)
-	if (prop:GetClass() == "prop_door_rotating" and IsValid(prop) )then
+	if (IsValid(prop) and prop:GetClass() == "prop_door_rotating") then
+		if not prop.RMH_DBPrepped then PrepDoor(prop) end -- RMH: never start from the engine's 0 health
+		if prop:GetNoDraw() and IsValid(prop.phys_door) then return end -- RMH: already knocked down
 		local doorhealth = prop:Health()
 		local dmgtaken = dmginfo:GetDamage()
 		
@@ -50,7 +72,7 @@ hook.Add("EntityTakeDamage","BigBadWolfIsJealous", function(prop, dmginfo)
 			dprop:SetAngles( prop:GetAngles() ) 
 			dprop:SetModel( prop:GetModel() )
 			dprop:SetSkin( prop:GetSkin() ) 
-			table.insert(knockedDoors, prop)
+			knockedDoors[prop] = true
 			-- prop:Remove() -- do NOT remove the door
 			prop:Extinguish() -- A fix for the fire glitch
 			prop:SetNoDraw(true) -- Instead we're going to hide it
@@ -75,7 +97,9 @@ hook.Add("EntityTakeDamage","BigBadWolfIsJealous", function(prop, dmginfo)
 
 			if GetConVar("db_respawntimer"):GetInt() > 0 then
 				timer.Simple(GetConVar("db_respawntimer"):GetInt(), function()
-					ResetDoor(prop)
+					if IsValid(prop) and prop.phys_door == dprop then -- RMH: same knock, not a later one
+						ResetDoor(prop)
+					end
 				end)
 			end
 		end
@@ -92,18 +116,15 @@ function ResetDoor(prop)
 			prop.phys_door = nil
 		end
 
-		for i = 1, #knockedDoors do
-			if knockedDoors[i] == prop then
-				knockedDoors[i] = nil
-			end
-		end
+		knockedDoors[prop] = nil
 	end
 end
 
 function ResetAllDoors()
-	for i = 1, #knockedDoors do
-		ResetDoor(knockedDoors[i])
+	for door in pairs(table.Copy(knockedDoors)) do
+		ResetDoor(door)
 	end
+	knockedDoors = {}
 end
 
 concommand.Add("db_resetdoors", function(ply)
@@ -133,7 +154,7 @@ hook.Add("PlayerSay", "DoorsAndDoorAccessories", function(ply, text) -- Chat com
 		local tr = ply:GetEyeTrace()
 		local door = tr.Entity
 		if (IsValid(door) and door:GetClass() == "prop_door_rotating") then
-			ply:ChatPrint("That door's health is " .. door:Health())
+				ply:ChatPrint("That door's health is " .. (door.RMH_DBPrepped and door:Health() or GetConVar("db_doorhealth"):GetInt()))
 		else
 			ply:ChatPrint("That is not a valid door!")
 		end

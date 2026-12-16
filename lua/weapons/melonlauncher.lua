@@ -55,7 +55,7 @@ function SWEP:IsEquipment() return false end
 
 --------------------Methods--------------------
 function SWEP:Initialize()
-	self:SetWeaponHoldType( self.HoldType )
+	self.BaseClass.Initialize(self) -- RMH: TTT base init (per-weapon fingerprints table, hold type)
 	util.PrecacheSound("weapons/melon_launcher/launch.wav")
 	util.PrecacheSound("weapons/clipempty_pistol.wav")
 end
@@ -68,7 +68,7 @@ function SWEP:PrimaryAttack()
 		self.Weapon:SetNextPrimaryFire( CurTime() + 0)	
 		self:SendWeaponAnim( ACT_VM_PRIMARYATTACK )
 		
-		if (SERVER) then
+		if (SERVER) and IsValid(self.Owner) then -- RMH: owner guard
 			self:EmitSound("weapons/melon_launcher/launch.wav")
 			local ang = self.Owner:EyeAngles() 
 			local ent = ents.Create( "ent_explosive_melon" )

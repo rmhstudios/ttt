@@ -51,7 +51,7 @@ SWEP.Tertiary.Recoil = 5
 SWEP.Tertiary.Cone = 0.02
 SWEP.Tertiary.Delay = 3
 
-SWEP.Kind = WEAPON_ROLE
+SWEP.Kind = WEAPON_ROLE or 8 -- RMH: keep a unique slot kind if WEAPON_ROLE is not defined
 
 SWEP.UseHands = true
 SWEP.AllowDrop = false
@@ -163,7 +163,8 @@ function SWEP:PrimaryAttack()
         self:SendWeaponAnim(ACT_VM_MISSCENTER)
     end
 
-    if not CLIENT and IsPlayer(hitEnt) and not hitEnt:IsZombieAlly() and not hitEnt:ShouldActLikeJester() then
+    -- RMH: use Randomat's team helpers (CR or the Town of Terror compatibility shim) instead of CR-only methods
+    if not CLIENT and IsPlayer(hitEnt) and not (Randomat and Randomat:IsMonsterTeam(hitEnt)) and not (Randomat and Randomat:ShouldActLikeJester(hitEnt)) then
         local dmg = DamageInfo()
         dmg:SetDamage(self.Primary.Damage)
         dmg:SetAttacker(owner)
@@ -302,7 +303,9 @@ function SWEP:OnDrop()
 end
 
 function SWEP:Deploy()
-    if self:GetOwner():IsZombiePrime() then
+    local owner = self:GetOwner()
+    if not IsValid(owner) then return end
+    if owner.IsZombiePrime and owner:IsZombiePrime() then
         self.Primary.Damage = zombie_prime_attack_damage:GetInt()
         self.Primary.Delay = zombie_prime_attack_delay:GetFloat()
     else

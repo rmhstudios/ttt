@@ -27,7 +27,7 @@ function ENT:Draw()
 	local mypos = self:GetPos()
 	mypos.z = mypos.z + 10
 	
-	self.Emitter:SetPos( mypos )
+	if self.Emitter then self.Emitter:SetPos( mypos ) end
 	
 	local size = math.Rand( 3, 5 )
 	
@@ -36,7 +36,11 @@ end
 
 function ENT:OnRemove()
 
-	--self.Emitter:Finish()
+	-- RMH: re-enabled; every mimic (up to 60 per use) leaked a particle emitter
+	if self.Emitter then
+		self.Emitter:Finish()
+		self.Emitter = nil
+	end
 
 end
 

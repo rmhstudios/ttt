@@ -107,6 +107,12 @@ if not TTT2 then
 end
 
 function SWEP:Initialize()
+    -- RMH: SWEP.Timer / SWEP.Warp are class tables shared by EVERY Blink instance; with two Blinks on
+    -- the server one player's aim trace overwrote the other's target (and could teleport them there).
+    -- Give each weapon its own copies.
+    self.Timer = { Overcharge = 0, Particle = 0, PostProcess = 0 }
+    self.Warp = { Marker = nil, Target = nil, Player = nil }
+
     if TTT2 and CLIENT then
         self:AddTTT2HUDHelp( "ttt_minty_blink_help_primary", "ttt_minty_blink_help_secondary" )
     end

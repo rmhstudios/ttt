@@ -612,8 +612,11 @@ local function posttakedamagedeath(victim, attacker, dmginfo)
 	killinfo.pushed2death = pushed2death
 end
 
-hook.Add("PostEntityTakeDamage", "ttt_death_panel_PostEntityTakeDamage", function(victim, dmginfo)
+hook.Add("PostEntityTakeDamage", "ttt_death_panel_PostEntityTakeDamage", function(victim, dmginfo, took)
 	if not victim:IsPlayer() then return end
+	-- RMH: damage that was blocked (e.g. ToT Jester immunity, which returns true from EntityTakeDamage)
+	-- must not be counted as hits or overwrite the kill info
+	if took == false and not victim.dp2_killinfo then return end
 	local attacker = dmginfo:GetAttacker()
 
 	if IsValid(attacker) and not attacker:IsWorld() and not attacker:IsPlayer() then
@@ -825,8 +828,13 @@ hook.Add("PlayerTraceAttack", "ttt_death_panel_PlayerTraceAttack", function(vict
 	end
 end)
 
+-- RMH: hitbox cache is per model; a player can respawn mid-round with another model (ToT Phoenix, disguisers)
+hook.Add("PlayerSpawn", "ttt_death_panel_PlayerSpawn", function(ply)
+	ply.dp2_hitboxes = nil
+end)
+
 hook.Add("TTTBeginRound", "ttt_death_panel_TTTBeginRound", function()
-	for _, v in pairs(player.GetAll()) do
+	for _, v in player.Iterator() do
 		v.dp2_killinfo = nil
 		v.dp2_hits = nil
 		v.dp2_igniteinfo = nil

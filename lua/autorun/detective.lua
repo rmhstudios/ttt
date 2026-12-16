@@ -38,8 +38,10 @@ if (SERVER) then
 	resource.AddFile( "materials/models/player/elis/po/nypd_legs_a_n.vtf" )
 end
 
+-- RMH: server only (the shared autorun also ran SetModel client-side on every player, fighting the networked model)
 hook.Add("TTTBeginRound", "BeginRoundDetectiveSkin", function()
-    for k,v in pairs(player.GetAll()) do
+    if not SERVER then return end
+    for k,v in player.Iterator() do
         if v:IsActiveDetective() then
             v:SetModel("models/player/elispolice/police.mdl")
         end

@@ -100,6 +100,12 @@ local function ReplaceEnt(ent, newname)
 	ent:Remove()
 
 	local rent = ents.Create(newname)
+	-- RMH: a group config can name a weapon class that is no longer installed - ents.Create returns NULL and
+	-- the old code errored mid-sweep (aborting the rest of the round's replacements)
+	if not IsValid(rent) then
+		ErrorNoHalt("[ToT] map config group references unknown entity class '" .. tostring(newname) .. "'\n")
+		return
+	end
 	rent:SetPos(pos)
 	rent:SetAngles(ang)
 	rent:Spawn()

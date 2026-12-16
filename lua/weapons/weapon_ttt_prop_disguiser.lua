@@ -62,7 +62,7 @@ SWEP.Blacklist = {
 }
 
 local function PD_Msg(txt, ply)
-	if SERVER then
+	if SERVER and IsValid(ply) then -- RMH: guard
 			net.Start("PD_ChatPrint")
 				net.WriteString(txt)
 			net.Send(ply)
@@ -92,7 +92,7 @@ end
 
 function SWEP:Reload()
 	if self:GetNWBool("PD_WepDisguised") then -- If you are a prop, the trace 'hits' your entity. 
-		PD_Msg("You can't choose a new model while disguised, silly", ply)
+		PD_Msg("You can't choose a new model while disguised, silly", self.Owner) -- RMH: 'ply' was an undefined global (net.Send(nil) error)
 		return
 	else
 		self:ModelHandler()
@@ -109,7 +109,9 @@ function SWEP:PropDisguise()
 	
 	if SERVER then
 		-- Undisguise after the time limit
-		timer.Create(ply:SteamID().."_DisguiseTime", time, 1, function() 
+		-- RMH: timer name was SteamID-based -> all bots shared one timer ("BOT"); use the entity index.
+		timer.Create("PD_DisguiseTime_" .. ply:EntIndex(), time, 1, function() 
+			if not IsValid(self) then return end -- RMH: weapon may be gone
 			self:SetNWBool("PD_TimeOut", true)
 			--self:SetNextPrimaryFire(CurTime()+self.Primary.Delay + 5) -- Small delay after timer going out
 			self:PropUnDisguise() 
@@ -167,11 +169,31 @@ function SWEP:PropUnDisguise()
 		ply:SetNWBool("PD_Disguised", false)
 		self:SetNWBool("PD_WepDisguised", false)
 		
-		timer.Destroy(ply:SteamID().."_DisguiseTime")
+		timer.Remove("PD_DisguiseTime_" .. ply:EntIndex())
 		
+		-- RMH: ply:Spawn() runs TTT's ResetRoundFlags(), which wiped the player's bought-item list (LimitedStock
+		-- items could be bought again), kill list and karma clean-round flag, decoy/radar/disguise state, ...
+		-- Save those round flags and put them back after the respawn.
+		local saved = {
+			bought = ply.bought, kills = ply.kills, decoy = ply.decoy, radar_charge = ply.radar_charge,
+			bomb_wire = ply.bomb_wire, mute_team = ply.mute_team, traitor_gvoice = ply.traitor_gvoice,
+			disguised = ply:GetNWBool("disguised", false),
+			clean = ply.GetCleanRound and ply:GetCleanRound()
+		}
+
 		ply:UnSpectate()
 		ply:Spawn() -- We have to spawn before editing anything
 		self.AllowDrop = true
+
+		ply.bought = saved.bought or ply.bought
+		ply.kills = saved.kills or ply.kills
+		ply.decoy = saved.decoy
+		ply.radar_charge = saved.radar_charge or ply.radar_charge
+		ply.bomb_wire = saved.bomb_wire
+		ply.mute_team = saved.mute_team or ply.mute_team
+		ply.traitor_gvoice = saved.traitor_gvoice or false
+		ply:SetNWBool("disguised", saved.disguised)
+		if saved.clean ~= nil and ply.SetCleanRound then ply:SetCleanRound(saved.clean) end
 		
 		ply:SetAngles(prop:GetAngles())
 		ply:SetPos(prop:GetPos())
@@ -196,16 +218,17 @@ function SWEP:PropUnDisguise()
 	end
 end
 
-local seen 
 function SWEP:ModelHandler()
 	local ply = self.Owner -- Ply is a lot easier to type
+	if not IsValid(ply) then return end
 	local tr = ply:GetEyeTrace()
 	local ent = tr.Entity
 	
-	if seen then return end -- To prevent chat spamming of messages
-	seen = true
-	timer.Simple(1, function() seen = false end)
+	-- RMH: the anti-spam flag was one file-level variable shared by every player on the server; per weapon now.
+	if (self.PD_NextModelPick or 0) > CurTime() then return end -- To prevent chat spamming of messages
+	self.PD_NextModelPick = CurTime() + 1
 	
+	if not IsValid(ent) then return end -- RMH: trace into the sky gives NULL
 	if ent:IsPlayer() or ent:IsNPC() or ent:GetClass() == "prop_ragdoll" or tr.HitWorld or ent:IsWeapon() then
 		PD_Msg("That entity is not a prop.", ply)
 		return
@@ -238,6 +261,16 @@ function SWEP:ModelHandler()
 	end
 end
 
+-- RMH: if the weapon leaves its owner while "disguised" (death drop), reset its state so whoever picks it up
+-- can use it (it otherwise stayed stuck in the disguised state forever).
+function SWEP:OnDrop()
+	if self:GetNWBool("PD_WepDisguised") then
+		self:SetNWBool("PD_WepDisguised", false)
+		self.AllowDrop = true
+		if SERVER and IsValid(self.Prop) then self.Prop:Remove() end
+	end
+end
+
 function SWEP:DrawHUD()
 	local ply = self.Owner
 	local propped = ply:GetNWBool("PD_Disguised")
@@ -266,10 +299,13 @@ end
 
 local function DeathHandler(ply, inflictor, att)
 	if ply:GetNWBool("PD_Disguised") then
+		timer.Remove("PD_DisguiseTime_" .. ply:EntIndex())
 		if IsValid(ply.DisguisedProp) then
-			timer.Remove(ply:SteamID().."_DisguiseTime")
 			ply.DisguisedProp:Remove() -- If the player is disguised, remove their disguise.
 		end
+		-- RMH: clear the flags, they otherwise stayed set into the next round
+		ply:SetNWBool("PD_Disguised", false)
+		ply:SetNWFloat("PD_TimeLeft", 0)
 	end
 end
 
@@ -287,7 +323,19 @@ local function DamageHandler( ent, dmginfo ) -- Entity Take Damage
 			net.Start("DisguiseDestroyed")
 			net.Send(ply) -- Tell the client to draw our fancy messages
 			
-			ply:Kill() -- Kill the player
+			-- RMH: ply:Kill() counted as a suicide, so whoever destroyed the disguise got no kill
+			-- (karma, credits and score never saw the attacker). Kill with a damage info carrying the attacker.
+			local att = dmginfo:GetAttacker()
+			if IsValid(att) and att ~= ply then
+				local kill = DamageInfo()
+				kill:SetDamage(math.max(ply:Health(), 1) * 100 + 1000)
+				kill:SetAttacker(att)
+				kill:SetInflictor(IsValid(dmginfo:GetInflictor()) and dmginfo:GetInflictor() or att)
+				kill:SetDamageType(DMG_GENERIC)
+				kill:SetDamagePosition(ent:GetPos())
+				ply:TakeDamageInfo(kill)
+			end
+			if ply:Alive() then ply:Kill() end -- Kill the player
 			
 				local effectdata = EffectData() -- EFFECTS!
 			effectdata:SetOrigin( ent:GetPos() + ent:OBBCenter() )
@@ -300,7 +348,8 @@ local function DamageHandler( ent, dmginfo ) -- Entity Take Damage
 			-- Sometimes the Prop's defined Health is lower than what it should be, so it gets destroyed early. 
 			-- This is a fix for it
 			timer.Simple(0.5, function() -- Wait a little bit
-				if not IsValid(ent) and ply:GetNWBool("PD_Disguised") then 
+				if not IsValid(ply) then return end -- RMH: player may have left
+				if not IsValid(ent) and ply:GetNWBool("PD_Disguised") and ply:Alive() then 
 					-- Player is disguised but the disguise doesnt exist anymore
 					print("[Prop Disguise Debug]")
 					print(ply:Nick().." used wonky prop ("..dbug_mdl..") and was automatically killed!")
@@ -316,12 +365,20 @@ end
 
 
 local function RoundEndHandler()
-	for i, v in ipairs( player.GetAll() ) do
+	for i, v in player.Iterator() do
     		if v:GetNWBool("PD_Disguised") then
-			timer.Remove(v:SteamID().."_DisguiseTime")
+			timer.Remove("PD_DisguiseTime_" .. v:EntIndex())
+			-- RMH: properly undisguise (un-spectate) players who are still disguised at round end instead
+			-- of leaving them as a camera with the prop deleted
+			local wep = v:GetWeapon("weapon_ttt_prop_disguiser")
+			if IsValid(wep) and wep:GetNWBool("PD_WepDisguised") and IsValid(wep.Prop) then
+				wep:PropUnDisguise()
+			end
 			if IsValid(v.DisguisedProp) then
 				v.DisguisedProp:Remove() -- If the player is disguised, remove their disguise.
 			end
+			v:SetNWBool("PD_Disguised", false)
+			v:SetNWFloat("PD_TimeLeft", 0)
 		end
 	end
 end

@@ -1,6 +1,24 @@
 -- Town of Terror - Role Selection (SERVER): wraps SelectRoles, runs vanilla traitor/detective first then hands remaining innocents to each custom role
+-- RMH: traitor-team roles (ROLE.is_traitor_team) convert already-picked traitors instead (keeps ttt_traitor_pct
+-- balance, like Custom Roles' special traitors); ROLE.select_from = "innocent" opts out.
 
 if not SERVER then return end
+
+-- RMH: a role registered without one of the standard convars used to throw here and abort the whole selection
+local function RoleCV(role_data, key, default)
+	local cv = GetConVar("ttt_" .. role_data.name_lower .. "_" .. key)
+	if cv then return cv end
+	return {
+		GetBool = function() return tobool(default) end,
+		GetInt = function() return tonumber(default) or 0 end,
+		GetFloat = function() return tonumber(default) or 0 end,
+	}
+end
+
+local function SelectsFromTraitors(role_data)
+	if role_data.select_from then return role_data.select_from == "traitor" end
+	return role_data.is_traitor_team == true
+end
 
 local function TOTSelectRoles()
 	if GAMEMODE then
@@ -13,11 +31,19 @@ local function TOTSelectRoles()
 
 		GAMEMODE.LastRole = GAMEMODE.LastRole or {}
 		-- vanilla SelectRoles only understands innocent/traitor/detective
+		-- RMH: a traitor-team role last round counts as "was traitor" so vanilla's repeat-traitor dampening applies
 		for steamid, role in pairs(GAMEMODE.LastRole) do
 			if role > ROLE_DETECTIVE then
-				GAMEMODE.LastRole[steamid] = ROLE_INNOCENT
+				local d = TOT_ROLES[role]
+				GAMEMODE.LastRole[steamid] = (d and d.is_traitor_team) and ROLE_TRAITOR or ROLE_INNOCENT
 			end
 		end
+	end
+
+	-- RMH: players without a LastRole entry fall back to GetRole() inside vanilla; make sure that is 0-2 too
+	for _, ply in player.Iterator() do
+		local r = ply:GetRole()
+		if r and r > ROLE_DETECTIVE then ply:SetRole(ROLE_INNOCENT) end
 	end
 
 	if _G.TOT_OriginalSelectRoles then
@@ -43,8 +69,8 @@ local function TOTSelectRoles()
 	if random_new_roles_mode == 2 then
 		local eligible_roles = {}
 		for id, data in pairs(TOT_ROLES) do
-			if type(id) == "number" and GetConVar("ttt_" .. data.name_lower .. "_enabled"):GetBool()
-				and player_count >= GetConVar("ttt_" .. data.name_lower .. "_min_players"):GetInt() then
+			if type(id) == "number" and RoleCV(data, "enabled", 1):GetBool()
+				and player_count >= RoleCV(data, "min_players", 1):GetInt() then
 				table.insert(eligible_roles, id)
 			end
 		end
@@ -61,25 +87,24 @@ local function TOTSelectRoles()
 
 	for _, role_id in ipairs(role_ids) do
 		local role_data = TOT_ROLES[role_id]
-		local name_lower = role_data.name_lower
 
-		if not GetConVar("ttt_" .. name_lower .. "_enabled"):GetBool() then continue end
+		if not RoleCV(role_data, "enabled", 1):GetBool() then continue end
 		if random_new_roles_mode == 2 and role_id ~= chosen_single_role then continue end
 
 		-- mode 0 ("Standard") means every enabled role always attempts to spawn, ignoring its own israndom/chance
 		if random_new_roles_mode ~= 0 then
-			local is_random_mode = GetConVar("ttt_" .. name_lower .. "_israndom"):GetInt()
+			local is_random_mode = RoleCV(role_data, "israndom", 1):GetInt()
 			if is_random_mode == 2 then continue end
 			if is_random_mode == 1 then
-				local chance = GetConVar("ttt_" .. name_lower .. "_chance"):GetInt()
+				local chance = RoleCV(role_data, "chance", 1):GetInt()
 				if math.random(1, math.max(1, chance)) ~= 1 then continue end
 			end
 		end
 
-		if player_count < GetConVar("ttt_" .. name_lower .. "_min_players"):GetInt() then continue end
+		if player_count < RoleCV(role_data, "min_players", 1):GetInt() then continue end
 
-		local role_max = GetConVar("ttt_" .. name_lower .. "_max"):GetInt()
-		local role_pct = GetConVar("ttt_" .. name_lower .. "_pct"):GetFloat()
+		local role_max = RoleCV(role_data, "max", 1):GetInt()
+		local role_pct = RoleCV(role_data, "pct", 0):GetFloat()
 
 		local final_count = math.floor(player_count * role_pct)
 		if final_count <= 0 and role_max >= 1 then final_count = 1 end
@@ -87,27 +112,27 @@ local function TOTSelectRoles()
 
 		if final_count <= 0 then continue end
 
-		local innocents = {}
+		local source_role = SelectsFromTraitors(role_data) and ROLE_TRAITOR or ROLE_INNOCENT
+		local candidates = {}
 		for _, ply in ipairs(plys) do
-			if ply:GetRole() == ROLE_INNOCENT then table.insert(innocents, ply) end
+			if ply:GetRole() == source_role then table.insert(candidates, ply) end
 		end
 
-		local assigned_count = 0
 		for i = 1, final_count do
-			if #innocents == 0 then break end
+			if #candidates == 0 then break end
 
-			local pick = math.random(#innocents)
-			local selected = innocents[pick]
-			table.remove(innocents, pick)
+			local pick = math.random(#candidates)
+			local selected = candidates[pick]
+			table.remove(candidates, pick)
 
 			selected:SetRole(role_id)
-			assigned_count = assigned_count + 1
 
 			if GAMEMODE and GAMEMODE.LastRole then
 				GAMEMODE.LastRole[selected:SteamID64()] = role_id
 			end
 
-			hook.Call("TTTPlayerRoleAssigned", nil, selected, role_id)
+			-- RMH: hook.Run so the gamemode table is passed like every other TTT hook
+			hook.Run("TTTPlayerRoleAssigned", selected, role_id)
 		end
 	end
 

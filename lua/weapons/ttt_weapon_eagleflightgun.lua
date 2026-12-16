@@ -4,7 +4,7 @@ if SERVER then
 end
 
 if CLIENT then
-	SWEP.Icon = "VGUI/ttt/icon_eagleflightgun.png"
+	SWEP.Icon = "vgui/ttt/icon_eagleflightgun.png" -- RMH: lowercase path
 	SWEP.PrintName = "Eagleflight Gun"
 	SWEP.Slot = 6
 	SWEP.EquipMenuData = {
@@ -37,9 +37,11 @@ function SWEP:PrimaryAttack()
 	if (GetRoundState() != 3) then return end
 
 	if ( !self:CanPrimaryAttack() ) then return end
-	sound.Play( "ambient/creatures/town_child_scream1.wav", self.Owner:GetPos())
+	if not IsValid(self.Owner) then return end -- RMH
 
 	if ( CLIENT ) then return end
+	-- RMH: server only; on both realms the owner heard the scream twice
+	sound.Play( "ambient/creatures/town_child_scream1.wav", self.Owner:GetPos())
 
 
 	self:TakePrimaryAmmo(1)
@@ -63,18 +65,17 @@ function SWEP:PrimaryAttack()
 	ragdoll:Spawn()
 	ragdoll:Activate()
 	p:SetParent( ragdoll )
-	local j = 1
-	while true do
+	-- RMH: bounded loop with IsValid instead of while-true on a truthy return value
+	for j = 1, ragdoll:GetPhysicsObjectCount() - 1 do
 		local phys_obj = ragdoll:GetPhysicsObjectNum( j )
-		if phys_obj then
+		if IsValid(phys_obj) then
 			phys_obj:SetVelocity( velocity )
 			--phys_obj:EnableGravity(false)
 			phys_obj:SetMass(10)
-			j = j + 1
-		else
-			break
 		end
 	end
+	-- RMH: crush damage when landing on someone is credited to the flyer (vanilla damage owner)
+	ragdoll:SetDamageOwner(p)
 	p:Spectate( OBS_MODE_CHASE )
 	p:SpectateEntity( ragdoll )
 	p.ragdoll = ragdoll
@@ -87,27 +88,43 @@ function SWEP:PrimaryAttack()
 	ragdoll.hp = p:Health()
 	ragdoll.c = p:GetCredits()
 	ragdoll.Owner = p
+	-- RMH: Spawn() runs ResetRoundFlags, which wiped equipment items, the bought
+	-- list (allowing re-buys of limited items), kills, disguise and clean-round karma
+	ragdoll.rmh_equip = p:GetEquipmentItems()
+	ragdoll.rmh_bought = table.Copy(p.bought or {})
+	ragdoll.rmh_kills = table.Copy(p.kills or {})
+	ragdoll.rmh_disguised = p:GetNWBool("disguised", false)
+	ragdoll.rmh_clean = p.GetCleanRound and p:GetCleanRound()
 
 	ragdoll.explode = function()
 
 		--ragdoll.vel = ragdoll:GetVelocity()--:GetNormalized()
 
+		if not IsValid(ragdoll) or ragdoll.RMH_Done then return end -- RMH
 		local p = ragdoll.Owner
+		-- RMH: owner gone or dead: just clean up, no explosion and no respawn
+		if not IsValid(p) or not p:Alive() or p:IsSpec() then
+			ragdoll.unragdoll()
+			return
+		end
 		local pos = ragdoll:GetPos()
 		local ent = ents.Create( "env_explosion" )
 		ent:SetPos( ragdoll:GetPos() )
 		ent:SetOwner( p )
-		ent:SetPhysicsAttacker( ragdoll )
+		-- RMH: removed ent:SetPhysicsAttacker(ragdoll) (expects a player; the 0-magnitude explosion does no damage)
 		ent:Spawn()
 		ent:SetKeyValue( "iMagnitude", "0" )
 		ent:Fire( "Explode", 0, 0 )
 
+		p.RMH_EagleBlastImmune = true
 		util.BlastDamage( ragdoll, p, ragdoll:GetPos(), 200,200 )
+		p.RMH_EagleBlastImmune = nil
 
 
 		p:SetPos(pos)
 		ragdoll:unragdoll()
 		--ragdoll:Remove()
+		if not IsValid(p) or not p:Alive() then return end -- RMH
 		p:SetHealth(ragdoll.hp)
 		p:SetCredits(ragdoll.c)
 	end
@@ -115,19 +132,40 @@ function SWEP:PrimaryAttack()
 
 	ragdoll.unragdoll = function()
 
+		if not IsValid(ragdoll) or ragdoll.RMH_Done then return end -- RMH
+		ragdoll.RMH_Done = true
 		local stepback = ragdoll.vel
 
 		local p = ragdoll.Owner
+		-- RMH: never Spawn() (= revive) a player who died or left in flight
+		if not IsValid(p) or not p:Alive() or p:IsSpec() then
+			if IsValid(p) then p:SetParent() p.ragdoll = nil end
+			ragdoll:Remove()
+			return
+		end
 		p:SetParent()
 		p.ragdoll = nil
 		local pos = ragdoll:GetPos()
 		p:Spawn()
 		p:SetPos( pos )
+		-- RMH: restore what Spawn()/ResetRoundFlags cleared
+		if ragdoll.rmh_equip then
+			p.equipment_items = ragdoll.rmh_equip
+			p:SendEquipment()
+		end
+		if ragdoll.rmh_bought then
+			p.bought = ragdoll.rmh_bought
+			p:SendBought()
+		end
+		if ragdoll.rmh_kills then p.kills = ragdoll.rmh_kills end
+		if ragdoll.rmh_disguised then p:SetNWBool("disguised", true) end
+		if ragdoll.rmh_clean == false and p.SetCleanRound then p:SetCleanRound(false) end
 		local yaw = ragdoll:GetAngles().yaw
 		p:SetAngles( Angle( 0, yaw, 0 ) )
 
 		timer.Simple( 0.01, function()
-			noStuck(p,stepback)
+			-- RMH: noStuck became a local in lua/autorun/ttt_eagleflight.lua
+			if EagleFlightNoStuck then EagleFlightNoStuck(p,stepback) end
 		end )
 
 

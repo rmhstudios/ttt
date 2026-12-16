@@ -39,7 +39,8 @@ function ENT:UseOverride(activator)
 			local health = activator:Health()
 			if health <= 125 then
 				activator:SetHealth(health + 35)
-				activator:EmitSound("mtg_nom.wav")
+				-- RMH: "mtg_nom.wav" is not shipped with this pack (missing-sound spam); use an HL2 sound
+				activator:EmitSound("npc/barnacle/barnacle_crunch2.wav")
 				self.Entity:Remove()
 			end
 		end

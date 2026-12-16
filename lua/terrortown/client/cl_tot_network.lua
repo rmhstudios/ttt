@@ -26,8 +26,10 @@ net.Receive("TOT_RoleList", function()
 
 	for i = 1, num_ids do
 		local ply = Entity(net.ReadUInt(7) + 1)
-		if IsValid(ply) and ply:IsPlayer() then
+		if IsValid(ply) and ply:IsPlayer() and ply.SetRole then
 			ply:SetRole(role)
+			-- RMH: same as vanilla's receiver - traitors (whole traitor team) default to team voice
+			if ply:IsTraitor() then ply.traitor_gvoice = false end
 		end
 	end
 end)

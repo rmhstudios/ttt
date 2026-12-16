@@ -23,7 +23,7 @@ self.Entity:SetSolid(SOLID_VPHYSICS)
 --self.Entity:SetMaterial("models/debug/debugwhite.vmt")
 self.Entity:SetColor(Color(55,67,44,255))
 
-Glow = ents.Create("env_sprite")
+local Glow = ents.Create("env_sprite") -- RMH: was a global
 Glow:SetKeyValue("model","orangecore2.vmt")
 Glow:SetKeyValue("rendercolor","255 150 100")
 Glow:SetKeyValue("scale","1.2")
@@ -38,7 +38,7 @@ function ENT:Think()
 if self.timeleft < CurTime() then
 	self.Entity:Remove()
 end		
-Table = {}
+local Table = {} -- RMH: was a global
 Table[1] = self.Owner		//Person holding the cap
 Table[2] = self.Entity		//The cap	
 local trace = {}
@@ -59,7 +59,9 @@ end
 		--print (explodeDamage);
 		--print (explodeRadius);
 		self.Entity:EmitSound("weapons/rpg/ren_rpg_explode.wav", 225, 105)
-		util.BlastDamage(self.Entity, self.Owner, tr.HitPos, explodeRadius, explodeDamage)
+		-- RMH: a NULL attacker (owner disconnected) errors in BlastDamage; fall back to the rocket itself
+		local attacker = IsValid(self.Owner) and self.Owner or self.Entity
+		util.BlastDamage(self.Entity, attacker, tr.HitPos, explodeRadius, explodeDamage)
 		local effectdata = EffectData()
 		effectdata:SetOrigin(tr.HitPos)
 		effectdata:SetNormal(tr.HitNormal)
@@ -89,15 +91,27 @@ if CLIENT then
 	end
 
 	function ENT:Initialize()
-	pos = self:GetPos()
+	local pos = self:GetPos() -- RMH: was a global
 	self.emitter = ParticleEmitter(pos)
+	end
+
+	-- RMH: free the emitter when the rocket is removed (it leaked one emitter per rocket)
+	function ENT:OnRemove()
+		if self.emitter then
+			self.emitter:Finish()
+			self.emitter = nil
+		end
 	end
 	
 	function ENT:Think()
-		if (self.Entity:GetNWBool("smoke")) then
-			pos = self:GetPos()
+		-- RMH: was running every rendered frame (7 particles per frame = thousands at high fps); cap at ~60/s
+		self:SetNextClientThink(CurTime() + 1/60)
+		if self.emitter and (self.Entity:GetNWBool("smoke")) then
+			local pos = self:GetPos()
 			for i = 1, 7 do
-				local particle = self.emitter:Add( "particles/ren_rpg_smoke.vmf"..math.random(1,9), pos + (self:GetForward() * -15 * i))
+				-- RMH: material was "particles/ren_rpg_smoke.vmf1".."9", which don't exist (missing-texture
+				-- particles); the shipped material is particles/ren_rpg_smoke.vmt
+				local particle = self.emitter:Add( "particles/ren_rpg_smoke", pos + (self:GetForward() * -15 * i))
 				if(particle) then
 					particle:SetVelocity((self:GetForward() * -50))
 					particle:SetDieTime(math.Rand(5,8))
@@ -113,5 +127,6 @@ if CLIENT then
 				end
 			end
 		end
+		return true
 	end
 end

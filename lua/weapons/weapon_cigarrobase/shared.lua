@@ -61,6 +61,8 @@ function SWEP:Deploy()
 end
 
 function SWEP:Initialize()
+	-- RMH: per-weapon fingerprints (weapon_tttbase's Initialize, which sets them, is not called)
+	if SERVER then self.fingerprints = {} end
 
 	if !self.CigaInitialized then
 		self.CigaInitialized = true

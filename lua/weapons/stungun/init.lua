@@ -30,7 +30,11 @@ end
 
 //Retrieves the stored weapons.
 local function PlyRetrieveWeapons(ply)
-	for k,v in pairs(ply.storeweps or {}) do
+	-- RMH: only to a living player, and only once
+	if not IsValid(ply) or not ply:Alive() or (ply.IsSpec and ply:IsSpec()) then return end
+	local stored = ply.storeweps
+	ply.storeweps = nil
+	for k,v in pairs(stored or {}) do
 		ply:Give(v.cl)
 		local wep = ply:GetWeapon(v.cl)
 		if IsValid(wep) then
@@ -133,6 +137,7 @@ end
 Deploy player ragdoll
 */
 function STUNGUN.Ragdoll( ply, pushdir )
+	if IsValid(ply.tazeragdoll) then return false end -- RMH: never ragdoll twice (would overwrite the stored weapons)
 	local plyphys = ply:GetPhysicsObject()
 	local plyvel = Vector(0,0,0)
 	if plyphys:IsValid() then
@@ -182,6 +187,10 @@ function STUNGUN.Ragdoll( ply, pushdir )
 
 	ply.tazeragdoll = rag
 	rag.tazeplayer = ply
+
+	-- RMH: SWEP.CanPickup (config) was never applied; TTT's magneto-stick checks ent.CanPickup
+	local sw = weapons.GetStored("stungun")
+	if sw and sw.CanPickup == false then rag.CanPickup = false end
 	
 	if STUNGUN.IsDarkRP then
 		STUNGUN.InitDarkRPFunctions(rag)
@@ -221,13 +230,14 @@ function STUNGUN.UnRagdoll( ply )
 	
 	ply:SetCollisionGroup(COLLISION_GROUP_PLAYER)
 	
+	local rag = ply.tazeragdoll
 	timer.Simple(0,function()
-		SafeRemoveEntity(ply.tazeragdoll)
-		STUNGUN.PlayerInvis(ply, false)
+		SafeRemoveEntity(rag)
+		if IsValid(ply) then STUNGUN.PlayerInvis(ply, false) end -- RMH: player may have left
 	end)
 	
 	timer.Simple(.5, function()
-		PlyRetrieveWeapons(ply)
+		PlyRetrieveWeapons(ply) -- RMH: validity/alive checked inside
 	end)
 	
 	net.Start("tazeendview")
@@ -242,7 +252,7 @@ function STUNGUN.Electrolute( ply, pushdir )
 	if ply.tazeimmune then return end
 	
 	//Ragdoll
-	STUNGUN.Ragdoll(ply, pushdir)
+	if not STUNGUN.Ragdoll(ply, pushdir) then return end -- RMH: no paralysis/timers without a ragdoll
 	
 	//Gag
 	ply.tazeismuted = true
@@ -285,7 +295,7 @@ end)
 
 util.AddNetworkString("tazersendhealth")
 hook.Add("Think", "Tazer", function()
-	for k,v in pairs(player.GetAll()) do
+	for k,v in player.Iterator() do -- RMH: no per-tick table allocation
 		if IsValid(v.tazeragdoll) then
 			//Send new health. The normal health sending is somehow broken when ragdolled.
 			if v:Health() != v.lasthp then
@@ -324,17 +334,26 @@ hook.Add("EntityTakeDamage", "Tazer", function(ent, dmginfo)
 	end
 end)
 
+-- RMH: rewritten so death/respawn/map cleanup fully end the paralysis. Before, removing the ragdoll
+-- here fired EntityRemoved -> UnRagdoll, which teleported the (dead or respawned) player and handed the
+-- stripped weapons back 0.5s later (even into the next round), and the Unelectrolute timer survived
+-- a round restart when the ragdoll was already gone.
 function STUNGUN.CleanupParalyze(ply)
-	if IsValid(ply.tazeragdoll) then
-		ply.tazeragdoll.tazesnd:Stop()
-		ply.tazeragdoll.tazesnd = nil
+	if not IsValid(ply) then return end
+	local rag = ply.tazeragdoll
+	if IsValid(rag) then
+		rag.hasremoved = true
+		rag.tazeplayer = nil
+		if rag.tazesnd then
+			rag.tazesnd:Stop()
+			rag.tazesnd = nil
+		end
 		timer.Simple(0,function()
-			SafeRemoveEntity(ply.tazeragdoll)
+			SafeRemoveEntity(rag)
 		end)
 		
-		timer.Destroy("HurtingTimer"..ply:UserID())
-		timer.Destroy("Unelectrolute"..ply:UserID())
-		timer.Destroy("tazeUngag"..ply:UserID())
+		ply:SetParent()
+		ply:SetCollisionGroup(COLLISION_GROUP_PLAYER)
 		net.Start("tazeendview")
 		net.Send(ply)
 		
@@ -343,16 +362,36 @@ function STUNGUN.CleanupParalyze(ply)
 		
 		//If he's respawning the immediate un-invisible won't have any effect. We need some delay.
 		timer.Simple(.5,function()
-			STUNGUN.PlayerInvis(ply, false)
+			if IsValid(ply) then STUNGUN.PlayerInvis(ply, false) end
 		end)
 	end
+	ply.tazeragdoll = nil
+	ply.storeweps = nil
+	ply:SetNWEntity("tazerviewrag", NULL)
+	
+	local id = ply:UserID()
+	timer.Remove("HurtingTimer"..id)
+	timer.Remove("Unelectrolute"..id)
+	timer.Remove("tazeUngag"..id)
 	
 	ply.tazeismuted = false
 end
 
+-- RMH: end every paralysis before TTT's round-restart map cleanup removes the ragdolls
+hook.Add("PreCleanupMap", "RMH_Tazer_Cleanup", function()
+	for _, ply in player.Iterator() do
+		STUNGUN.CleanupParalyze(ply)
+	end
+end)
+
+-- RMH: don't leave the ragdoll/timers of a player who disconnected while tazed
+hook.Add("PlayerDisconnected", "RMH_Tazer_Disconnect", function(ply)
+	STUNGUN.CleanupParalyze(ply)
+end)
+
 //If someone removes the ragdoll, untaze the player.
 hook.Add("EntityRemoved", "Tazer", function(ent)
-	if IsValid(ent.tazeplayer) then
+	if IsValid(ent.tazeplayer) and not ent.hasremoved then -- RMH
 		STUNGUN.UnRagdoll(ent.tazeplayer)
 	end
 end)
@@ -407,8 +446,10 @@ end
 hook.Add("Think", "TazerDoRagDmg", function()
 	if not STUNGUN.Falldamage then return end
 	
-	for k,v in pairs(ents.FindByClass("prop_ragdoll")) do
-		if IsValid(v.tazeplayer) then
+	-- RMH: iterate players instead of every prop_ragdoll (TTT corpses) each tick
+	for _, ply in player.Iterator() do
+		local v = ply.tazeragdoll
+		if IsValid(v) and v.tazeplayer == ply then
 			local phys = v:GetPhysicsObject()
 			local vel = phys:GetVelocity():Length()
 			

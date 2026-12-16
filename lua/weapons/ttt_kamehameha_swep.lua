@@ -48,8 +48,8 @@ util.PrecacheModel( SWEP.ViewModel )
 util.PrecacheModel( SWEP.WorldModel )
 --
 
-   SWEP.Icon = "VGUI/ttt/icon_kamehameha_ttt"
-   SWEP.Slot = 2
+   SWEP.Icon = "vgui/ttt/icon_kamehameha_ttt" -- RMH: lowercase path
+   SWEP.Slot = 6 -- RMH: was 2 (heavy slot); Kind is WEAPON_EQUIP1
    SWEP.Category  = "Other"
 SWEP.EquipMenuData = {
       type  = "item_weapon",
@@ -59,12 +59,13 @@ SWEP.EquipMenuData = {
 
 
 if SERVER then
-	resource.AddFile("effect_texture/kamehameha_beam.vmt")
-	resource.AddFile("effect_texture/kamehameha_beam.vtf")
-	resource.AddFile("VGUI/ttt/icon_kamehameha_ttt.vtf")
-	resource.AddFile("VGUI/ttt/icon_kamehameha_ttt.vtf")
-	resource.AddFile("weapons/shoot/kamehame.wav")
-	resource.AddFile("weapons/shoot/ha.wav")
+	-- RMH: paths need the materials/ and sound/ prefixes (workshop 1599710095 is also added in sv_resources)
+	resource.AddFile("materials/effect_texture/kamehameha_beam.vmt")
+	resource.AddFile("materials/effect_texture/beampact.vmt")
+	resource.AddFile("materials/vgui/ttt/icon_kamehameha_ttt.vmt")
+	resource.AddFile("sound/weapons/shoot/kamehame.wav")
+	resource.AddFile("sound/weapons/shoot/ha.wav")
+	resource.AddFile("sound/weapons/explosion/dbzexplosion.wav")
 end
 
 function SWEP:IsEquipment() return false end
@@ -94,55 +95,67 @@ function SWEP:SecondaryAttack()end
 function SWEP:Think()	
 end
 
+-- RMH: rewritten for multiplayer, same timings and damage. The old version used the
+-- global timers "timerUnFreezePlayer"/"FinalHA"/"Beam" (two users overwrote each other),
+-- ran Freeze on the client, errored when the weapon or owner went away mid-beam (and
+-- left the owner frozen), could be re-fired during the 3.4 s charge, and credited the
+-- blast to the weapon instead of the player.
 function SWEP:PrimaryAttack()
 	local ply = self.Owner
-   local myposition = self.Owner:GetShootPos()
-   local aimraytrace = myposition + (self.Owner:GetAimVector() * 70)
+	if not IsValid(ply) then return end
+	if (self.Weapon:Clip1() < 50) or self.RMH_Charging then return end
 
-   local kmins = Vector(1,1,1) * -10
-   local kmaxs = Vector(1,1,1) * 10
-
-   local tr = util.TraceHull({start=myposition, endpos=aimraytrace, filter=self.Owner, mask=MASK_SHOT_HULL, mins=kmins, maxs=kmaxs})
-
-   if not IsValid(tr.Entity) then
-      tr = util.TraceLine({start=myposition, endpos=aimraytrace, filter=self.Owner, mask=MASK_SHOT_HULL})
-   end
-	
-    if (self.Weapon:Clip1() < 50) then return end
-		for k, v in pairs( player.GetAll( ) ) do
-		  v:ConCommand( "play weapons/shoot/kamehame.wav\n" )
-		end
-	--sound.Play("weapons/shoot/kamehame.wav", Vector(0,0,0),180)
+	self:SetNextPrimaryFire( CurTime() + 6 )
 	self.Weapon:SendWeaponAnim( ACT_VM_SECONDARYATTACK )
-	timer.Create( "timerUnFreezePlayer", 4.9, 1, function() 
-		if ply:Alive() then
-			self.Owner:Freeze(false) 
-			end
-		end)
-	timer.Create( "FinalHA", 3.4, 1, function()
-    	self.Owner:Freeze(true)
-		for k, v in pairs( player.GetAll( ) ) do
-		  v:ConCommand( "play weapons/shoot/ha.wav\n" )
+	if CLIENT then return end
+
+	self.RMH_Charging = true
+	for _, v in player.Iterator() do
+		v:ConCommand( "play weapons/shoot/kamehame.wav\n" )
+	end
+
+	local idx = self:EntIndex()
+	local beamName = "RMH_KameBeam_" .. idx
+	-- stig's TTT Tweaks and Fixes wraps this function (SWEP.OldPrimaryAttack), removes the
+	-- global "FinalHA" timer and fires its own beam. Keep that name while the wrapper is
+	-- active so the beam can't fire twice.
+	local chargeName = self.OldPrimaryAttack and "FinalHA" or ("RMH_KameCharge_" .. idx)
+
+	timer.Create( "RMH_KameUnfreeze_" .. idx, 4.9, 1, function()
+		if IsValid(ply) then ply:Freeze(false) end
+		if IsValid(self) then self.RMH_Charging = nil end
+	end)
+
+	timer.Create( chargeName, 3.4, 1, function()
+		if not IsValid(self) or not IsValid(ply) or not ply:Alive() or self.Owner ~= ply then return end
+		ply:Freeze(true)
+		for _, v in player.Iterator() do
+			v:ConCommand( "play weapons/shoot/ha.wav\n" )
 		end
-    	timer.Create( "Beam", 0.010, 50, function()
+		timer.Create( beamName, 0.010, 50, function()
+			if not IsValid(self) or not IsValid(ply) or not ply:Alive() then
+				timer.Remove(beamName)
+				if IsValid(ply) then ply:Freeze(false) end
+				return
+			end
 			--
-			local bullet = {} 
-			bullet.Src 	= self.Owner:GetShootPos() 
-			bullet.Dir 	= self.Owner:GetAimVector() 
+			local bullet = {}
+			bullet.Src 	= ply:GetShootPos()
+			bullet.Dir 	= ply:GetAimVector()
 			bullet.Spread 	= Vector(0, 0, 0)
-       		bullet.Num = 1
-        	bullet.Tracer = 1//2
+			bullet.Num = 1
+			bullet.Tracer = 1//2
 			bullet.Damage	= 30
-        	bullet.TracerName = "kamebeam"
-        	self:TakePrimaryAmmo(1)
-   			self.Owner:FireBullets(bullet)
+			bullet.TracerName = "kamebeam"
+			self:TakePrimaryAmmo(1)
+			ply:FireBullets(bullet)
 			--
 			local effects = EffectData()
-			local trace = self.Owner:GetEyeTrace()	
-			--			
-			effects:SetOrigin(trace.HitPos + 
-			Vector( math.Rand(-0.5, 0.5), 
-			math.Rand(-0.5, 0.5), 
+			local trace = ply:GetEyeTrace()
+			--
+			effects:SetOrigin(trace.HitPos +
+			Vector( math.Rand(-0.5, 0.5),
+			math.Rand(-0.5, 0.5),
 			math.Rand(-0.5, 0.5 )))
 			---
 			effects:SetScale(10)
@@ -151,14 +164,19 @@ function SWEP:PrimaryAttack()
 			effects:SetAngles(Angle(0,90,0))
 			--
 			util.Effect( "beampact", effects )
-			util.BlastDamage(self, self, trace.HitPos, 200, 170)
+			util.BlastDamage(self, ply, trace.HitPos, 200, 170)
 			sound.Play("weapons/explosion/dbzexplosion.wav", trace.HitPos,180)
-    		end)
-		
-		
+		end)
 	end)
-	
-	self:SetNextPrimaryFire( CurTime() + 0.5 )    
+end
+
+function SWEP:OnRemove()
+	-- RMH: stop the charge/beam if the weapon goes away (the unfreeze timer still runs)
+	if SERVER then
+		local idx = self:EntIndex()
+		timer.Remove("RMH_KameCharge_" .. idx)
+		timer.Remove("RMH_KameBeam_" .. idx)
+	end
 end
  
 function SWEP:Deploy()

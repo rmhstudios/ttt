@@ -88,13 +88,16 @@ end
 			local spos = pos+Vector(math.random(-75,75),math.random(-75,75),math.random(0,50))
 			local contents = util.PointContents( spos )
 			local _i = 0
-			while i < 10 and (contents == CONTENTS_SOLID or contents == CONTENTS_PLAYERCLIP) do 
-				_i = 1 + i
+			-- RMH: the retry loop tested/incremented the outer loop's `i` instead of `_i`, so for the
+			-- first 9 bees it could spin forever (server hang) when the nade landed inside solid geometry
+			while _i < 10 and (contents == CONTENTS_SOLID or contents == CONTENTS_PLAYERCLIP) do 
+				_i = _i + 1
 				spos = pos+Vector(math.random(-125,125),math.random(-125,125),math.random(-50,50)) 
 				contents = util.PointContents( spos )
 			end
 			
 			local headBee = SpawnNPC(self:GetThrower(),spos, BeeNPCClass)
+			if not IsValid(headBee) then continue end -- RMH: SpawnNPC can return nil
 		
 			headBee:SetNPCState(2)
 
@@ -108,6 +111,9 @@ end
 			--headBee:SetCollisionGroup(COLLISION_GROUP_WEAPON)
 			
 			headBee:SetNWEntity("Thrower", self:GetThrower())
+			-- RMH: TTT damage attribution (GM:PlayerTakeDamage swaps the attacker to the damage owner),
+			-- so bee kills are credited to the thrower instead of counting as NPC/world kills
+			if IsValid(self:GetThrower()) and headBee.SetDamageOwner then headBee:SetDamageOwner(self:GetThrower()) end
 			--headBee:SetName(self:GetThrower():GetName())
 			headBee:SetNoDraw(true)
 			headBee:SetHealth(1000)
@@ -220,7 +226,9 @@ function BeeNadeDamage(victim, dmg)
 	local attacker = dmg:GetAttacker()
 	
 		if attacker:IsValid() and attacker:IsNPC() and attacker:GetClass() == BeeNPCClass then
-		if victim:GetRole() ~= 1  then
+		-- RMH: victim may be a prop/NPC (no GetRole -> Lua error); traitor-team roles take traitor damage
+		local isTraitor = IsValid(victim) and victim:IsPlayer() and ((RMHTTT and RMHTTT.IsTraitorTeam and RMHTTT.IsTraitorTeam(victim)) or victim:GetRole() == ROLE_TRAITOR)
+		if not isTraitor then
 			dmg:SetDamage(BeeInnocentDamage)
 		else
 			dmg:SetDamage(BeeTraitorDamage)
@@ -232,7 +240,7 @@ function BeeNadeDamage(victim, dmg)
 		dmg:SetDamageType(DMG_REMOVENORAGDOLL)
 		--Odd behaviour occured when killing Bees with the 'crowbar'
 		--Extra steps had to be taken to reliably hide the ragdoll.
-		if dmg:GetInflictor():GetClass() == "weapon_zm_improvised" then
+		if IsValid(dmg:GetInflictor()) and dmg:GetInflictor():GetClass() == "weapon_zm_improvised" then -- RMH: IsValid
 			local Bee = ents.Create("prop_physics")
 			Bee:SetModel("models/lucian/props/stupid_bee.mdl")
 			Bee:SetPos(victim:GetPos())

@@ -103,6 +103,9 @@ Eliminate everyone who isn't Infected to win.]]
 
 L.search_role_inf = "They were Infected!"
 L.body_found_inf = "They were Infected!"
+-- RMH: corpse search/confirm now use the full role name (3-letter keys collided, e.g. Impostor vs Infected)
+L.search_role_infected = "They were Infected!"
+L.body_found_infected = "They were Infected!"
 
 L.infected_spread = "Infect others by dealing damage to them."
 L.infected_converted = "You have been infected!"
@@ -140,6 +143,8 @@ Help find and eliminate the Traitors.]]
 
 L.search_role_sur = "They were a Survivalist."
 L.body_found_sur = "They were a Survivalist."
+L.search_role_survivalist = "They were a Survivalist."
+L.body_found_survivalist = "They were a Survivalist."
 
 L.target_survivalist = "Survivalist"
 L.desc_survivalist = "Innocent with survival skills"
@@ -170,3 +175,39 @@ L.shop_edit_type_primary = "Primary Weapon"
 L.shop_edit_type_grenade = "Grenade"
 L.shop_edit_type_equip = "Equipment"
 L.shop_edit_no_desc = "No description available."
+
+-- RMH: traitor-team roles (Hypnotist, Impostor, Vampire, Janitor). They win with the Traitors, so no win strings.
+L.info_popup_hypnotist = [[You are a HYPNOTIST! You are on the Traitor team.
+
+Your Brain Brush can revive ONE dead player as a Traitor:
+hold left click on their body.
+
+Press {menukey} to receive your special equipment!]]
+L.search_role_hypnotist = "They were a Hypnotist!"
+L.body_found_hypnotist = "They were a Hypnotist!"
+
+L.info_popup_impostor = [[You are an IMPOSTOR! You are on the Traitor team, but you have no shop.
+
+Your Impostor Knife kills instantly and silently from behind or on wounded targets (then needs to recharge).
+Your Sabotage Tablet places vents (left click) - traitors standing on a vent press E to travel to the next one,
+crouch + E for the previous one - and sabotages the lights or comms once per round (right click, R to switch).]]
+L.search_role_impostor = "They were an Impostor!"
+L.body_found_impostor = "They were an Impostor!"
+
+L.info_popup_vampire = [[You are a VAMPIRE! You are on the Traitor team.
+
+Hold E on a body to drink it: you heal and the body (with its DNA) disappears.
+Go too long without feeding and your bloodlust will slowly drain your health.
+
+Press {menukey} to receive your special equipment!]]
+L.search_role_vampire = "They were a Vampire!"
+L.body_found_vampire = "They were a Vampire!"
+
+L.info_popup_janitor = [[You are a JANITOR! You are on the Traitor team.
+
+Hold E on a body to clean it up: the body and its DNA disappear without a trace.
+You only have a few cleaning charges.
+
+Press {menukey} to receive your special equipment!]]
+L.search_role_janitor = "They were a Janitor!"
+L.body_found_janitor = "They were a Janitor!"

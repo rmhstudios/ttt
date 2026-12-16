@@ -3,6 +3,8 @@
 	function entMeta:HasChip() return tobool( self.hasChip ) end
 	function entMeta:SetChip( bChip ) self.hasChip = bChip end
 	
+	local chippedRagdolls = {} -- RMH: tracked here instead of FindByClass every render pass
+
 	local function ReceiveChip( msg )
 		
 		local bChip = msg:ReadBool()
@@ -11,6 +13,9 @@
 		if IsValid( ent ) then
 		
 			if bChip then
+				-- RMH: don't leak the previous client prop when re-chipped
+				if IsValid( ent.traitorChip ) then ent.traitorChip:Remove() end
+				if not ent:IsPlayer() then chippedRagdolls[ ent ] = true end
 			
 				local chip = ents.CreateClientProp()
 				chip:SetModel( "models/freeman/mindchip.mdl" )
@@ -24,6 +29,7 @@
 			elseif IsValid( ent.traitorChip ) then
 				
 				ent.traitorChip:Remove()
+				chippedRagdolls[ ent ] = nil
 				
 			end
 			
@@ -85,6 +91,7 @@
 				if boneIndex then
 					
 					local pos, ang = ent:GetBonePosition( boneIndex )
+					if not pos or not ang then return end -- RMH
 					local forward = ang:Forward() * offset.x
 					local right = ang:Right() * offset.y
 					local up = ang:Up() * offset.z
@@ -107,19 +114,13 @@
 		
 	end
 	
-	local function DrawChips()
+	-- RMH: PostPlayerDraw runs once per drawn player; looping every player here
+	-- drew each chip N times per frame. Draw only the player being drawn.
+	local function DrawChips( pl )
 		
-		for _, pl in pairs( player.GetAll() ) do
+		if IsValid( pl ) and pl != LocalPlayer() and pl:Alive() and pl:HasChip() then
 			
-			if pl != LocalPlayer() and pl:Alive() then
-			
-				if pl:HasChip() then
-					
-					DrawChip( pl )
-					
-				end
-			
-			end
+			DrawChip( pl )
 			
 		end
 		
@@ -128,9 +129,11 @@
 	
 	local function DrawChipsRagdoll()
 		
-		for _, ragdoll in pairs( ents.FindByClass( "prop_ragdoll" ) ) do
+		for ragdoll in pairs( chippedRagdolls ) do
 			
-			if ragdoll:HasChip() then
+			if not IsValid( ragdoll ) then
+				chippedRagdolls[ ragdoll ] = nil
+			elseif ragdoll:HasChip() then
 				
 				DrawChip( ragdoll )
 				

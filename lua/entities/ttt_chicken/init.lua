@@ -125,13 +125,8 @@ function ENT:SpawnFunction( ply, tr )
 end
 
 function ENT:Reproduce()
-	local foundclucker = 0
-	
-	for k, v in pairs(ents.GetAll()) do 
-		if v:GetClass() == "weapon_ttt_chickennade" then
-			foundclucker = foundclucker + 1
-		end
-	end
+	-- RMH: was a full ents.GetAll() scan, run every 0.2 s by every calm chicken
+	local foundclucker = #ents.FindByClass( "weapon_ttt_chickennade" )
 	
 	if foundclucker > 30 then return end
 	
@@ -164,7 +159,7 @@ function ENT:Think()
 	
 
 		local target = self:FindTarget()
-		if target:IsPlayer() then
+		if IsValid(target) and target:IsPlayer() then -- RMH: target is NULL when nobody is near
 			if target:IsValid() and not target:IsSpec() and not target:GetNWBool("stealthed", false) then 
 			
 				self.Anger = self.Anger + ANGER_RATE
@@ -275,7 +270,8 @@ function ENT:PhysicsCollide( data, phys )
 	
 		local dmg = 35
 		if data.HitEntity:IsPlayer() then
-			if data.HitEntity:GetActiveWeapon():GetClass() == "weapon_ttt_riot" then
+			local hitwep = data.HitEntity:GetActiveWeapon() -- RMH: can be NULL
+			if IsValid(hitwep) and hitwep:GetClass() == "weapon_ttt_riot" then
 				dmg = 5
 			end
 		end
@@ -288,7 +284,7 @@ function ENT:PhysicsCollide( data, phys )
         dmginfo:SetDamageForce(self:GetPos() - data.HitEntity:GetPos())
         dmginfo:SetDamagePosition(data.HitEntity:GetPos())
 		
-		if self.IsPoisoned then
+		if self.IsPoisoned and isfunction(TakePoisonDamage) then -- RMH: global from another addon
 			if data.HitEntity:IsPlayer() then
 				TakePoisonDamage(data.HitEntity, self.Attacker, self)
 			end
@@ -305,7 +301,7 @@ end
 function ENT:OnTakeDamage( dmginfo )
 	self.Anger = self.Anger + 25
 	
-	if dmginfo:GetAttacker():IsPlayer() and IsValid(dmginfo:GetAttacker():GetActiveWeapon()) and dmginfo:GetAttacker():GetActiveWeapon():GetClass() == "weapon_ttt_poisondart" then
+	if IsValid(dmginfo:GetAttacker()) and dmginfo:GetAttacker():IsPlayer() and IsValid(dmginfo:GetAttacker():GetActiveWeapon()) and dmginfo:GetAttacker():GetActiveWeapon():GetClass() == "weapon_ttt_poisondart" then
 		self.IsPoisoned = true
 	else
 		self.IsPoisoned = false
@@ -322,7 +318,7 @@ function ENT:OnTakeDamage( dmginfo )
 		if dmginfo:GetAttacker():IsWorld() then
 			self:DoDeath()
 		else
-			timer.Simple( math.Rand( 0.05, 0.1 ), function() self:DoDeath() end )
+			timer.Simple( math.Rand( 0.05, 0.1 ), function() if IsValid( self ) then self:DoDeath() end end ) -- RMH: IsValid
 		end
 		
 		return
@@ -339,9 +335,7 @@ function ENT:OnTakeDamage( dmginfo )
 		dmgpos.z = dmgpos.z + 10
 	end
 	
-	local fx = EffectData()
-	fx:SetOrigin( dmgpos )
-	util.Effect( "chicken_pain", fx )
+	-- RMH: removed util.Effect( "chicken_pain" ): that effect is not shipped with this pack
 
 end
 
@@ -461,7 +455,7 @@ function ENT:DoDeath()
 
 	local fx = EffectData()
 	fx:SetOrigin( mypos )
-	util.Effect( "chicken_death", fx )
+	-- RMH: "chicken_death" effect is not shipped with this pack; kept the explosion effect
 	util.Effect( "Explosion", fx, true, true )
 	
 	self:Explode()
@@ -488,8 +482,7 @@ function ENT:DoDeath2()
 
 	local fx = EffectData()
 	fx:SetOrigin( mypos )
-	util.Effect( "chicken_death", fx )
-	util.Effect( "Explosion", fx, true, true )
+	util.Effect( "Explosion", fx, true, true ) -- RMH: removed missing "chicken_death" effect
 	
 	self:Explode2()
 	
@@ -560,6 +553,9 @@ end
 
 
 function ENT:JumpAtTarget()
+
+	if not IsValid( self.Target ) or not IsValid( self.Phys ) then return end -- RMH
+
 
 
 	local vel

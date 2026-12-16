@@ -52,7 +52,8 @@ if CLIENT then
       end
    end
    hook.Add( "PlayerBindPress", "ttt_detective_dna_tweaks_binds", function( ply, bind, pressed )
-      if ( bind == "+walk" ) then -- bind walk to dna scan
+      -- RMH: only when actually carrying a scanner (every +walk press of every player was a server command)
+      if ( bind == "+walk" ) and pressed and IsValid(GetTester(ply)) then -- bind walk to dna scan
          RunConsoleCommand("ttt_wtester_scan")
       end
    end )
@@ -63,6 +64,8 @@ if CLIENT then
    -- now draught, you may be wondering, why would the client, upon right clicking, tell the server to tell the client to open the menu, instead of *just opening the menu*?
    -- idk
    local old_ttt_showprints = net.Receivers['ttt_showprints'] -- store a reference to the original network function
+   -- RMH: only wrap when the scanner's receiver exists (a replaced/removed DNA scanner left this nil -> error per message)
+   if old_ttt_showprints then
    net.Receivers['ttt_showprints'] = function(self) -- set the network function to our new function
       old_ttt_showprints(self) -- call the original function
       -- at this point since the original function has been called, the controls panel should be open (or not, if sendprints was called for a different reason)
@@ -79,9 +82,12 @@ if CLIENT then
          hook.Remove("VGUIMousePressed", "ttt_dtweaks_vgui")
       end )
    end
+   end -- RMH: if old_ttt_showprints
 
    local maxcharge = nil
-   function resetMax(arguments)
+   -- RMH: was a global, and allocated a new table every frame for every player without a scanner
+   local function resetMax()
+      if maxcharge and maxcharge.max == 0 and maxcharge.increased then return end
       maxcharge = {max = 0, increased = true}
    end
    resetMax()
@@ -103,7 +109,7 @@ if CLIENT then
       if (ratio != 1) then
          surface.SetTextColor(255, 0, 0, 230)
       else
-         surface.SetTextColor(0, 255, 0, alpha)
+         surface.SetTextColor(0, 255, 0, 230) -- RMH: `alpha` was an undefined global
       end
 
       local text

@@ -680,7 +680,7 @@ function SWEP:PrimaryAttack()
 end
 
 function SWEP:FireRocket()
-	pos = self.Owner:GetShootPos()
+	local pos = self.Owner:GetShootPos() -- RMH: was a global
 	if SERVER then
 	local rocket = ents.Create(self.Primary.Round)
 	if !rocket:IsValid() then return false end
@@ -690,7 +690,6 @@ function SWEP:FireRocket()
 	rocket:Spawn()
 	rocket.Owner = self.Owner
 	rocket:Activate()
-	eyes = self.Owner:EyeAngles()
 		local phys = rocket:GetPhysicsObject()
 			phys:SetVelocity(self.Owner:GetAimVector() * 2000)
 	end
@@ -707,7 +706,7 @@ function SWEP:CheckWeaponsAndAmmo()
 		timer.Simple(.1, function()
 			if SERVER then
 				if not IsValid(self) then return end
-				if self.Owner == nil then return end
+				if not IsValid(self.Owner) then return end -- RMH: Owner is NULL (not nil) once dropped/dead
 				self.Owner:StripWeapon(self.Gun)
 			end
 		end)
@@ -716,7 +715,7 @@ function SWEP:CheckWeaponsAndAmmo()
 	if SERVER and self.Weapon != nil then
 		if self.Weapon:Clip1() == 0 && self.Owner:GetAmmoCount( self.Weapon:GetPrimaryAmmoType() ) == 0 then
 			timer.Simple(.1, function() if SERVER then if not IsValid(self) then return end
-				if self.Owner == nil then return end
+				if not IsValid(self.Owner) then return end -- RMH: Owner is NULL (not nil) once dropped/dead
 				self.Owner:StripWeapon(self.Gun)
 			end end)
 		else

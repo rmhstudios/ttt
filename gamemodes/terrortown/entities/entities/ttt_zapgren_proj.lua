@@ -279,6 +279,8 @@ function ENT:Explode(tr)
 			if not IsValid(v) or v:GetClass() == "ttt_zapgren_proj" then continue end
 
 			if v:IsPlayer() then
+				-- RMH: skip dead players / spectators (they were "shocked" and damaged too)
+				if not v:Alive() or (v.IsSpec and v:IsSpec()) then continue end
 				local attacker = self:GetThrower()
 				if not IsValid(attacker) then
 					attacker = self:GetOwner()

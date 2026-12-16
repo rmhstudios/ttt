@@ -1,6 +1,12 @@
 if ( SERVER ) then return end
 print( "[HealthRegen] client file loaded" )
 
+-- RMH: these are server convars; RunConsoleCommand on a client cannot change them on a dedicated server.
+-- RMH TTT's admin channel (superadmin / CAMI "RMHTTT.Configure") sets them server-side.
+local function SetServer( convar, value )
+	if RMHTTT and RMHTTT.SetServerCVar then RMHTTT.SetServerCVar( convar, value ) else RunConsoleCommand( convar, value ) end
+end
+
 local function OpenMenu()
 	local w = vgui.Create( "DFrame" )
 	w:SetSize( 540, 620 )
@@ -32,7 +38,10 @@ local function OpenMenu()
 		slider:SetMin( min )
 		slider:SetMax( max )
 		slider:SetValue( GetConVarNumber( convar ) )
-		slider:SetConVar( convar )
+		-- RMH: was SetConVar (client-side RunConsoleCommand); send the value once the user stops dragging
+		slider.OnValueChanged = function( _, val )
+			timer.Create( "RMH_HealthRegen_" .. convar, 0.3, 1, function() SetServer( convar, tostring( math.Round( val, 2 ) ) ) end )
+		end
 		y = y + 24
 	end
 
@@ -42,10 +51,11 @@ local function OpenMenu()
 		btn:SetPos( 10, y )
 		btn:SetSize( 500, 24 )
 		local cv = GetConVar( convar )
+		if not cv then return end -- RMH
 		btn:SetText( cv:GetInt() > 0 and "ENABLED" or "DISABLED" )
 		btn.DoClick = function()
 			local newval = cv:GetInt() > 0 and 0 or 1
-			RunConsoleCommand( convar, newval )
+			SetServer( convar, newval )
 			btn:SetText( newval == 1 and "ENABLED" or "DISABLED" )
 		end
 		y = y + 28
@@ -59,7 +69,7 @@ local function OpenMenu()
 		entry:SetValue( GetConVarString( convar ) )
 		entry:SetPlaceholderText( placeholder )
 		entry.OnEnter = function( self )
-			RunConsoleCommand( convar, self:GetValue() )
+			SetServer( convar, self:GetValue() )
 		end
 		y = y + 28
 	end

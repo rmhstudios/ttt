@@ -9,7 +9,9 @@ SWEP.ViewModel = "models/weapons/v_crossbow.mdl"
 SWEP.ViewModelFlip = false
 SWEP.UseHands = true
 SWEP.WorldModel = "models/weapons/w_pist_deagle.mdl"
-SWEP.SetHoldType = "pistol"
+-- RMH: was `SWEP.SetHoldType = "pistol"`, which replaced the SetHoldType METHOD with a string, so
+-- SWEP:Initialize's self:SetHoldType("pistol") errored for every created weapon.
+SWEP.HoldType = "pistol"
 
 SWEP.Weight = 5
 SWEP.AutoSwitchTo = true
@@ -49,6 +51,7 @@ local ShootSound = Sound("Weapon_357.single")
 function SWEP:Initialize()
 
 	self:SetHoldType("pistol")
+	if SERVER then self.fingerprints = {} end -- RMH: weapon_tttbase:Initialize is not called (per-instance DNA)
 
 end
 
@@ -84,8 +87,11 @@ function SWEP:PrimaryAttack()
 	end
 
 	local ply = self:GetOwner()
+	if not IsValid(ply) then return end
+	local wep = self
 
-	ply:LagCompensation(true)
+	-- RMH: LagCompensation only exists on the server (this is shared, predicted code)
+	if SERVER then ply:LagCompensation(true) end
 
 	local Bullet = {}
 		Bullet.Num = self.Primary.NumShots
@@ -108,29 +114,37 @@ function SWEP:PrimaryAttack()
 
 
        			if ( SERVER ) then
-
-       				timer.Create("effect" , 0.25 , 3 , function()
-       					tr.Entity:EmitSound("launch.mp3", 511)
-       					effectdata:SetOrigin(tr.Entity:GetPos())
+					-- RMH: the timers were named "effect", "effect2" and "timer" -- global names shared by every
+					-- shot (and by any other addon using those names), so two hits within a second broke each
+					-- other. They also used tr.Entity after it could be gone, and the explosion had no owner,
+					-- so the kill counted as a world kill (no karma/credit/score for the traitor).
+					local victim = tr.Entity
+					local tid = "RMH_BlueFirework_" .. victim:EntIndex() .. "_"
+       				timer.Create(tid .. "effect" , 0.25 , 3 , function()
+						if not IsValid(victim) then return end
+       					victim:EmitSound("launch.mp3", 511)
+       					effectdata:SetOrigin(victim:GetPos())
        					util.Effect( "HelicopterMegaBomb", effectdata )
        				end)
-       				timer.Create("effect2" , 1 , 1 , function()
+       				timer.Create(tid .. "effect2" , 1 , 1 , function()
+						if not IsValid(victim) then return end
        					util.Effect( "BlueSparks", effectdata )
-       					tr.Entity:EmitSound( "blast.mp3", 511)
-						tr.Entity:EmitSound( "twinkle.mp3", 511)
+       					victim:EmitSound( "blast.mp3", 511)
+						victim:EmitSound( "twinkle.mp3", 511)
        				end)
-					timer.Create("timer" , 1 , 1 , function()
+					timer.Create(tid .. "timer" , 1 , 1 , function()
+						if not IsValid(victim) then return end
 					
     					local explode = ents.Create( "env_explosion" )
-							explode:SetPos(tr.Entity:GetPos())
-							explode:SetOwner()
+							explode:SetPos(victim:GetPos())
+							explode:SetOwner(IsValid(ply) and ply or game.GetWorld()) -- RMH: attacker for the kill
 							explode:Spawn()
 							explode:SetKeyValue( "iMagnitude", "220" )
 							explode:Fire( "Explode", 0, 0 )
 
-						tr.Entity:SetGravity(1)
-    					tr.Entity:SetColor(Color(255,255,255,255))
-						tr.Entity:SetVelocity(Vector(0,0,0))
+						victim:SetGravity(1)
+    					victim:SetColor(Color(255,255,255,255))
+						victim:SetVelocity(Vector(0,0,0))
 
 					end)
    				 end
@@ -145,7 +159,7 @@ end
 	self:TakePrimaryAmmo(1)
 	self:SetNextPrimaryFire(CurTime() + self.Primary.Delay)
 
-	ply:LagCompensation(false)
+	if SERVER then ply:LagCompensation(false) end
 
 end
 

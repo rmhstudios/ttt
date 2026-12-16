@@ -11,7 +11,10 @@ RTV._ActualWait = CurTime() + RTV.Wait
 RTV.PlayerCount = MapVote.Config.RTVPlayerCount or 3
 
 function RTV.ShouldChange()
-    return RTV.TotalVotes >= math.Round(#player.GetAll() * 0.66)
+    -- RMH: with 0 votes and an emptying server (0 >= Round(0)) this was true and queued a map vote
+    -- for whenever the next round ended; also never trigger twice
+    if RTV.ChangingMaps or RTV.TotalVotes <= 0 then return false end
+    return RTV.TotalVotes >= math.Round(player.GetCount() * 0.66)
 end
 
 function RTV.RemoveVote()
@@ -19,12 +22,25 @@ function RTV.RemoveVote()
 end
 
 function RTV.Start()
+    RTV.ChangingMaps = true -- RMH: CanVote already checks this flag but nothing ever set it
+
     if GAMEMODE_NAME == "terrortown" then
         net.Start("RTV_Delay")
         net.Broadcast()
 
-        hook.Add("TTTEndRound", "MapvoteDelayed",
-                 function() MapVote.Start(nil, nil, nil, nil) end)
+        -- RMH: also hold the round in post-round (like CheckForMapSwitch does), otherwise the next round's
+        -- prep started during the 28s vote and the map changed mid-prep. If no round is running, start now.
+        if GetRoundState and GetRoundState() ~= ROUND_ACTIVE and GetRoundState() ~= ROUND_PREP then
+            timer.Stop("end2prep")
+            MapVote.Start(nil, nil, nil, nil)
+            return
+        end
+
+        hook.Add("TTTEndRound", "MapvoteDelayed", function()
+            hook.Remove("TTTEndRound", "MapvoteDelayed")
+            timer.Stop("end2prep")
+            if not MapVote.Allow then MapVote.Start(nil, nil, nil, nil) end
+        end)
     elseif GAMEMODE_NAME == "deathrun" then
         net.Start("RTV_Delay")
         net.Broadcast()
@@ -63,7 +79,10 @@ hook.Add("PlayerDisconnected", "Remove RTV", function(ply)
 end)
 
 function RTV.CanVote(ply)
-    local plyCount = table.Count(player.GetAll())
+    -- RMH: rtv_start from the server console passes a NULL player
+    if not IsValid(ply) then return false, "Only players can rock the vote." end
+
+    local plyCount = player.GetCount()
 
     if RTV._ActualWait >= CurTime() then
         return false, "You must wait a bit before voting!"
@@ -94,7 +113,7 @@ function RTV.StartVote(ply)
     local can, err = RTV.CanVote(ply)
 
     if not can then
-        ply:PrintMessage(HUD_PRINTTALK, err)
+        if IsValid(ply) then ply:PrintMessage(HUD_PRINTTALK, err) else print(err) end
         return
     end
 

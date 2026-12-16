@@ -1,5 +1,5 @@
 ENT.Type			= "anim"
-ENT.Base 			= "base_gmodentity"
+ENT.Base 			= "base_anim" -- RMH: base_gmodentity is Sandbox-only and does not exist in terrortown (entity failed to load); nothing from it was used
 ENT.Spawnable		= true
 ENT.AdminSpawnable  = true
 

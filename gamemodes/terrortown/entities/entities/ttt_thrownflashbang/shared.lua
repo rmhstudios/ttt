@@ -1,12 +1,14 @@
 local DIETIMER = 1.5;
 local EFFECT_DELAY = 0.5; 
-local pos, endflash, endflash2;
 
 if (CLIENT) then
+	-- RMH: position is per entity (a file-wide "pos" put every flash at the newest grenade)
 	function ENT:Initialize()
-		pos = self:GetPos()
+		self.RMH_FlashPos = self:GetPos()
+		local idx = self:EntIndex()
 		timer.Simple(2, function()
-			local beeplight = DynamicLight( self:EntIndex() )
+			local pos = IsValid(self) and self:GetPos() or self.RMH_FlashPos
+			local beeplight = DynamicLight( idx )
 			if ( beeplight ) then
 				beeplight.Pos = pos
 				beeplight.r = 255
@@ -21,7 +23,7 @@ if (CLIENT) then
 	end
 
 	function ENT:Think()
-		pos = self:GetPos()
+		self.RMH_FlashPos = self:GetPos()
 	end
 
 	function ENT:Draw()
@@ -33,6 +35,7 @@ if (CLIENT) then
 	end
 	
 	function SimulateFlash_REALCS_NOT_ANYTHINGELSE() 
+		if not IsValid(LocalPlayer()) then return end -- RMH
 		if LocalPlayer():GetNetworkedFloat("RCS_flashed_time") > CurTime() then
 			local pl = LocalPlayer();
 			local e = pl:GetNetworkedFloat("RCS_flashed_time");
@@ -55,6 +58,7 @@ if (CLIENT) then
 	
 	local function SimulateBlur_REALCS_NOT_ANYTHINGELSE()
 		local pl = LocalPlayer();
+		if not IsValid(pl) then return end -- RMH
 		local e = pl:GetNetworkedFloat("RCS_flashed_time") + EFFECT_DELAY; 
 		local s = pl:GetNetworkedFloat("RCS_flashed_time_start");
 		if (e > CurTime()  &&  e-EFFECT_DELAY-CurTime()<=DIETIMER ) then

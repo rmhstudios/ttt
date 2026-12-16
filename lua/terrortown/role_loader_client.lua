@@ -44,16 +44,34 @@ function RegisterTOTRole(role_data)
 	role_data = OriginalRegisterTOTRole(role_data)
 	if not role_data then return nil end
 
+	-- RMH: the server creates ROLE.convars FCVAR_REPLICATED, but a replicated convar only reaches the client
+	-- if the client creates it too - client code (speed modifiers, HUDs) read nil before this
+	for cvar_name, cvar_data in pairs(role_data.convars or {}) do
+		local name = "ttt_" .. role_data.name_lower .. "_" .. cvar_name
+		if not ConVarExists(name) then
+			CreateConVar(name, tostring(cvar_data.default), {FCVAR_REPLICATED}, cvar_data.description or "")
+		end
+	end
+
 	hook.Add("Initialize", "TOTLang_" .. role_data.name, function()
 		timer.Simple(0.5, function()
 			if not LANG then return end
 
 			local role_lower = role_data.name_lower
 			local role_short = string.sub(role_lower, 1, 3)
+			local function Default(key, text)
+				if not LANG.GetRawTranslation(key) then LANG.AddToLanguage("english", key, text) end
+			end
 
-			LANG.AddToLanguage("english", role_lower, role_data.name)
-			LANG.AddToLanguage("english", "search_role_" .. role_short, "This person was a " .. role_data.name .. "!")
-			LANG.AddToLanguage("english", "body_found_" .. role_short, role_data.name)
+			-- RMH: only fill strings the language files don't define (this used to overwrite e.g.
+			-- body_found_inf "They were Infected!" with the bare word "Infected"); full-name keys are what
+			-- sv_tot_corpse.lua now sends, 3-letter keys kept for old addons
+			Default(role_lower, role_data.name)
+			local article = string.match(role_lower, "^[aeiou]") and "an " or "a "
+			Default("search_role_" .. role_lower, "This person was " .. article .. role_data.name .. "!")
+			Default("body_found_" .. role_lower, "They were " .. article .. role_data.name .. "!")
+			Default("search_role_" .. role_short, "This person was " .. article .. role_data.name .. "!")
+			Default("body_found_" .. role_short, "They were " .. article .. role_data.name .. "!")
 
 			if not LANG.GetRawTranslation("hilite_win_" .. role_lower) then
 				LANG.AddToLanguage("english", "hilite_win_" .. role_lower, "THE " .. string.upper(role_data.name) .. " SURVIVED")

@@ -86,8 +86,28 @@ local function DoPoison(attacker,ply)
 	end
 end
 
+-- RMH: clear the infection when the victim dies or the round restarts. ply.infected was never reset, so
+-- the 20 s kill timer / forced +attack carried over into the next round and killed the respawned player.
+local function ClearInfection(ply)
+	if not IsValid(ply) then return end
+	if ply.infected then
+		ply.infected = nil
+		ply:SetNWBool('infected', false)
+		ply:ConCommand("-attack")
+	end
+	timer.Remove("RMH_BrainParasite_" .. ply:EntIndex())
+end
+
+if SERVER then
+	hook.Add("PostPlayerDeath", "RMH_BrainParasiteClear", ClearInfection)
+	hook.Add("TTTPrepareRound", "RMH_BrainParasiteClear", function()
+		for _, ply in player.Iterator() do ClearInfection(ply) end
+	end)
+end
+
 function SWEP:PrimaryAttack(worldsnd)
 	if not self:CanPrimaryAttack() then return end
+	if not IsValid(self.Owner) then return end -- RMH
 	if SERVER and self.Owner:GetNWBool('disguised',false) == true and string.len(self.Owner:GetNWString('disgas','')) > 0 then self.Owner:ConCommand('ttt_set_disguise 0') end
 	if SERVER and _rdm then
 		local stid = self.Owner:SteamID()
@@ -123,7 +143,8 @@ function SWEP:PrimaryAttack(worldsnd)
 			if ply:IsNPC() then timer.Simple(20,function() if IsValid(ply) then ply:Remove() end end)
 			else
 				timer.Simple(20,function() DoPoison(attacker,ply) end)
-				timer.Create(self:EntIndex().."Poison",0.5,19,function()
+				-- RMH: timer named per victim (was per weapon: a second victim cancelled the first one's)
+				timer.Create("RMH_BrainParasite_" .. ply:EntIndex(),0.5,19,function()
 					if IsValid(ply) and ply.infected and ply:Alive() then
 						ply:ConCommand("+attack")
 						timer.Simple(0.25,function() if IsValid(ply) then ply:ConCommand("-attack") end end)

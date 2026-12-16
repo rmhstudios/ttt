@@ -2,8 +2,10 @@
 AddCSLuaFile()
 
 SWEP.HoldType = "grenade"
-resource.AddFile ("materials/vgui/ttt/superdiscomb.vmt")
-resource.AddFile ("materials/vgui/ttt/superdiscomb.vtf")
+if SERVER then -- RMH: resource.* is server-only (this shared file errored on clients)
+   resource.AddFile ("materials/vgui/ttt/superdiscomb.vmt")
+   resource.AddFile ("materials/vgui/ttt/superdiscomb.vtf")
+end
 
 --if SERVER then
 --	resource.AddWorkshop("")
@@ -49,6 +51,7 @@ SWEP.ViewModelBoneMods = {
 -- really the only difference between grenade weapons: the model and the thrown
 -- ent.
 function SWEP:Initialize()
+   self.BaseClass.Initialize(self) -- RMH: base grenade init (hold type, deploy speed, pin/timer state) was skipped
    self:SetModelScale(3,0)
    self:Activate()
 end

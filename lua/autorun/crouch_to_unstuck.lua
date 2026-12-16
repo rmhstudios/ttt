@@ -8,6 +8,12 @@ if SERVER then
         glue_trap_paste = true
     }
 
+    -- RMH: hoisted (was allocated on every call)
+    local nonPlayerCollisionGroups = {
+        [1] = true, [2] = true, [10] = true, [11] = true, [12] = true, [15] = true, [16] = true, [17] = true, [20] = true
+    }
+    local traceData = {mask = MASK_PLAYERSOLID}
+
     local function PlayerNotStuck(ply)
         -- Check player is no-clipping
         if ply:IsEFlagSet(EFL_NOCLIP_ACTIVE) then return true end
@@ -24,38 +30,29 @@ if SERVER then
 
                 return true
             end
-        else
+            ply.NotStuckVehicleExitAt = nil
+        elseif ply.NotStuckWasInVehicle then
             -- Parent returns NULL while exiting a vehicle, delay running the usual stuck-check code to give time to exit
-            timer.Simple(1.5, function()
-                if IsValid(ply) then
-                    ply.NotStuckWasInVehicle = false
-                end
-            end)
-
-            if ply.NotStuckWasInVehicle then return true end
+            -- RMH: was a new timer.Simple on EVERY call (every 2s per player, and 600x per unstuck search); now a timestamp
+            local now = CurTime()
+            ply.NotStuckVehicleExitAt = ply.NotStuckVehicleExitAt or (now + 1.5)
+            if now < ply.NotStuckVehicleExitAt then return true end
+            ply.NotStuckWasInVehicle = false
+            ply.NotStuckVehicleExitAt = nil
         end
 
         local pos = ply:GetPos()
+        traceData.start = pos
+        traceData.endpos = pos
+        traceData.filter = ply
 
-        local t = {
-            start = pos,
-            endpos = pos,
-            mask = MASK_PLAYERSOLID,
-            filter = ply
-        }
-
-        local isSolidEnt = util.TraceEntity(t, ply).StartSolid
-        local ent = util.TraceEntity(t, ply).Entity
+        local tr = util.TraceEntity(traceData, ply) -- RMH: one trace instead of two identical ones
+        local isSolidEnt = tr.StartSolid
+        local ent = tr.Entity
 
         if IsValid(ent) then
             -- A backup check if an entity can be passed through or not
-            local nonPlayerCollisionGroups = {1, 2, 10, 11, 12, 15, 16, 17, 20}
-
-            local entGroup = ent:GetCollisionGroup()
-
-            for i, group in ipairs(nonPlayerCollisionGroups) do
-                if entGroup == group then return true end
-            end
+            if nonPlayerCollisionGroups[ent:GetCollisionGroup()] then return true end
 
             -- Workaround to stop TTT entities being used to boost through walls and for other ignored classes
             if ent.CanUseKey or ignoredClasses[ent:GetClass()] then return true end
@@ -81,7 +78,7 @@ if SERVER then
     -- Displays a message to players who are stuck to crouch, if enabled
     if messageCvar:GetBool() then
         timer.Create("CrouchToUnstuckMessageCheck", 2, 0, function()
-            for _, ply in ipairs(player.GetAll()) do
+            for _, ply in player.Iterator() do
                 if not (PlayerNotStuck(ply) or ply.CrouchToUnstuckMessaged) then
                     ply.CrouchToUnstuckMessaged = true
                     local code
@@ -100,6 +97,12 @@ if SERVER then
     end
 
     concommand.Add("crouch_unstuck", function(ply)
+        -- RMH: console guard + 0.5s cooldown (every +duck press runs this; a failed search is 600 SetPos+traces)
+        if not IsValid(ply) then return end
+        local now = CurTime()
+        if (ply.RMH_NextUnstuck or 0) > now then return end
+        ply.RMH_NextUnstuck = now + 0.5
+
         if not PlayerNotStuck(ply) then
             local oldPos = ply:GetPos()
             local angle = ply:GetAngles()
@@ -136,7 +139,12 @@ if SERVER then
                 success, pos = FindPassableSpace(ply, right, SearchScale, origPos)
             end
 
-            if not success then return false end
+            -- RMH: FindPassableSpace leaves the player at its last probe (up to 100 units away, possibly in another
+            -- room) when every direction fails - put them back where they were
+            if not success then
+                ply:SetPos(origPos)
+                return false
+            end
 
             -- Not stuck?
             if oldPos == pos then

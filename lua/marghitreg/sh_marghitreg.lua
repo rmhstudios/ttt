@@ -12,6 +12,17 @@ local clhr_subtick = CreateConVar(
 	"clhr_subtick", "0", FCVAR_ARCHIVE + FCVAR_REPLICATED,
 	"subtick hitreg simulation (experimental)"
 )
+-- RMH: master switch. 0 = plain server-side hit registration for everyone (clients stop sending hit claims).
+-- The server-side validation itself is tuned with clhr_tolerance_lc / clhr_tolerance_nolc / clhr_tolerance_ping;
+-- clhr_supertolerant must stay 0 on a public server.
+local clhr_enabled = CreateConVar(
+	"clhr_enabled", "1", FCVAR_ARCHIVE + FCVAR_REPLICATED,
+	"enable clientside hit registration (validated server-side)"
+)
+
+hook.Add("CLHR_PreShouldApplyToBullet", "RMH_CLHR_Enabled", function()
+	if not clhr_enabled:GetBool() then return false end
+end)
 
 local CLHR = CLHR
 

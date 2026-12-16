@@ -98,8 +98,9 @@ end
 
 function ENT:BootPlayer()
 	--Kick players out of this portal.
-	for k,p in pairs(player.GetAll()) do 
-		if p.InPortal and (p.InPortal:EntIndex() == self:EntIndex()) then
+	for k,p in player.Iterator() do 
+		-- RMH: InPortal can be false or a removed (NULL) entity
+		if IsValid( p.InPortal ) and p.InPortal == self then
 		
 			p:SetPos(self:GetPos() + self:GetForward()*25 + self:GetUp()*-40)
 			
@@ -113,7 +114,7 @@ function ENT:BootPlayer()
 end
 
 function ENT:CleanMeUp()
-	self.portal_loop:Stop("portal_loop")
+	if self.portal_loop then self.portal_loop:Stop() end -- RMH: guard
 	self:BootPlayer()
 
 	local ang = self:GetAngles()
@@ -460,6 +461,8 @@ end
 
 local function BulletHook(ent,bullet)
 	if ent.FiredBullet then return end
+	-- RMH: this runs for every bullet fired on the server; bail out immediately when no portals exist.
+	if not IsValid( ents.FindByClass("prop_portal")[1] ) then return end
 	--Test if the bullet hits the portal.
 	for k,inport in pairs(ents.FindByClass("prop_portal")) do --fix fake portal positions.
 		if inport:OnFloor() then
@@ -473,10 +476,12 @@ local function BulletHook(ent,bullet)
 		if IsValid(tr.Entity) and tr.Entity:GetClass() == "prop_portal" then
 			local inport = tr.Entity
 			
-			if inport:GetNWBool("Potal:Linked",false) == false or inport:GetNWBool("Potal:Activated",false) == false then return end
-			
+			-- RMH: these used to 'return' here, skipping the position restore at the end of this
+			-- function, so floor portals sank 20 units every time someone shot an unlinked portal.
 			local outport = inport:GetNWEntity("Potal:Other")
-			if !IsValid(outport) then return end
+			if inport:GetNWBool("Potal:Linked",false) == false or inport:GetNWBool("Potal:Activated",false) == false or !IsValid(outport) then
+				goto continue_bullet
+			end
 			
 			--Create our new bullet and get the hit pos of the inportal.
 			local newbullet = table.Copy(bullet)
@@ -521,6 +526,7 @@ local function BulletHook(ent,bullet)
 			end
 			
 		end
+		::continue_bullet::
 	end
 	for k,inport in pairs(ents.FindByClass("prop_portal")) do
 		if inport:OnFloor() then
@@ -546,7 +552,9 @@ function ENT:FindOpenPair() --This is for singeplayer, it finds a portal that is
 	local othercolor
 	for k, v in pairs( portals ) do
 		othercolor = v:GetNWInt("Potal:PortalType",nil)
-		if v:GetNWBool("Potal:Activated",false) == true and v != self and othercolor and mycolor and othercolor != mycolor then
+		-- RMH: only pair portals of the same owner (PortalOwner is set by the portal gun; map portals have none).
+		-- Previously a detective's new portal could hijack another detective's portal pair.
+		if v.PortalOwner == self.PortalOwner and v:GetNWBool("Potal:Activated",false) == true and v != self and othercolor and mycolor and othercolor != mycolor then
 			return v
 		end
 	end

@@ -18,6 +18,9 @@ local function RadarScan(ply, cmd, args)
 		return
 	end
 
+	-- RMH: lets mechanics (Impostor comms sabotage) block a scan without eating the charge
+	if hook.Run("RMH_RadarScanAllowed", ply) == false then return end
+
 	ply.radar_charge = CurTime() + chargetime
 
 	local targets = {}
@@ -28,7 +31,8 @@ local function RadarScan(ply, cmd, args)
 		local pos = p:LocalToWorld(p:OBBCenter())
 
 		local role = p:GetRole()
-		if role ~= ROLE_INNOCENT and role ~= ply:GetRole() then
+		-- RMH: traitor-team scanners see their whole team (each in its own role colour), like the role lists
+		if role ~= ROLE_INNOCENT and role ~= ply:GetRole() and not (ply:GetTraitor() and p:GetTraitor()) then
 			role = ROLE_INNOCENT
 		end
 

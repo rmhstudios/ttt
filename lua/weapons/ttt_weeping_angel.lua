@@ -38,7 +38,7 @@ SWEP.Primary.ClipSize      = 1
 SWEP.Primary.ClipMax       = 2
 SWEP.Primary.DefaultClip   = 1
 SWEP.Primary.Ammo          = "Angel"
-SWEP.AmmoEnt               = "none"
+SWEP.AmmoEnt               = nil -- RMH: was "none" (TTT would try ents.Create("none"))
 
 SWEP.UseHands              = true
 
@@ -82,8 +82,10 @@ function SWEP:SecondaryAttack()
 end
 
 function SWEP:PrimaryAttack()
-  p = self.Owner
+  local p = self.Owner -- RMH: was a global
+	if not IsValid(p) then return end
 	if self:Clip1() <= 0 then return end
+	self:SetNextPrimaryFire( CurTime() + self.Primary.Delay ) -- RMH: Primary.Delay was never applied
 	local Bullet = {}
 
 	self:SendWeaponAnim(self.PrimaryAnim)
@@ -91,8 +93,8 @@ function SWEP:PrimaryAttack()
 	self.Owner:SetAnimation( PLAYER_ATTACK1 )
 
 	Bullet.Dmgtype = "DMG_GENERIC"
-	Bullet.Num = num
-	Bullet.Spread = Vector( cone, cone, 0 )
+	Bullet.Num = 1 -- RMH: was the undefined globals num/cone (= 1 bullet, no spread)
+	Bullet.Spread = Vector( 0, 0, 0 )
 	Bullet.Tracer = 0
 	Bullet.Force	= 0
 	Bullet.Damage = 3
@@ -102,18 +104,21 @@ function SWEP:PrimaryAttack()
 	Bullet.Callback = function(atk, tr, dmg)
 	local tgt = tr.Entity
 
- 	if SERVER and tgt:IsPlayer() and tgt:Alive() then
+ 	if SERVER and IsValid(tgt) and tgt:IsPlayer() and tgt:Alive() then
 
 		sound.Play("vo/npc/male01/behindyou01.wav", tgt:GetPos())
 		tgt:PrintMessage(HUD_PRINTTALK,"Don't blink")
 
 		local ent = ents.Create( "weepingangel" )
+		if not IsValid(ent) then return end -- RMH
 		ent:SetPos(tgt:GetAimVector())
 		ent:Spawn()
 		ent:Activate()
 		ent:SetVictim( tgt )
+		-- RMH: credit the angel's kill to the shooter (was a world kill)
+		if ent.SetAngelAttacker then ent:SetAngelAttacker( atk ) end
 		ent:DropToFloor()
-		return ent
+		-- RMH: removed "return ent" (bullet callbacks must return nil or a {damage=,effects=} table)
 		end
 	end
 	self:TakePrimaryAmmo( 1 )

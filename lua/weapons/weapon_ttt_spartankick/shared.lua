@@ -89,6 +89,7 @@ function SWEP:Initialize()
 	end
 	if( SERVER ) then
 			self:SetWeaponHoldType("normal");
+			self.fingerprints = {} -- RMH: per-weapon table (tttbase Initialize is not called)
 	end
 	self.Hit = { 
 	Sound( "player/skick/foot_kickwall.wav" )};
@@ -115,22 +116,27 @@ function SWEP:PrimaryAttack()
 	 if( CurTime() < self.NextStrike ) then return; end
 	 self.Weapon:EmitSound("player/skick/sparta.mp3")
 	 self.NextStrike = ( CurTime() + 3.5 );
-	 timer.Create("timer1", 1.80, 1, function() self.AttackAnim(self) end)
-	 timer.Create("timer2", 2.40, 1, function() self.Weapon:SendWeaponAnim( ACT_VM_IDLE ) end)
-     timer.Create("timer3", 2.0, 1,  function() self.ShootBullets (self) end)
-	 self.Owner:SetAnimation( PLAYER_ATTACK1 );
-
-	 local function StopKick1(ply)
-		timer.Stop("timer1")
-		timer.Stop("timer2")
-		timer.Stop("timer3")
-		timer.Stop("timer4")
-		timer.Stop("timer5")
-		timer.Stop("timer6")
+	 -- RMH: timers were global ("timer1".."timer6": every kicker cancelled the others) and indexed the
+	 -- weapon/owner without validity checks. Now per weapon, created once (not on client re-prediction)
+	 -- and skipped when the weapon or its owner is gone/dead.
+	 if SERVER or IsFirstTimePredicted() then
+		local id = self:EntIndex()
+		local function ok() return IsValid(self) and IsValid(self.Owner) and self.Owner:Alive() end
+		timer.Create("RMH_SpartanKick_anim_" .. id, 1.80, 1, function() if ok() then self.AttackAnim(self) end end)
+		timer.Create("RMH_SpartanKick_idle_" .. id, 2.40, 1, function() if ok() then self.Weapon:SendWeaponAnim( ACT_VM_IDLE ) end end)
+		timer.Create("RMH_SpartanKick_kick_" .. id, 2.0, 1,  function() if ok() then self.ShootBullets (self) end end)
 	 end
-	 hook.Add("TTTPrepareRound", "SpartanKickEnd1", StopKick1)
+	 if IsValid(self.Owner) then self.Owner:SetAnimation( PLAYER_ATTACK1 ); end
 
 end	
+
+-- RMH: cancel pending kicks when the weapon goes away
+function SWEP:OnRemove()
+	local id = self:EntIndex()
+	timer.Remove("RMH_SpartanKick_anim_" .. id)
+	timer.Remove("RMH_SpartanKick_idle_" .. id)
+	timer.Remove("RMH_SpartanKick_kick_" .. id)
+end
 
 function SWEP:ShootBullets()
 
@@ -142,7 +148,7 @@ function SWEP:ShootBullets()
 		else
 			self.Owner:EmitSound( self.Hit[math.random(1,#self.Hit)] );
 		end
-				bullet = {}
+				local bullet = {} -- RMH: was a global
 				bullet.Num    = 5
 				bullet.Src    = self.Owner:GetShootPos()
 				bullet.Dir    = self.Owner:GetAimVector()
@@ -168,13 +174,17 @@ function SWEP:ShootBullets()
 				smoke:SetOrigin(pos)
 				util.Effect("effect_smokedoor", smoke)
 
-			trace.Entity:SetNotSolid(true)
-			trace.Entity:SetNoDraw(true)
+			local door = trace.Entity
+			door:SetNotSolid(true)
+			door:SetNoDraw(true)
 
+			-- RMH: validity guards (map cleanup / round restart)
 			local function ResetDoor(door, fakedoor)
-				door:SetNotSolid(false)
-				door:SetNoDraw(false)
-				fakedoor:Remove()
+				if IsValid(door) then
+					door:SetNotSolid(false)
+					door:SetNoDraw(false)
+				end
+				if IsValid(fakedoor) then fakedoor:Remove() end
 			end
 
 			local norm = (pos - self.Owner:GetPos())
@@ -192,20 +202,10 @@ function SWEP:ShootBullets()
 
 			ent:Spawn()
 
-			timer.Create("timer4", .01, 1, function() if ent and push then ent:GetPhysicsObject():SetVelocity(push) end end)              
-			timer.Create("timer5", .01, 1, function() if ent and push then ent:GetPhysicsObject():SetVelocity(push) end end)
-			timer.Create("timer6", 25, 1, function() ResetDoor( trace.Entity, ent, 10) end )
+			-- RMH: per-door timer names (a second kicked door used to leave the first one invisible forever)
+			timer.Simple(.01, function() if IsValid(ent) and IsValid(ent:GetPhysicsObject()) then ent:GetPhysicsObject():SetVelocity(push) end end)
+			timer.Create("RMH_SpartanKick_door_" .. door:EntIndex(), 25, 1, function() ResetDoor( door, ent ) end )
 	end
-
-     local function StopKick2(ply)
-          timer.Stop("timer1")
-          timer.Stop("timer2")
-          timer.Stop("timer3")
-          timer.Stop("timer4")
-          timer.Stop("timer5")
-          timer.Stop("timer6")
-     end
-     hook.Add("TTTPrepareRound", "SpartanKickEnd2", StopKick2)
 
 end
 

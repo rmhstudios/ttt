@@ -36,7 +36,8 @@ SWEP.Kind = WEAPON_EQUIP1
 SWEP.AutoSpawnable = false
 
 -- The AmmoEnt is the ammo entity that can be picked up when carrying this gun.
-SWEP.AmmoEnt = "none"
+-- RMH: "none" made TTT call ents.Create("none") for every spawned copy; nil = no ammo entity
+SWEP.AmmoEnt = nil
 
 -- CanBuy is a table of ROLE_* entries like ROLE_TRAITOR and ROLE_DETECTIVE. If
 -- a role is in this table, those players can buy this.
@@ -65,6 +66,10 @@ end
 function SWEP:Initialize()
 	self.State = NONE
 	self:SetActiveSatchel(0)
+	-- RMH: weapon_tttbase:Initialize is not called, so set what it would: per-instance DNA fingerprints
+	-- (otherwise every SLAM shares the class-level table) and the third-person hold type.
+	if SERVER then self.fingerprints = {} end
+	self:SetHoldType(self.HoldType)
 end
 
 function SWEP:PrimaryAttack()
@@ -264,7 +269,8 @@ end
 
 function SWEP:Deploy()
 	if ((self:GetActiveSatchel() <= 0) and self:Clip1() == 0) then
-		self:Remove()
+		-- RMH: only the server may remove the networked weapon
+		if SERVER then self:Remove() end
 	else
 		self.State = NONE
 		self:ChangeAnimation()

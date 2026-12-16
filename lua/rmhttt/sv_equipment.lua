@@ -35,9 +35,13 @@ R.EquipmentCost = CostOf
 function R.CanUseShop(ply)
 	-- Alive() too: ToT keeps a dead Phoenix/Jester waiting to respawn on TEAM_TERROR, so IsActive() alone isn't enough
 	if not (IsValid(ply) and ply:IsActive() and ply:Alive()) then return false end
-	if ply:IsActiveTraitor() or ply:IsActiveDetective() then return true end
-	local data = GetTOTRole and GetTOTRole(ply:GetRole())
-	return data and data.has_shop and true or false
+	local role = ply:GetRole()
+	-- custom roles decide for themselves: is_traitor_team roles make IsActiveTraitor() true even without a shop (Impostor)
+	if role ~= ROLE_TRAITOR and role ~= ROLE_DETECTIVE and GetTOTRole then
+		local data = GetTOTRole(role)
+		if data then return data.has_shop and true or false end
+	end
+	return ply:IsActiveTraitor() or ply:IsActiveDetective()
 end
 
 -- every TTTCanOrderEquipment hook gets a say; one false denies

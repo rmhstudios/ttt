@@ -115,6 +115,12 @@ if (CLIENT) then
 
         self.LegEnt.LastTick = 0
 
+		-- RMH: bone hiding is (re)applied here and on vehicle enter/exit only (see Update)
+		self.NeedsSetup = false
+		self.LastLegModel = LocalPlayer():GetLegModel()
+		self.LastInVehicle = LocalPlayer():InVehicle()
+		self:WeaponChanged(LocalPlayer():GetActiveWeapon())
+
 		self:Update(g_maxseqgroundspeed)
     end
 
@@ -203,9 +209,17 @@ if (CLIENT) then
     Legs.BreathScale = 0.5
     Legs.NextBreath = 0
 
+    -- RMH: the original re-ran the whole SetUp (bodygroups, materials, ~100 bone manipulations) on EVERY
+    -- frame while dead - in TTT that is most of the round for spectators. Now it only flags a rebuild
+    -- and does it once on respawn.
     function Legs:Think(maxseqgroundspeed)
         if not LocalPlayer():Alive() then
-            Legs:SetUp()
+            self.NeedsSetup = true
+            return
+        end
+
+        if self.NeedsSetup then
+            self:SetUp()
             return
         end
 
@@ -214,7 +228,13 @@ if (CLIENT) then
 
 	function Legs:Update(maxseqgroundspeed)
         if IsValid(self.LegEnt) then
-            self:WeaponChanged(LocalPlayer():GetActiveWeapon())
+            -- RMH: WeaponChanged reset and re-hid ~100 bones (allocating two Vectors per bone and a
+            -- 40-entry table) every frame. The hidden bone set only depends on the vehicle state.
+            local inveh = LocalPlayer():InVehicle()
+            if inveh ~= self.LastInVehicle then
+                self.LastInVehicle = inveh
+                self:WeaponChanged(LocalPlayer():GetActiveWeapon())
+            end
 
             self.Velocity = LocalPlayer():GetVelocity():Length2D()
 
@@ -264,7 +284,8 @@ if (CLIENT) then
         if ply == LocalPlayer() then
             if IsValid(Legs.LegEnt) then
                 Legs:Think(maxseqgroundspeed)
-				if (string.lower(LocalPlayer():GetLegModel()) != string.lower(Legs.LegEnt:GetModel())) then
+				-- RMH: compare against the cached model string instead of lower()-ing two strings per frame
+				if LocalPlayer():GetLegModel() ~= Legs.LastLegModel then
                     Legs:SetUp()
 				end
             else

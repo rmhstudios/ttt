@@ -1,4 +1,28 @@
 if engine.ActiveGamemode() ~= "terrortown" then return end
+
+-- RMH: fixes in this file:
+--  * PlaceWeapon/PlaceAmmo/default-gun replacement mutated the position vectors they were given. Those were the
+--    keys of spawnPoints/floorWeaponPositions, so every round each spawn point crept 3-6 units upward (and ammo
+--    boxes stacked ever higher). Positions are now copied.
+--  * spawnPoints recorded every alive player's raw position every second of every prep phase (a new Vector key each
+--    time, so the table grew without bound over a map). Positions are now snapped to a 48-unit grid and capped.
+--  * ents.Create / empty-weapon-list guards (an unknown class or a server with no autospawn pistols errored).
+--  * the giver handed weapons to spectators / dead players; now only alive terrorists, with a veto hook
+--    hook.Add("RMH_FloorWeaponsCanGive", ..., function(ply) return false end) for roles that must stay unarmed.
+--  * Town of Terror map-config interplay (deterministic): on a map claimed by a ToT map-config group the group's
+--    curated placement (sv_tot_random_weapons.lua, run inside PlaceExtraWeapons before TTTPrepareRound) wins:
+--    the default-gun replacement and the ground spawner are skipped there. The round-start giver still runs.
+local function RMH_ToTGroupClaimsMap()
+    return isfunction(TOT_GetClaimingGroup) and TOT_GetClaimingGroup() ~= nil
+end
+
+local SPAWNPOINT_GRID = 48
+local SPAWNPOINT_MAX = 2048
+local spawnPointCount = 0
+
+local function SpawnPointKey(pos)
+    return math.floor(pos.x / SPAWNPOINT_GRID) .. " " .. math.floor(pos.y / SPAWNPOINT_GRID) .. " " .. math.floor(pos.z / SPAWNPOINT_GRID)
+end
 local modActiveCvar = CreateConVar("ttt_floor_weapons_giver", "1", nil, "Whether this mod is active or not", 0, 1)
 
 local defaultGunReplace = CreateConVar("ttt_floor_weapons_replace_default_guns", "1", {FCVAR_NOTIFY}, "Whether default floor weapons are automatically replaced by random weapons of the same ammo type", 0, 1)
@@ -23,9 +47,11 @@ local spawnNearCvar = CreateConVar("ttt_floor_weapons_spawner_near", "4", {FCVAR
 
 -- Gives ammo to a player's gun equivalent to ammo boxes, without going over TTT's reserve ammo limits
 local function DirectGiveAmmoBoxes(ply, className, boxNumber)
-    local SWEP = weapons.Get(className)
+    local SWEP = weapons.GetStored(className) -- RMH: GetStored (no table copy) + nil guard
+    if not SWEP or not istable(SWEP.Primary) then return end
     local ammoEnt = SWEP.AmmoEnt
     local ammoType = SWEP.Primary.Ammo
+    if not ammoType or ammoType == "none" then return end
 
     if ammoEnt then
         if ammoEnt == "item_ammo_pistol_ttt" then
@@ -47,6 +73,7 @@ local entityCount = 0
 local function PlaceAmmo(ammoEnt, pos, count)
     if not ammoEnt then return end
     if entityCount >= entityLimitCvar:GetInt() then return end
+    pos = Vector(pos) -- RMH: never mutate the caller's (table-key) vector
 
     -- Spawn as much ammo boxes per gun as set in the convar
     for i = 1, count do
@@ -69,6 +96,8 @@ local function PlaceWeapon(swep, pos)
     if not cls then return end
     -- Create the weapon, somewhat in the air in case the spot hugs the ground.
     local ent = ents.Create(cls)
+    if not IsValid(ent) then return end -- RMH
+    pos = Vector(pos) -- RMH: never mutate the caller's (table-key) vector
     pos.z = pos.z + 3
     ent:SetPos(pos)
     ent:SetAngles(VectorRand():Angle())
@@ -158,7 +187,7 @@ hook.Add("TTTPrepareRound", "FWGGetSpawnPoints", function()
         end
 
         -- Replacing all default guns with random ones if enabled
-        if modActiveCvar:GetBool() and defaultGunReplace:GetBool() then
+        if modActiveCvar:GetBool() and defaultGunReplace:GetBool() and not RMH_ToTGroupClaimsMap() then
             for _, ent in ipairs(ents.GetAll()) do
                 -- Don't replace guns players have already picked up (i.e. guns that have a parent)
                 if not ent.AutoSpawnable or IsValid(ent:GetParent()) then continue end
@@ -177,11 +206,17 @@ hook.Add("TTTPrepareRound", "FWGGetSpawnPoints", function()
                             ammoGunList = ammoGuns[ammoEnt]
                         end
 
+                        -- RMH: an empty list (no autospawnable gun uses this ammo) gave ents.Create(nil) -> error
+                        if #ammoGunList == 0 then ammoGunList = ammoGuns.none end
+                        if #ammoGunList == 0 then break end
+
                         local rdmGun = ents.Create(ammoGunList[math.random(#ammoGunList)])
-                        pos.z = pos.z + 3
-                        rdmGun:SetPos(pos)
-                        rdmGun:SetAngles(VectorRand():Angle())
-                        rdmGun:Spawn()
+                        if IsValid(rdmGun) then
+                            pos.z = pos.z + 3
+                            rdmGun:SetPos(pos)
+                            rdmGun:SetAngles(VectorRand():Angle())
+                            rdmGun:Spawn()
+                        end
                         break
                     end
                 end
@@ -197,14 +232,22 @@ hook.Add("TTTPrepareRound", "FWGGetSpawnPoints", function()
         -- as they include entities that are very likely inside a playable area.
         -- E.g. player spawn points
         for _, ent in pairs(ents.FindByClass("info_player_*")) do
-            spawnPoints[ent:GetPos()] = true
+            local key = SpawnPointKey(ent:GetPos())
+            if not spawnPoints[key] then
+                spawnPoints[key] = ent:GetPos()
+                spawnPointCount = spawnPointCount + 1
+            end
         end
     elseif playerSpawnsActive then
         -- After the first round, player positions have been recorded, so the player spawn gun spawns
         -- are no longer needed
         -- (4 guns are forcibly spawned around each player every round regardless)
         for _, ent in pairs(ents.FindByClass("info_player_*")) do
-            spawnPoints[ent:GetPos()] = nil
+            local key = SpawnPointKey(ent:GetPos())
+            if spawnPoints[key] then
+                spawnPoints[key] = nil
+                spawnPointCount = spawnPointCount - 1
+            end
         end
 
         playerSpawnsActive = false
@@ -212,11 +255,17 @@ hook.Add("TTTPrepareRound", "FWGGetSpawnPoints", function()
 
     -- Get the positions of players from round prep to begin to find potential gun spawn points inside the map
     timer.Create("FWGGetSpawnPoints", 1, 0, function()
-        for _, ply in ipairs(player.GetAll()) do
-            local pos = ply:GetPos()
+        if spawnPointCount >= SPAWNPOINT_MAX then return end
 
+        for _, ply in player.Iterator() do
             if ply:Alive() and not ply:IsSpec() and ply:OnGround() then
-                spawnPoints[pos] = true
+                local pos = ply:GetPos()
+                local key = SpawnPointKey(pos)
+
+                if not spawnPoints[key] then
+                    spawnPoints[key] = pos
+                    spawnPointCount = spawnPointCount + 1
+                end
             end
         end
     end)
@@ -224,6 +273,8 @@ hook.Add("TTTPrepareRound", "FWGGetSpawnPoints", function()
     -- Spawning guns and ammo on the ground
     timer.Create("FWGSpawnWeapons", spawnDelayCvar:GetFloat(), 1, function()
         if not modActiveCvar:GetBool() or not spawnCvar:GetBool() then return end
+        if RMH_ToTGroupClaimsMap() then return end -- RMH: ToT group placement wins on claimed maps
+        if #floorWeapons == 0 then return end -- RMH
         local entityLimit = entityLimitCvar:GetInt()
 
         -- If there are more guns than ammo boxes on the map, spawn an ammo box next to every gun
@@ -281,7 +332,7 @@ hook.Add("TTTPrepareRound", "FWGGetSpawnPoints", function()
         local spawnCount = gunCount
 
         -- Spawn guns!
-        for pos, _ in RandomPairs(spawnPoints) do
+        for _, pos in RandomPairs(spawnPoints) do
             if spawnCount >= spawnCap or entityCount >= entityLimit then return end
             PlaceWeapon(floorWeapons[math.random(#floorWeapons)], pos)
             spawnCount = spawnCount + 1
@@ -296,7 +347,11 @@ hook.Add("TTTBeginRound", "FWGGiveWeapons", function()
     timer.Create("FWGGiveWeapons", giveDelayCvar:GetFloat(), 1, function()
         if not modActiveCvar:GetBool() or not giverCvar:GetBool() or (Randomat and isfunction(Randomat.IsEventActive) and Randomat:IsEventActive("murder")) then return end
 
-        for i, ply in ipairs(player.GetAll()) do
+        for _, ply in player.Iterator() do
+            -- RMH: only alive terrorists (spectators/dead got weapons before), with a veto hook for roles
+            if not IsValid(ply) or not ply:Alive() or (ply.IsSpec and ply:IsSpec()) then continue end
+            if hook.Run("RMH_FloorWeaponsCanGive", ply) == false then continue end
+
             local hasPistol = false
             local hasHeavy = false
             local boxNumber = giveAmmoCvar:GetInt()
@@ -309,13 +364,13 @@ hook.Add("TTTBeginRound", "FWGGiveWeapons", function()
                 end
             end
 
-            if not hasPistol then
+            if not hasPistol and #autoSpawnPistols > 0 then
                 local randWepPistol = autoSpawnPistols[math.random(#autoSpawnPistols)]
                 ply:Give(randWepPistol.ClassName)
                 DirectGiveAmmoBoxes(ply, randWepPistol.ClassName, boxNumber)
             end
 
-            if not hasHeavy then
+            if not hasHeavy and #autoSpawnHeavyWeps > 0 then
                 local randWepHeavy = autoSpawnHeavyWeps[math.random(#autoSpawnHeavyWeps)]
                 ply:Give(randWepHeavy.ClassName)
                 DirectGiveAmmoBoxes(ply, randWepHeavy.ClassName, boxNumber)

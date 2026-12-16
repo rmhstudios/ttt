@@ -86,13 +86,16 @@ end
 			local spos = pos+Vector(math.random(-75,75),math.random(-75,75),math.random(0,50))
 			local contents = util.PointContents( spos )
 			local _i = 0
-			while i < 10 and (contents == CONTENTS_SOLID or contents == CONTENTS_PLAYERCLIP) do 
-				_i = 1 + i
+			-- RMH: the retry loop tested/incremented the outer loop's `i` instead of `_i`, so for the
+			-- first 9 bees it could spin forever (server hang) when the nade landed inside solid geometry
+			while _i < 10 and (contents == CONTENTS_SOLID or contents == CONTENTS_PLAYERCLIP) do 
+				_i = _i + 1
 				spos = pos+Vector(math.random(-125,125),math.random(-125,125),math.random(-50,50)) 
 				contents = util.PointContents( spos )
 			end
 			
 			local headBee = SpawnNPC(self:GetThrower(),spos, BeeNPCClass)
+			if not IsValid(headBee) then continue end -- RMH: SpawnNPC can return nil
 		
 			headBee:SetNPCState(2)
 

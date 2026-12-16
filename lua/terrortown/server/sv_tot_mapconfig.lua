@@ -27,6 +27,18 @@ local function EnsureSaveDir()
 	end
 end
 
+-- RMH: the three *_request receivers answered ANY player with no rate limit. totmapconfig_request reads every group
+-- file and content_request scans maps/*.bsp + all weapons/entities - a non-admin could spam them to lag the server
+-- and read the admin configs. Only the admin-only menus send them, so they now require admin + a 0.5s per-player cooldown.
+-- (prefixes_request keeps answering everyone - tiny reply - but is rate-limited too.)
+local function RateLimited(ply, key, delay)
+	local now = CurTime()
+	ply.RMH_TOTMapCfgNext = ply.RMH_TOTMapCfgNext or {}
+	if (ply.RMH_TOTMapCfgNext[key] or 0) > now then return true end
+	ply.RMH_TOTMapCfgNext[key] = now + delay
+	return false
+end
+
 -- groupname becomes part of a file path - reject anything that could escape SAVE_DIR
 local function IsSafeGroupName(groupname)
 	return groupname ~= "" and not string.find(groupname, "[/\\]") and not string.find(groupname, "%.%.")
@@ -56,7 +68,8 @@ net.Receive("totmapconfig_delete", function(len, ply)
 end)
 
 net.Receive("totmapconfig_request", function(len, ply)
-	if not IsValid(ply) then return end
+	if not IsValid(ply) or not ply:IsAdmin() then return end -- RMH: admin-only
+	if RateLimited(ply, "request", 0.5) then return end
 
 	EnsureSaveDir()
 
@@ -73,6 +86,7 @@ end)
 
 net.Receive("totmapconfig_prefixes_request", function(len, ply)
 	if not IsValid(ply) then return end
+	if RateLimited(ply, "prefixes", 0.5) then return end -- RMH
 
 	local prefixes = LoadMapPrefixes()
 
@@ -98,7 +112,8 @@ end)
 
 -- the admin's own client has no business deciding what exists on this server, since its own install can differ
 net.Receive("totmapconfig_content_request", function(len, ply)
-	if not IsValid(ply) then return end
+	if not IsValid(ply) or not ply:IsAdmin() then return end -- RMH: admin-only
+	if RateLimited(ply, "content", 0.5) then return end
 
 	local prefixes = LoadMapPrefixes()
 	local maps = {}

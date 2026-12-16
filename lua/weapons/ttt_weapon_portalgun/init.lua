@@ -70,9 +70,8 @@ end
    Name: Equip
    Desc: A player or NPC has picked the weapon up
 ---------------------------------------------------------*/
-function SWEP:Equip( NewOwner )
-
-end
+-- RMH: removed the empty SWEP:Equip override -- it replaced weapon_tttbase's Equip, so the
+-- portal gun never recorded DNA fingerprints (and never extinguished/unconstrained on pickup).
 
 /*---------------------------------------------------------
    Name: EquipAmmo

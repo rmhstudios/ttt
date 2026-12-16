@@ -2,6 +2,7 @@ function GS.TableIter( var, str )
 
 	for _, index in pairs( string.Explode( ".", str ) ) do
 
+		if not istable( var ) and not isentity( var ) then return nil end -- RMH: e.g. weapon without a Primary table
 		var = var[index]
 
 	end
@@ -39,6 +40,7 @@ function GS.FormStats( wep )
 	for _, tab in pairs( stats ) do
 
 		local var = GS.TableIter( wep, tab.var )
+		local col -- RMH: was a leaked global
 
 		if ( type( var ) == "number" and var < 0 ) or var == nil then return {} end
 

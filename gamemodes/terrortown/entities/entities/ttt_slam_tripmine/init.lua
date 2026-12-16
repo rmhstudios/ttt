@@ -29,6 +29,10 @@ local function IsTraitorRole(role)
 end
 
 local function IsInTraitorTeam(ply)
+	-- RMH: Town of Terror custom roles
+	if (not TTT2 and RMHTTT and RMHTTT.IsTraitorTeam) then
+		return RMHTTT.IsTraitorTeam(ply)
+	end
 	if (TTT2) then -- support for TTT2
 		return ply:GetTeam() == TEAM_TRAITOR
 	else
@@ -37,6 +41,12 @@ local function IsInTraitorTeam(ply)
 end
 
 local function AreTeamMates(ply1, ply2)
+	-- RMH: the placer may have disconnected
+	if not (IsValid(ply1) and IsValid(ply2)) then return false end
+	-- RMH: Town of Terror custom roles (ids > 2) -- use the RMH team helper when available
+	if (not TTT2 and RMHTTT and RMHTTT.RoleTeam) then
+		return RMHTTT.RoleTeam(ply1:GetRole()) == RMHTTT.RoleTeam(ply2:GetRole())
+	end
 	if (TTT2) then -- support for TTT2
 		return ply1:IsInTeam(ply2)
 	else

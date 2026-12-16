@@ -27,10 +27,12 @@ function ENT:Draw()
 	local mypos = self:GetPos()
 	mypos.z = mypos.z + 10
 	
+	if not self.Emitter then return end -- RMH
 	self.Emitter:SetPos( mypos )
 	
 	local size = math.Rand( 3, 5 )
 	local particle = self.Emitter:Add( "particles/feather", mypos )
+	if not particle then return end -- RMH: Add() returns nil when the emitter is full
 	particle:SetDieTime( math.Rand( 2, 3 ) )
 	particle:SetVelocity( VectorRand() * 15 )
 	particle:SetAirResistance( 400 )
@@ -49,7 +51,11 @@ end
 
 function ENT:OnRemove()
 
-	--self.Emitter:Finish()
+	-- RMH: re-enabled; every chicken leaked a particle emitter
+	if self.Emitter then
+		self.Emitter:Finish()
+		self.Emitter = nil
+	end
 
 end
 

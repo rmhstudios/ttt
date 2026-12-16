@@ -1,3 +1,8 @@
+-- RMH: TTT2-only item definition. Under vanilla TTT / Town of Terror nothing provides the ITEM table
+-- (and string item ids don't exist), so bail out before touching anything. The vanilla version lives in
+-- gamemodes/terrortown/entities/entities/ttt_blue_bull.lua.
+if not TTT2 or not ITEM then return end
+
 if SERVER then
 	AddCSLuaFile()
 	resource.AddWorkshop("653258161")

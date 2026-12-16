@@ -22,6 +22,11 @@ hook.Add("Initialize", "AutoTTTMapVote", function()
             if switchmap then
                 timer.Stop("end2prep")
                 MapVote.Start(nil, nil, nil, nil)
+            else
+                -- RMH: keep vanilla's "N rounds / M minutes left" announcement (the override dropped it)
+                LANG.Msg("limit_left", {num = rounds_left,
+                                        time = math.ceil(time_left / 60),
+                                        mapname = nextmap})
             end
         end
     end

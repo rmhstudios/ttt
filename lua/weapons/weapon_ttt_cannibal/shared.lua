@@ -45,6 +45,7 @@ end
 
 function SWEP:PrimaryAttack()
 	if not self:CanPrimaryAttack() then return end
+	if not IsValid(self.Owner) then return end -- RMH
 
 	self.Weapon:SetNextPrimaryFire( CurTime() + self.Primary.Delay )
 	
@@ -58,23 +59,29 @@ function SWEP:PrimaryAttack()
 	local tr = util.TraceHull( tracedata )
 
 	local ply = self.Owner
+	local corpse = tr.Entity
 
-		if IsValid(tr.Entity) then
-		if tr.Entity.player_ragdoll then
+		-- RMH: the eating logic ran in both realms (client tried to Freeze, set health and Remove() server
+		-- entities) and the timers dereferenced self.Owner / the corpse without checking they still exist.
+		if SERVER and IsValid(corpse) then
+		if corpse.player_ragdoll then
 
 		timer.Simple(0.1, function() 
+    if not IsValid(ply) then return end
     ply:Freeze(true) 
     ply:SetColor(Color(255,0,0,255))
 		end)
           self.Weapon:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
 					
-          timer.Create("GivePlyHealth_"..self.Owner:UniqueID(),0.5,6,function() self.Owner:SetHealth(self.Owner:Health()+5) end)
+          timer.Create("GivePlyHealth_"..ply:EntIndex(),0.5,6,function() if IsValid(ply) and ply:Alive() then ply:SetHealth(ply:Health()+5) end end)
 					
 					timer.Simple(3.1, function() 
+					if IsValid(ply) then
 					ply:Freeze(false)
 					ply:SetColor(Color(255,255,255,255))
-          tr.Entity:Remove()
-          self:Remove()
+					end
+          if IsValid(corpse) then corpse:Remove() end
+          if IsValid(self) then self:Remove() end
 					end )
 				
 					

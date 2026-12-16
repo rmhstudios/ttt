@@ -15,7 +15,16 @@ local banList = {
     tfa_sword_advanced_base = true,
     weapon_base = true,
     weapon_flechettegun = true,
-    weapon_fists = true
+    weapon_fists = true,
+    -- RMH: weapon bases shipped by other addons in this pack (M9K "bobs" bases, ToT base, cigarette base).
+    -- Disabling a base via <class>_enabled 0 would strip CanBuy/AutoSpawnable from a non-weapon and spam convars.
+    weapon_tot_base = true,
+    weapon_tot_basegrenade = true,
+    bobs_gun_base = true,
+    bobs_nade_base = true,
+    bobs_scoped_base = true,
+    bobs_shotty_base = true,
+    weapon_cigarrobase = true
 }
 
 local translatedNames = {
@@ -55,7 +64,11 @@ hook.Add("InitPostEntity", "TTTWeaponStatsChangerConvars", function()
             convarName = class .. "_" .. statName
 
             -- Weapon stat convars are by default set to the weapon's default value
-            convars[convarName] = CreateConVar(convarName, statValue, {FCVAR_NOTIFY, FCVAR_REPLICATED})
+            -- RMH: some addon weapons store non-numbers here (e.g. Primary.Recoil as a table); CreateConVar with a
+            -- table default errored and aborted the loop, leaving every later weapon without convars
+            if isnumber(statValue) then
+                convars[convarName] = CreateConVar(convarName, statValue, {FCVAR_NOTIFY, FCVAR_REPLICATED})
+            end
         end
     end
 end)
@@ -82,7 +95,7 @@ hook.Add("TTTPrepareRound", "TTTWeaponStatsChangerApply", function()
         for statName, statValue in pairs(stats) do
             local cvarName = class .. "_" .. statName
             local cvar = convars[cvarName] or GetConVar(cvarName)
-            if not cvar then continue end
+            if not cvar or not isnumber(statValue) then continue end -- RMH: never overwrite a non-number stat
             -- Set the weapon to the convar's value
             SWEP.Primary[translatedNames[statName]] = cvar:GetFloat()
         end

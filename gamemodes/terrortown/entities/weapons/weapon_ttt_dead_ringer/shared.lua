@@ -54,16 +54,23 @@ if ( CLIENT ) then
 
   SWEP.IconLetter = "G"
 
-  function DrawDRHUD()
+  -- RMH: local + cached texture (was a global calling GetTextureID twice per frame)
+  local drbackground
+  local function DrawDRHUD()
     --here goes the new HUD
-    if LocalPlayer():GetNWInt("DRStatus") == 1 or LocalPlayer():GetNWInt("DRStatus") == 3 or LocalPlayer():GetNWInt("DRStatus") == 4 and LocalPlayer():Alive() and LocalPlayer():IsTerror() and LocalPlayer():HasWeapon("weapon_ttt_dead_ringer") then
-      local background = surface.GetTextureID("vgui/ttt/misc_ammo_area_red")
-      local w,h = surface.GetTextureSize(surface.GetTextureID("vgui/ttt/misc_ammo_area_red"))
+    local client = LocalPlayer()
+    if not IsValid(client) then return end
+    local status = client:GetNWInt("DRStatus")
+    -- RMH: parenthesised; before, Alive/IsTerror/HasWeapon only applied to status 4
+    if (status == 1 or status == 3 or status == 4) and client:Alive() and client:IsTerror() and client:HasWeapon("weapon_ttt_dead_ringer") then
+      drbackground = drbackground or surface.GetTextureID("vgui/ttt/misc_ammo_area_red")
+      local background = drbackground
+      local w,h = surface.GetTextureSize(background)
       surface.SetTexture(background)
       surface.SetDrawColor(255,255,255,255)
       surface.DrawTexturedRect(13, ScrH() - h - 240, w * 5, h * 5 )
 
-      local energy = math.max(LocalPlayer():GetNWInt("DRCharge"), 0)
+      local energy = math.max(client:GetNWInt("DRCharge"), 0)
       draw.RoundedBox(2,44, ScrH() - h - 208, (energy / 8) * 77, 15, Color(255,222,255,255))
       surface.SetDrawColor(255,255,255,255)
       surface.DrawOutlinedRect(44, ScrH() - h - 208, 77, 15)
@@ -121,7 +128,7 @@ end
 if SERVER then
 
   local function DRThink()
-    for _, ply in pairs(player.GetAll()) do
+    for _, ply in player.Iterator() do
       if ply:IsValid() and !ply:IsFakeDead() and ply:GetNWInt("DRStatus") == 4 then
         if ply:GetNWInt("DRCharge") < 8 then
           ply.drtimer = ply.drtimer or CurTime() + 4
@@ -155,7 +162,8 @@ if SERVER then
   hook.Add("Think", "DRThink", DRThink)
 
   local function DROwnerGetsDamage(ent,dmginfo)
-    if ent:IsPlayer() then
+    -- RMH: only living terrorists can fake a death
+    if ent:IsPlayer() and ent:IsTerror() and ent:Alive() then
       local ply = ent
       if !ply:IsFakeDead() and ply:GetNWInt("DRStatus") == 1 and ply:HasWeapon("weapon_ttt_dead_ringer") then
         if dmginfo:GetDamage() >= 2 and dmginfo:GetDamage() < ent:Health() then
@@ -193,12 +201,18 @@ if SERVER then
 
   local function DRSpawnReset( ply )
       --ply:SetColor(255,255,255,255)
+      -- RMH: a player respawned while fake-dead would otherwise stay NoDraw
+      if ply:GetNWBool("DRDead", false) then
+        ply:SetNoDraw(false)
+        ply:DrawShadow(true)
+        ply:AllowFlashlight(true)
+      end
       ply:SetNWInt("DRStatus",0)
       ply:SetNWBool("DRDead",false)
       ply:SetNWInt("DRCharge", 8 )
   end
 
-  function DRUncloakKey( ply, key )
+  local function DRUncloakKey( ply, key ) -- RMH: was global
     if ply:IsValid() and ply:IsFakeDead() and ply:GetNWInt("DRStatus") == 3 and key == IN_ATTACK2 then
       ply:DRuncloak()
     end
@@ -211,7 +225,7 @@ if SERVER then
   hook.Add("DoPlayerDeath", "DRReset", ResetDR)
 end
 
-function DRFootstepsDisable( ply )
+local function DRFootstepsDisable( ply ) -- RMH: was global
   if ply:Alive() and ply:IsValid() and ply:IsFakeDead() and ply:GetNWInt("DRStatus") == 3 then
     return true
   end
@@ -224,12 +238,14 @@ hook.Add("PlayerFootstep","DeadRingerFootsteps",DRFootstepsDisable)
 -- utility function to test if the player is fakedead
 local plymeta = FindMetaTable( "Player" );
 function plymeta:IsFakeDead()
-  return self:GetNWInt("DRDead", false)
+  -- RMH: the flag is set with SetNWBool; GetNWInt read the wrong type
+  return self:GetNWBool("DRDead", false)
 end
 
 -------------------------------------------------------------------------------
 
 function SWEP:PrimaryAttack()
+  if not IsValid(self.Owner) then return end -- RMH
   if !self.Owner:IsFakeDead() and self.Owner:GetNWInt("DRStatus") != 1 and self.Owner:GetNWInt("DRStatus") != 4 then
     self.Owner:SetNWInt("DRStatus",1)
     self:EmitSound("buttons/blip1.wav", 100, 100, 1, CHAN_AUTO)
@@ -240,6 +256,7 @@ function SWEP:PrimaryAttack()
 end
 
 function SWEP:SecondaryAttack()
+  if not IsValid(self.Owner) then return end -- RMH
   if !self.Owner:IsFakeDead() and self.Owner:GetNWInt("DRStatus") != 2 then
     self.Owner:SetNWInt("DRStatus",2)
     self:EmitSound("buttons/blip1.wav", 100, 73, 1, CHAN_AUTO)
@@ -302,7 +319,8 @@ if SERVER then
     self:SetFOV(0, 0.2)
     self:SetNoDraw(true)
     local ownerwep = self:GetActiveWeapon()
-    if ownerwep.Base == "weapon_tttbase" then
+    -- RMH: IsValid + method check; unarmed players have a NULL active weapon
+    if IsValid(ownerwep) and ownerwep.SetIronsights then
       ownerwep:SetIronsights(false)
     end
 
@@ -326,13 +344,17 @@ if SERVER then
     rag:Activate(self)
 
     -- nonsolid to players, but can be picked up and shot
-    rag:SetCollisionGroup(GetConVar("ttt_ragdoll_collide"):GetBool() and COLLISION_GROUP_WEAPON or COLLISION_GROUP_DEBRIS_TRIGGER)
+    local rag_collide = GetConVar("ttt_ragdoll_collide") -- RMH: nil-safe
+    rag:SetCollisionGroup(rag_collide and rag_collide:GetBool() and COLLISION_GROUP_WEAPON or COLLISION_GROUP_DEBRIS_TRIGGER)
     timer.Simple( 1, function() if IsValid( rag ) then rag:CollisionRulesChanged() end end )
 
     -- flag this ragdoll as being a player's
     rag.player_ragdoll = true
 
     rag.sid = self:SteamID()
+    -- RMH: vanilla TTT looks the owner up by sid64; without it searching the
+    -- fake body never set body_found, so the scoreboard never showed the faker as dead
+    rag.sid64 = self:SteamID64()
 
     rag.uqid = self:UniqueID()
 
@@ -355,7 +377,7 @@ if SERVER then
       sound.Play(table.Random(deathsounds), self:GetPos(), 90, 100)
     end
     rag.time = CurTime()
-    rag.kills = table.Copy(self.kills)
+    rag.kills = table.Copy(self.kills or {}) -- RMH: table.Copy(nil) errors
 
     rag.killer_sample = nil
 
@@ -409,21 +431,24 @@ if SERVER then
     effectdata:SetOrigin( self:GetPos() )
     util.Effect( "druncloak", effectdata, true ,true )
 
-    for _, rag in pairs(ents.GetAll()) do
-      if rag:GetClass() == "prop_ragdoll" and (rag:GetOwner() == self or rag.sid == self:SteamID() or rag.uqid == self:UniqueID()) then
+    -- RMH: FindByClass instead of ents.GetAll; only remove the fake body
+    -- (the old sid/uqid match could delete this player's real corpse from a previous life)
+    for _, rag in ipairs(ents.FindByClass("prop_ragdoll")) do
+      if rag:GetOwner() == self and rag.player_ragdoll then
         rag:Remove()
       end
     end
   end
 end
 if (CLIENT) then
-  function DRHidePlayer(ply)
+  local function DRHidePlayer(ply) -- RMH: was global
     if ply:IsFakeDead() then
       if ply:GetNWBool("body_found", false) then
         return GROUP_FOUND
       else
         local client = LocalPlayer()
-        if client:IsSpec() or client:IsActiveTraitor() or (client.IsActiveEvil and client:IsActiveEvil()) or ((GAMEMODE.round_state != ROUND_ACTIVE) and client:IsTerror()) then
+        -- RMH: ToT traitor-team roles also see fake-dead players as missing
+        if client:IsSpec() or client:IsActiveTraitor() or (client:IsActive() and RMHTTT and RMHTTT.IsTraitorTeam and RMHTTT.IsTraitorTeam(client)) or (client.IsActiveEvil and client:IsActiveEvil()) or ((GAMEMODE.round_state != ROUND_ACTIVE) and client:IsTerror()) then
           return GROUP_NOTFOUND
         else
           return GROUP_TERROR
@@ -439,10 +464,13 @@ if (CLIENT) then
 
   net.Receive("DRChangeMaterial",function()
       local enabled = net.ReadBool()
+      local client = LocalPlayer()
+      local vm = IsValid(client) and client:GetViewModel() -- RMH: guard
+      if not IsValid(vm) then return end
       if enabled then
-        LocalPlayer():GetViewModel():SetMaterial( "models/props_c17/fisheyelens")
+        vm:SetMaterial( "models/props_c17/fisheyelens")
       else
-        LocalPlayer():GetViewModel():SetMaterial("models/weapons/v_crowbar.mdl")
+        vm:SetMaterial("") -- RMH: a model path is not a material; "" restores the default
       end
     end)
 

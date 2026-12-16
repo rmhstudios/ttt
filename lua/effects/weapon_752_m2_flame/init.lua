@@ -9,7 +9,7 @@ local DrawRefraction = 0
 
 //Adjust performance depending on user settings
 --local PerfIndex = GetConVar("flamethrower_fx"):GetInt()
-PerfIndex = 3
+local PerfIndex = 3 -- RMH: was a global
 if PerfIndex == 1 then DrawSmoke = 0 end
 if PerfIndex == 3 then DrawRefraction = 1 end
 
@@ -93,7 +93,8 @@ if data:GetEntity():IsValid() && StartPos && HitPos then
 			//Safeguard
 			if !SmokeEmitter then return end
 
-			SmokeParticle = SmokeEmitter:Add( "particle/smokesprites_000" .. math.random(1,8) .. "", StartPos )
+			local SmokeParticle = SmokeEmitter:Add( -- RMH: was a global
+ "particle/smokesprites_000" .. math.random(1,8) .. "", StartPos )
 
 			if (SmokeParticle) then
 

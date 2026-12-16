@@ -1,6 +1,8 @@
 AddCSLuaFile()
 AddCSLuaFile("shared.lua")
 
+-- RMH: resource.* only exists on the server (this file is shared)
+if SERVER then
 resource.AddFile("materials/arleitiss/riotshield/shield_edges.vmt")
 resource.AddFile("materials/arleitiss/riotshield/shield_glass.vmt")
 resource.AddFile("materials/arleitiss/riotshield/shield_grip.vmt")
@@ -10,6 +12,7 @@ resource.AddFile("materials/arleitiss/riotshield/riot_metal.vmt")
 resource.AddFile("materials/arleitiss/riotshield/riot_metal_bump.vtf")
 resource.AddFile("materials/arleitiss/riotshield/shield_cloth.vmt")
 resource.AddFile("materials/vgui/ttt/riotshield_icon_new.png")
+end
 
 local TTT		= false
 local sandbox 	= false
@@ -113,7 +116,8 @@ if TTT == true then
 		  type = "item_weapon",
 		  desc = "Protects you from bullets until it breaks.\nCharge your enemies and knock them out of existence\nwith your primary and secondary skills."
 	   };
-	SWEP.Icon = "materials/vgui/ttt/riotshield_icon_new.png"
+	-- RMH: TTT passes Icon to Material(), which is relative to materials/ (the prefix gave a missing texture)
+	SWEP.Icon = "vgui/ttt/riotshield_icon_new.png"
 
 	--SWEP.InLoadoutFor = {ROLE_TRAITOR}
 	SWEP.CanBuy = {ROLE_DETECTIVE}
@@ -164,10 +168,15 @@ function ragdollify(ent,ply)
 					
 		ent:SetModelScale(1,0)
 			
+		-- RMH: don't stack knockdowns on someone already knocked down
+		if IsValid(ent.RMH_RiotRagdoll) then return end
 		local Data = duplicator.CopyEntTable( ent )
-		speed = ply:GetVelocity()
-		ragdoll = ents.Create( "prop_ragdoll" )
+		local speed = ply:GetVelocity()
+		-- RMH: the ragdoll used to live in one file-level variable shared by every knockdown on the server,
+		-- so two knockdowns at once left a player invisible and parented forever. Store it per victim.
+		local ragdoll = ents.Create( "prop_ragdoll" )
 			if not IsValid(ragdoll) then return end --failed to make a ragdoll
+		ent.RMH_RiotRagdoll = ragdoll
 			duplicator.DoGeneric( ragdoll, Data )
 		ragdoll:Spawn()
 		ragdoll:Activate()
@@ -179,35 +188,41 @@ function ragdollify(ent,ply)
 		ent:SetParent(ragdoll)
 		if ent:IsPlayer() then
 			if TTT then
-				ent:SetActiveWeapon("holstered")
+				-- RMH: SetActiveWeapon("holstered") passed a string (Lua error); TTT's holster is weapon_ttt_unarmed
+				if ent:HasWeapon("weapon_ttt_unarmed") then ent:SelectWeapon("weapon_ttt_unarmed") end
 			else
 				ent:SetActiveWeapon(nil)
 				ent:DrawViewModel(false)
 			end
 			ent:SpectateEntity(ragdoll)
 		elseif ent:IsNPC() then
-			NPCState = ent:GetNPCState()
+			ent.RMH_RiotNPCState = ent:GetNPCState()
 			ent:SetNPCState(NPC_STATE_IDLE )
 		end
 	end
 end
 
 function humanify(ent,ply)		
-	if ent:IsNPC() and !IsValid(ent) then return end
+	-- RMH: the victim may have died, left, or the ragdoll may have been removed by the round cleanup
+	if not IsValid(ent) then return end
+	local ragdoll = ent.RMH_RiotRagdoll
+	ent.RMH_RiotRagdoll = nil
 	ent:SetModelScale(1,0)
 	ent:SetParent()
-	ragdoll:Remove()
+	local pos = IsValid(ragdoll) and ragdoll:GetPos() or nil
+	if IsValid(ragdoll) then ragdoll:Remove() end
 	if ent:IsPlayer() then
-		ent:SetPos(ragdoll:GetPos()+Vector(0,0,1))
+		if not ent:Alive() then return end -- dead players are handled by TTT's spectator code
+		if pos then ent:SetPos(pos+Vector(0,0,1)) end
 		ent:UnSpectate()
 		if !TTT then
 			ent:DrawViewModel(true)
 		end
 	elseif ent:IsNPC() then
-		if IsValid(ent) then
-			ent:SetPos(ragdoll:GetPos()+Vector(0,0,1))
+		if pos then
+			ent:SetPos(pos+Vector(0,0,1))
 		end
-		ent:SetNPCState(NPCState)
+		if ent.RMH_RiotNPCState then ent:SetNPCState(ent.RMH_RiotNPCState) end
 	end
 end
 	
@@ -221,7 +236,7 @@ function tttChargeSpeed(ply)
 end
 
 function chargeCheckTick()
-	for k,ply in pairs(player.GetAll()) do
+	for k,ply in player.Iterator() do
 		if IsValid(ply:GetActiveWeapon()) and ply:GetActiveWeapon():GetClass() == "riotshield" then
 			if ply:GetNWBool("isCharging") == true then
 				if ply:GetNWFloat("chargeSpeedMult") < chargeSpeedMultMax then
@@ -233,10 +248,13 @@ function chargeCheckTick()
 						ply:SetWalkSpeed(ply:GetWalkSpeed()*ply:GetNWFloat("chargeSpeedMult"))
 					end
 				end
-				for i,j in pairs(ents.FindInCone(ply:GetPos(),ply:GetAimVector(),60,45)) do
-					if (j:IsPlayer() or j:IsNPC()) then
-						if !table.HasValue(alreadyHit,j) then
-							table.insert(alreadyHit,j)
+				-- RMH: the 4th argument of ents.FindInCone is the cosine of the angle; passing 45 matched nothing,
+				-- so the charge could never hit anyone. Hit list is per charging player now (was shared by all).
+				ply.RMH_RiotHit = ply.RMH_RiotHit or {}
+				for i,j in pairs(ents.FindInCone(ply:GetPos(),ply:GetAimVector(),60,CONE_COS_45)) do
+					if j ~= ply and (j:IsPlayer() or j:IsNPC()) and (not j:IsPlayer() or j:Alive()) then
+						if !ply.RMH_RiotHit[j] then
+							ply.RMH_RiotHit[j] = true
 							endCharge(ply)
 							chargeHit(j,ply)
 						end
@@ -274,7 +292,7 @@ function endCharge(ply)
 		end
 		ply:SetNWFloat("chargeSpeedMult",1)
 		ply:SetNWBool("isCharging",false)
-		alreadyHit = {}
+		ply.RMH_RiotHit = {}
 	end
 end
 
@@ -299,6 +317,9 @@ function chargeHit(ent,ply)
 end
 
 function shouldBeBlocked(target,dmginfo)
+	-- RMH: attacker can be NULL / the world / an entity without GetAimVector -> Lua error before the old IsValid check
+	local attacker = dmginfo:GetAttacker()
+	if not (IsValid(attacker) and attacker.GetAimVector) then return false end
 	if target:IsValid() and target:IsPlayer() and IsValid(target:GetActiveWeapon()) and target:GetActiveWeapon():GetClass() == "riotshield" then
 		local attackerangles = Angle(dmginfo:GetAttacker():GetAimVector():Angle().p,dmginfo:GetAttacker():GetAngles().y,0)
 		local ownerangles = Angle(target:GetAimVector():Angle().p,target:GetAngles().y,0)
@@ -316,6 +337,7 @@ function shieldDMGReduct(target,dmginfo)
 	if dmginfo:IsDamageType(128) or dmginfo:IsBulletDamage() then
 		if shouldBeBlocked(target,dmginfo) then
 			target:SetBloodColor(-1)
+			target.RMH_RiotNoBlood = true
 			if dmginfo:GetDamage() < 3 then
 				target:EmitSound(impactsounds[math.floor(math.Rand(1,3.99))])
 			elseif dmginfo:GetDamage() < 8 then
@@ -323,13 +345,19 @@ function shieldDMGReduct(target,dmginfo)
 			else
 				target:EmitSound(impactsounds[math.floor(math.Rand(8,10.99))])
 			end
+			-- RMH: durability was ONE file-level number shared by every shield on the server (and never reset
+			-- for a newly bought shield). It is stored per shield now.
+			local shield = target:GetActiveWeapon()
+			local durability = shield.RMH_Durability or maxdurability
 			if durability - dmginfo:GetDamage() > 0 then
 				durability = durability - dmginfo:GetDamage()*DMGReductMult
+				shield.RMH_Durability = durability
 				target:SetNWFloat("durability", durability)
 			else
 				if IsValid(target:GetActiveWeapon()) then
 					target:GetActiveWeapon():Remove()
-					target:SelectWeapon("holstered")
+					-- RMH: "holstered" is not a weapon class; TTT's holster is weapon_ttt_unarmed
+					target:SelectWeapon(TTT and "weapon_ttt_unarmed" or "holstered")
 					target:SetNWFloat("durability", maxdurability)
 					target:EmitSound(impactsounds[math.floor(math.Rand(8,10.99))],4,0.5)
 				end
@@ -337,13 +365,38 @@ function shieldDMGReduct(target,dmginfo)
 			dmginfo:SetDamage(0)
 			dmginfo:ScaleDamage(0)
 		end
-	else
-		target:SetBloodColor(0)
+	elseif target.RMH_RiotNoBlood then
+		-- RMH: originally SetBloodColor(0) was applied to EVERY entity taking non-bullet damage (props started
+		-- bleeding red). Only restore players whose blood this shield turned off.
+		target.RMH_RiotNoBlood = nil
+		target:SetBloodColor(BLOOD_COLOR_RED)
 	end
 end
 
+-- RMH: hooks are registered once here instead of in SWEP:Initialize (their add/remove bookkeeping counted
+-- entities wrong, so they were never removed anyway). Gameplay hooks are server-side only.
+CONE_COS_45 = CONE_COS_45 or math.cos(math.rad(45))
+if SERVER then
+	hook.Add("EntityTakeDamage","ShieldDMGReduction",shieldDMGReduct)
+	hook.Add("Tick","chargeCheckTick",chargeCheckTick)
+	hook.Add("KeyRelease","chargeCheckRelease",chargeCheckRelease)
+	hook.Add("TTTPrepareRound", "RMH_RiotshieldCleanup", function()
+		for _, p in player.Iterator() do
+			if p.RMH_RiotRagdoll ~= nil then humanify(p) end
+			p.RMH_RiotHit = {}
+			p:SetNWBool("isCharging", false)
+			p:SetNWFloat("chargeSpeedMult", 1)
+		end
+	end)
+end
+if TTT then
+	-- RMH: "TTTPlayerSpeed" was removed from TTT long ago (the charge never sped you up). The current hook is
+	-- TTTPlayerSpeedModifier and must run on client and server for prediction.
+	hook.Add("TTTPlayerSpeedModifier","tttChargeSpeed",function(ply, slowed, mv) return tttChargeSpeed(ply) end)
+end
+
 function SWEP:DrawHUD()
-	if IsValid(LocalPlayer():GetActiveWeapon()) and LocalPlayer():GetActiveWeapon():GetClass() == "riotshield" then
+	if durabilityBar and IsValid(LocalPlayer():GetActiveWeapon()) and LocalPlayer():GetActiveWeapon():GetClass() == "riotshield" then
 		--durabilityBar = pB_setProgress(durabilityBar,(LocalPlayer():GetNWFloat("durability")+5)/(maxdurability+5))
 		durabilityBar:SetProgress((LocalPlayer():GetNWFloat("durability")+5)/(maxdurability+5))
 		--durabilityBar = pB_setTitle(durabilityBar,"Durability: "..math.floor(LocalPlayer():GetNWFloat("durability")).."/"..maxdurability)
@@ -354,7 +407,13 @@ function SWEP:DrawHUD()
 end
 
 function SWEP:Initialize()
-	self.Owner:SetNWFloat("chargeSpeedMult",chargeSpeedMult)
+	-- RMH: Initialize runs before the weapon has an owner when it is created via Give()/purchase
+	-- ("Tried to use a NULL entity! SetNWFloat"); chargeSpeedMult was an undefined global too.
+	-- The owner's networked values are set in Equip/Deploy instead.
+	if SERVER then
+		self.RMH_Durability = maxdurability
+		self.fingerprints = {} -- RMH: weapon_tttbase:Initialize is not called (per-instance DNA)
+	end
 
 	util.PrecacheSound(Sound("physics/glass/glass_impact_bullet1.wav"))
 	util.PrecacheSound(Sound("physics/glass/glass_impact_bullet2.wav"))
@@ -369,15 +428,7 @@ function SWEP:Initialize()
 	util.PrecacheSound(Sound("physics/glass/glass_impact_soft3.wav"))
 	util.PrecacheSound(chargeHitSound)
 	
-	if table.Count(ents.FindByClass("riotshield")) <= 1 then
-		hook.Add("EntityTakeDamage","ShieldDMGReduction",shieldDMGReduct)
-		hook.Add("Tick","chargeCheckTick",chargeCheckTick)
-		hook.Add("KeyRelease","chargeCheckRelease",chargeCheckRelease)
-		--hook.Add("CreateEntityRagdoll","chargeHitRagdoll",makeRagdoll)
-		if TTT then
-			hook.Add("TTTPlayerSpeed","tttChargeSpeed",tttChargeSpeed)
-		end
-	end
+	-- RMH: hook registration moved to file scope (see above)
 
 	if TTT then
 		--durabilityBar = pB_create(0.01,0.95,0.12,0.0245, "Durability",Color(255, 255, 150, 255),Color(50,50,50,255),8)
@@ -386,7 +437,6 @@ function SWEP:Initialize()
 		--durabilityBar = pB_create(0.019,0.87,0.12,0.0245, "Durability",Color(255, 255, 150, 255),Color(50,50,50,255),8)
 		durabilityBar = ProgressBar:Create(self.Owner,0.019,0.87,0.12,0.0245, "Durability",Color(255, 255, 150, 255),Color(50,50,50,255),8,1)
 	end
-	self.Owner:SetNWFloat("durability",maxdurability)
 	--durabilityBar:ShowHUD()
 	
 	self:SetHoldType(self.HoldType)
@@ -443,18 +493,24 @@ end
 
 function SWEP:Deploy()
 	self:SetModelScale(0,0)
+	-- RMH: show this shield's own durability on the owner's HUD
+	local owner = self:GetOwner()
+	if SERVER and IsValid(owner) then owner:SetNWFloat("durability", self.RMH_Durability or maxdurability) end
+	return true
+end
+
+-- RMH: set the owner's networked values once there is an owner (was done in Initialize -> NULL entity error)
+function SWEP:Equip(newowner)
+	if self.BaseClass and self.BaseClass.Equip then self.BaseClass.Equip(self, newowner) end
+	if SERVER and IsValid(newowner) and newowner:IsPlayer() then
+		newowner:SetNWFloat("chargeSpeedMult", 1)
+		newowner:SetNWBool("isCharging", false)
+		newowner:SetNWFloat("durability", self.RMH_Durability or maxdurability)
+	end
 end
 
 function SWEP:OnRemove()
-	if table.Count(ents.FindByClass("riotshield")) <= 0 then
-		hook.Remove("EntityTakeDamage","ShieldDMGReduction")
-		hook.Remove("Tick","chargeCheckTick")
-		hook.Remove("KeyRelease","chargeCheckRelease")
-		--hook.Remove("CreateEntityRagdoll","chargeHitRagdoll")
-		if TTT then
-			hook.Remove("TTTPlayerSpeed","tttChargeSpeed")
-		end
-	end
+	-- RMH: hooks are global now and stay registered
 	self:Holster()
 end
 
@@ -502,6 +558,7 @@ end
 
 function SWEP:SecondaryAttack()
 	self:SetNextSecondaryFire( CurTime() + self.Secondary.Delay )
+	if not IsValid(self.Owner) then return end -- RMH: guard
 	initiateCharge(self.Owner)
 end
 

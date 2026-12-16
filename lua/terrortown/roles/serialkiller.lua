@@ -188,6 +188,16 @@ if SERVER then
 		end
 	end
 
+	-- RMH: made Serial Killer mid-round (ttt_force_serialkiller, Jester winstate 3/4): same kit as round start
+	ROLE.TTTPlayerRoleChanged = function(ply, old_role, new_role)
+		if new_role ~= ROLE.id or GetRoundState() ~= ROUND_ACTIVE or not (IsValid(ply) and ply:Alive()) then return end
+		if not ply:HasWeapon("weapon_sk_knife") then
+			ply:StripWeapon("weapon_zm_improvised")
+			ply:Give("weapon_sk_knife")
+		end
+		if ply:GetSKSmokeTimer() <= 0 then ply:ResetSKSmokeTimer() end
+	end
+
 	-- a kill resets the hidden-timer so the smoke doesn't give them away right after a fight
 	ROLE.PlayerDeath = function(victim, inflictor, attacker)
 		if IsValid(attacker) and attacker:IsPlayer() and attacker:GetRole() == ROLE.id then
@@ -227,6 +237,7 @@ if SERVER then
 
 	-- smoke particles pulse from the Serial Killer every 0.1s once their hidden-timer has run out
 	local next_smoke_time = {}
+	hook.Add("PlayerDisconnected", "TOT_SK_SmokeCleanup", function(ply) next_smoke_time[ply] = nil end) -- RMH
 
 	ROLE.Think = function()
 		for _, ply in ipairs(player.GetAll()) do
@@ -252,16 +263,16 @@ if SERVER then
 end
 
 -- Speed boost while the knife is the active weapon
+-- RMH: return nil (not 1) when it doesn't apply - hook.Call stops at the first non-nil value, so returning 1
+-- for every other player disabled every other addon's TTTPlayerSpeedModifier hook (sprint, items, ...)
 ROLE.TTTPlayerSpeedModifier = function(ply, slowed, mv)
-	if not IsValid(ply) or ply:GetRole() ~= ROLE.id then return 1 end
+	if not IsValid(ply) or ply:GetRole() ~= ROLE.id then return end
 
 	local wep = ply:GetActiveWeapon()
 	if IsValid(wep) and wep:GetClass() == "weapon_sk_knife" then
 		local cv = GetConVar("ttt_serialkiller_Speed")
 		return cv and cv:GetFloat() or ROLE.convars.Speed.default
 	end
-
-	return 1
 end
 
 RegisterTOTRole(ROLE)

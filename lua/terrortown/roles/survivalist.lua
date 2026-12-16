@@ -45,8 +45,10 @@ if SERVER then
 		if not IsValid(attacker) or not attacker:IsPlayer() then return end
 		if not IsValid(victim) or not victim:IsPlayer() then return end
 
-		if attacker:GetRole() == ROLE.id and victim:GetRole() == ROLE_TRAITOR then
-			attacker.equipment_credits = (attacker.equipment_credits or 0) + 1
+		-- RMH: whole traitor team (GetTraitor), not just ROLE_TRAITOR; AddCredits also sends the new total to
+		-- the client (writing equipment_credits directly left the shop showing the old amount)
+		if attacker:GetRole() == ROLE.id and attacker ~= victim and victim:GetTraitor() and GetRoundState() == ROUND_ACTIVE then
+			attacker:AddCredits(1)
 			LANG.Msg(attacker, "credit_tr", nil, MSG_MSTACK_PLAIN)
 		end
 	end

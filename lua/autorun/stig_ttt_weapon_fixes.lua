@@ -3,6 +3,18 @@
 -- Any weapon that has both a fix and tweak resides in stig_ttt_weapon_tweaks.lua, not here
 if engine.ActiveGamemode() ~= "terrortown" then return end
 
+-- RMH: IsPlayer() is a Custom Roles global that vanilla TTT / Town of Terror do not define; several fixes
+-- below call it. Local fallback so they work with or without a CR compatibility shim.
+local IsPlayer = function(ent) return IsValid(ent) and ent:IsPlayer() end
+
+-- RMH: team helpers for ToT/custom traitor-team roles (vanilla GetRole() == ROLE_TRAITOR misses them)
+local function StigIsTraitorTeam(ply)
+    if not IsValid(ply) then return false end
+    if RMHTTT and RMHTTT.IsTraitorTeam then return RMHTTT.IsTraitorTeam(ply) end
+    if ply.GetTraitor and ply:GetTraitor() then return true end
+    return isfunction(ply.IsTraitorTeam) and ply:IsTraitorTeam() or false
+end
+
 -- All the default TTT SWEPs and ENTs that have SWEP/ENT.WeaponID
 -- Used for a minor networking optimisation to save sending the classname to the client for showing weapon/entity names in the end-of-round report
 -- Misused by countless custom SWEPs/ENTs on the workshop, which mistakenly set this property,
@@ -42,6 +54,13 @@ local defaultTTTWeapons = {
 -- This is the only default TTT entity that sets ENT.WeaponID
 local defaultTTTEnts = {
     ttt_knife_proj = true,
+}
+
+-- RMH: these classes were fixed in their own files by RMH TTT; stig's replacement functions would undo those fixes
+-- (e.g. the Kamehameha block has no clip check and could be fired forever). Set to false to re-enable a block.
+RMH_STIG_NATIVE_FIXED = RMH_STIG_NATIVE_FIXED or {
+    weapon_ttt_minic = true, weapon_ttt_homebat = true, ttt_kamehameha_swep = true,
+    ttt_beenade_proj = true, ttt_minictest = true, weepingangel = true,
 }
 
 hook.Add("PreRegisterSWEP", "StigTTTWeaponFixes", function(SWEP, class)
@@ -160,7 +179,7 @@ hook.Add("PreRegisterSWEP", "StigTTTWeaponFixes", function(SWEP, class)
                 effects = true
             }
         end
-    elseif class == "weapon_ttt_minic" then
+    elseif class == "weapon_ttt_minic" and not RMH_STIG_NATIVE_FIXED[class] then
         -- Fixes the "Mimics spawned" message only displaying to vanilla traitors
         local mymodel = ""
 
@@ -183,9 +202,9 @@ hook.Add("PreRegisterSWEP", "StigTTTWeaponFixes", function(SWEP, class)
 
             local mimicCount = table.Count(ents.FindByClass("ttt_minictest"))
 
-            if mimicCount > 0 then
-                for k, v in pairs(player.GetAll()) do
-                    if v:GetRole() == ROLE_TRAITOR or v.IsTraitorTeam and v:IsTraitorTeam() then
+            if SERVER and mimicCount > 0 then -- RMH: PrintMessage is serverside
+                for k, v in player.Iterator() do
+                    if StigIsTraitorTeam(v) then
                         v:PrintMessage(HUD_PRINTTALK, mimicCount .. " mimics spawned")
                     end
                 end
@@ -212,7 +231,7 @@ hook.Add("PreRegisterSWEP", "StigTTTWeaponFixes", function(SWEP, class)
             if owner:IsNPC() then return end
             owner:ViewPunch(Angle(math.Rand(-0.2, -0.1) * self.Primary.Recoil, math.Rand(-0.1, 0.1) * self.Primary.Recoil, 0))
         end
-    elseif class == "weapon_ttt_homebat" and CLIENT then
+    elseif class == "weapon_ttt_homebat" and CLIENT and not RMH_STIG_NATIVE_FIXED[class] then
         -- Fixes lua error with the homerun bat
         net.Receive("Bat Primary Hit", function()
             local tr, _, wep = net.ReadTable(), net.ReadEntity(), net.ReadEntity()
@@ -714,7 +733,7 @@ hook.Add("PreRegisterSWEP", "StigTTTWeaponFixes", function(SWEP, class)
                 FindMetaTable("Entity").SetModel(ply, model)
             end
         end
-    elseif class == "ttt_kamehameha_swep" then
+    elseif class == "ttt_kamehameha_swep" and not RMH_STIG_NATIVE_FIXED[class] then
         -- Fix lua error when firing the kamehameha and the weapon is removed (e.g. the player dies before it goes off)
         -- Fix multiple players shooting the beam causing errors/stopping the other player from shooting
         SWEP.OldPrimaryAttack = SWEP.PrimaryAttack
@@ -1696,7 +1715,7 @@ hook.Add("PreRegisterSENT", "StigTTTWeaponFixes", function(ENT, class)
                 end)
             end)
         end
-    elseif class == "ttt_beenade_proj" then
+    elseif class == "ttt_beenade_proj" and not RMH_STIG_NATIVE_FIXED[class] then
         local function IsBee(ent)
             if ent:GetClass() == BeeNPCClass then
                 for _, child in pairs(ent:GetChildren()) do
@@ -1719,9 +1738,8 @@ hook.Add("PreRegisterSENT", "StigTTTWeaponFixes", function(ENT, class)
             if IsValid(attacker) and attacker:IsNPC() and IsBee(attacker) then
                 if not IsValid(victim) or not victim.GetRole then
                     dmg:SetDamage(BeeInnocentDamage)
-                elseif victim:GetRole() == ROLE_INNOCENT or victim.IsInnocentTeam and victim:IsInnocentTeam() then
-                    dmg:SetDamage(BeeInnocentDamage)
-                elseif victim:GetRole() == ROLE_TRAITOR or victim.IsTraitorTeam and victim:IsTraitorTeam() then
+                elseif StigIsTraitorTeam(victim) then
+                    -- RMH: team check first, via the ToT/RMH-aware helper (was vanilla/CR only)
                     dmg:SetDamage(BeeTraitorDamage)
                 else
                     dmg:SetDamage(BeeInnocentDamage)
@@ -1735,7 +1753,7 @@ hook.Add("PreRegisterSENT", "StigTTTWeaponFixes", function(ENT, class)
 
                 --Odd behaviour occured when killing Bees with the 'crowbar'
                 --Extra steps had to be taken to reliably hide the ragdoll.
-                if dmg:GetInflictor():GetClass() == "weapon_zm_improvised" then
+                if IsValid(dmg:GetInflictor()) and dmg:GetInflictor():GetClass() == "weapon_zm_improvised" then -- RMH: NULL inflictor guard
                     local Bee = ents.Create("prop_physics")
                     Bee:SetModel("models/lucian/props/stupid_bee.mdl")
                     Bee:SetPos(victim:GetPos())
@@ -1780,7 +1798,7 @@ hook.Add("PreRegisterSENT", "StigTTTWeaponFixes", function(ENT, class)
         end
 
         hook.Add("EntityTakeDamage", "BeenadeDmgHandle", BeeNadeDamage)
-    elseif class == "ttt_minictest" then
+    elseif class == "ttt_minictest" and not RMH_STIG_NATIVE_FIXED[class] then
         -- Fixes error spam with the mimic spawner
         local JUMP_HORIZ_SPEED = 400
         local ATTACK_DIST = 150
@@ -1889,7 +1907,7 @@ hook.Add("PreRegisterSENT", "StigTTTWeaponFixes", function(ENT, class)
                             v:SetLocalVelocity(Vector(0, 0, 251))
 
                             timer.Simple(4.5, function()
-                                v:SetGravity(backupgravity)
+                                if IsValid(v) then v:SetGravity(backupgravity) end -- RMH: target may be gone
                             end)
                         elseif v:GetClass() ~= "ttt_liftgren_proj" and v:GetPhysicsObject():IsValid() then
                             v:GetPhysicsObject():EnableGravity(false)
@@ -1916,7 +1934,7 @@ hook.Add("PreRegisterSENT", "StigTTTWeaponFixes", function(ENT, class)
                 self:Remove()
             end
         end
-    elseif class == "weepingangel" then
+    elseif class == "weepingangel" and not RMH_STIG_NATIVE_FIXED[class] then
         local STAB_COOLDOWN = 2
         local STAB_FORCE = 12000
         local STAB_DAMAGE = 500

@@ -7,6 +7,10 @@ MapVote.Continued = false
 
 net.Receive("RAM_MapVoteUpdate", function(len, ply)
     if (MapVote.Allow) then
+        -- RMH: every vote is re-broadcast to all players, so rate-limit it per player
+        if IsValid(ply) and (ply.RMH_NextMapVote or 0) > RealTime() then return end
+        if IsValid(ply) then ply.RMH_NextMapVote = RealTime() + 0.2 end
+
         if (IsValid(ply)) then
             local update_type = net.ReadUInt(3)
 
@@ -39,16 +43,21 @@ else
     playCount = {}
 end
 
+-- RMH: a corrupt JSON file returned nil here and every later MapVote.Config.X access errored
+recentmaps = istable(recentmaps) and recentmaps or {}
+playCount = istable(playCount) and playCount or {}
+
 if file.Exists("mapvote/config.txt", "DATA") then
-    MapVote.Config = util.JSONToTable(file.Read("mapvote/config.txt", "DATA"))
+    MapVote.Config = util.JSONToTable(file.Read("mapvote/config.txt", "DATA") or "") or {}
 else
     MapVote.Config = {}
 end
 
 function CoolDownDoStuff()
-    cooldownnum = MapVote.Config.MapsBeforeRevote or 3
+    local cooldownnum = MapVote.Config.MapsBeforeRevote or 3 -- RMH: was a leaked global
 
-    if table.getn(recentmaps) == cooldownnum then table.remove(recentmaps) end
+    -- RMH: `== cooldownnum` never shrank the list after MapsBeforeRevote was lowered
+    while #recentmaps > 0 and #recentmaps >= cooldownnum do table.remove(recentmaps) end
 
     local curmap = game.GetMap():lower() .. ".bsp"
 
@@ -70,10 +79,11 @@ function MapVote.Start(length, current, limit, prefix, callback)
     current = current or MapVote.Config.AllowCurrentMap or false
     length = length or MapVote.Config.TimeLimit or 28
     limit = limit or MapVote.Config.MapLimit or 24
-    cooldown = MapVote.Config.EnableCooldown or MapVote.Config.EnableCooldown ==
+    -- RMH: cooldown / autoGamemode were leaked globals
+    local cooldown = MapVote.Config.EnableCooldown or MapVote.Config.EnableCooldown ==
                    nil and true
     prefix = prefix or MapVote.Config.MapPrefixes
-    autoGamemode = autoGamemode or MapVote.Config.AutoGamemode or
+    local autoGamemode = MapVote.Config.AutoGamemode or
                        MapVote.Config.AutoGamemode == nil and true
 
     local is_expression = false
@@ -167,13 +177,22 @@ function MapVote.Start(length, current, limit, prefix, callback)
 
         local winner = table.GetWinningKey(map_results) or 1
 
+        local map = MapVote.CurrentMaps[winner]
+
+        -- RMH: no candidate maps (every map on cooldown / prefix matched nothing) used to error on
+        -- string.match(nil) and leave the server stuck after end2prep was stopped. Fall back to the
+        -- mapcycle's next map, or the current map.
+        if not map then
+            map = game.GetMapNext and game.GetMapNext() or ""
+            if map == "" then map = game.GetMap() end
+            winner = 0
+        end
+
         net.Start("RAM_MapVoteUpdate")
         net.WriteUInt(MapVote.UPDATE_WIN, 3)
 
         net.WriteUInt(winner, 32)
         net.Broadcast()
-
-        local map = MapVote.CurrentMaps[winner]
 
         local gamemode = nil
 
@@ -191,8 +210,6 @@ function MapVote.Start(length, current, limit, prefix, callback)
                     end
                 end
             end
-        else
-            print("not enabled")
         end
 
         timer.Simple(4, function()
@@ -224,6 +241,13 @@ function MapVote.Cancel()
         net.Start("RAM_MapVoteCancel")
         net.Broadcast()
 
-        timer.Destroy("RAM_MapVote")
+        timer.Remove("RAM_MapVote")
+        if RTV then RTV.ChangingMaps = false end -- RMH: allow a new RTV after a cancel
+
+        -- RMH: TTT stops "end2prep" when a vote starts; after a cancelled vote nothing restarted it and the
+        -- server sat in post-round forever.
+        if GAMEMODE_NAME == "terrortown" and GetRoundState and GetRoundState() == ROUND_POST and PrepareRound then
+            timer.Create("end2prep", 5, 1, PrepareRound)
+        end
     end
 end

@@ -83,7 +83,10 @@ function ENT:Disable()
 	self.PhysicsCollide = function() end
 	self.lifetime = CurTime() + 30
 	self.InFlight = false
-	self.Entity:SetCollisionGroup(COLLISION_GROUP_WEAPON)
+	-- RMH: changing collision rules inside a PhysicsCollide callback can crash the server; defer one tick.
+	timer.Simple(0, function()
+		if IsValid(self) then self:SetCollisionGroup(COLLISION_GROUP_WEAPON) end
+	end)
 end
 
 /*---------------------------------------------------------
@@ -99,7 +102,7 @@ function ENT:PhysicsCollide(data, phys)
 		return
 	end
 	
-	pain = (data.Speed/4)
+	local pain = (data.Speed/4) -- RMH: was a global
 	
 	if (gmod.GetGamemode().Name == "Murderthon 9000") or GetConVar("DebugM9K"):GetBool() then
 		pain = 900
@@ -112,9 +115,14 @@ function ENT:PhysicsCollide(data, phys)
 	
 			if data.Speed > 500 then
 				self:EmitSound(Sound("weapons/blades/impact.mp3"))
-				self:SetPos(data.HitPos - data.HitNormal * 10)
-				self:SetAngles(self.Entity:GetAngles())
-				self:GetPhysicsObject():EnableMotion(false)
+				-- RMH: deferred out of the physics callback (SetPos/EnableMotion inside it is unsafe)
+				local stickpos = data.HitPos - data.HitNormal * 10
+				timer.Simple(0, function()
+					if not IsValid(self) then return end
+					self:SetPos(stickpos)
+					local ph = self:GetPhysicsObject()
+					if IsValid(ph) then ph:EnableMotion(false) end
+				end)
 			else
 				self:EmitSound(self.Hit[math.random(1, #self.Hit)])
 			end
@@ -135,16 +143,16 @@ function ENT:PhysicsCollide(data, phys)
 			effectdata:SetScale(1)
 			util.Effect("BloodImpact", effectdata)
 
-			self:EmitSound(self.FleshHit[math.random(1,#self.Hit)])
+			self:EmitSound(self.FleshHit[math.random(1,#self.FleshHit)])
 			self:Disable()
-			self.Entity:GetPhysicsObject():SetVelocity(data.OurOldVelocity / 4)
+			phys:SetVelocity(data.OurOldVelocity / 4)
 			
 			Ent:TakeDamage(pain, damager, self.Entity)
 			
 		end
 	end
 
-	self.Entity:SetOwner(NUL)
+	self.Entity:SetOwner(NULL) -- RMH: was the undefined global 'NUL' (nil)
 end
 
 /*---------------------------------------------------------
@@ -162,12 +170,17 @@ function ENT:Use(activator, caller)
 			end
 		end
 	elseif (activator:IsPlayer()) then
-		if activator:GetWeapon("m9k_harpoon") == NULL then
-			activator:Give("m9k_harpoon")
-			self.Entity:Remove()
-		else
-			activator:GiveAmmo(1, "Harpoon")
-			self.Entity:Remove()
+		-- RMH: "m9k_harpoon" does not exist in this pack (TTT class is ttt_m9k_harpoon), so pressing E just
+		-- deleted the harpoon and spammed "unknown entity type". In TTT the harpoon is a single-use traitor
+		-- weapon, so the stuck harpoon is simply left in place (no free re-use / no ammo refill).
+		if engine.ActiveGamemode() ~= "terrortown" then
+			if activator:GetWeapon("m9k_harpoon") == NULL then
+				activator:Give("m9k_harpoon")
+				self.Entity:Remove()
+			else
+				activator:GiveAmmo(1, "Harpoon")
+				self.Entity:Remove()
+			end
 		end
 	end
 end

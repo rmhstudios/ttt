@@ -42,9 +42,16 @@ local function tryslowmo()
 	timer.Create("ttt_roundend_slowmo_timer", 1, 0, SlowmoStepTimer)
 
 	return timer.Create("ttt_roundend_slowmo_endround", 0.75, 1, function()
-		EndRound(win)
-
 		check = true
+
+		-- RMH: only end the round if nothing else (ttt_roundrestart, ToT restart fix, map vote) moved the
+		-- round on during the 0.75s slow-mo window; otherwise EndRound fired in the middle of the next prep.
+		if GAMEMODE.round_state ~= ROUND_POST then
+			SetTimeScale(1)
+			return
+		end
+
+		EndRound(win)
 	end)
 end
 
@@ -57,6 +64,17 @@ local function PostPlayerDeath()
 		timer.Simple(0, tryslowmo)
 	end
 end
+
+-- RMH: never let a slow-mo leak into the next round (round restarted while it was running)
+hook.Add("TTTPrepareRound", "ttt_roundend_slowmo_reset", function()
+	check = true
+	timer.Remove("ttt_roundend_slowmo_endround")
+
+	if timer.Exists("ttt_roundend_slowmo_timer") then
+		timer.Remove("ttt_roundend_slowmo_timer")
+		SetTimeScale(1)
+	end
+end)
 
 local function changecb()
 	if ttt_roundend_slowmo:GetBool() then

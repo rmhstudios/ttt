@@ -66,10 +66,14 @@ hook.Add( "Initialize", "ttt_preround_sabotage_info", function()
 
 			self.buttons_count = table.Count(self.buttons)
 		end
+        -- RMH: pre_round/primary_color were globals and a new color table was built every frame; the in-focus block
+        -- sat inside the per-button loop (drawn once per button per frame) - moved after the loop like vanilla
+        local color_prep = {40, 40, 255, 255}
+        local color_active = {255, 50, 50, 255}
         TBHUD.Draw = function(self, client) -- also mostly from cl_tbuttons.lua
             if self.buttons_count != 0 then
-                pre_round = GetRoundState() == ROUND_PREP
-                primary_color = (pre_round and {40, 40, 255, 255} or {255, 50, 50, 255})
+                local pre_round = GetRoundState() == ROUND_PREP
+                local primary_color = pre_round and color_prep or color_active
                 surface.SetTexture(pre_round and info_normal or tbut_normal)
     
                 -- we're doing slowish distance computation here, so lots of probably
@@ -112,7 +116,8 @@ hook.Add( "Initialize", "ttt_preround_sabotage_info", function()
                                 end
                         end
                     end
-    
+                end -- RMH: end of the per-button loop (was further down)
+
                     -- draw extra graphics and information for button when it's in-focus
                     if IsValid(focus_ent) then
                         self.focus_ent = focus_ent
@@ -156,11 +161,14 @@ hook.Add( "Initialize", "ttt_preround_sabotage_info", function()
                         end
                         surface.DrawText(text)
                     end
-                end
             end
         end
 	end
 end )
 hook.Add( "TTTBeginRound", "ttt_preround_sabotage_info", function()
+    if not TBHUD then return end
     TBHUD:Clear() -- clear buttons so that innocents dont get t button info after round start
+    -- RMH: then rebuild for the new round state. Roles reach the client before the ACTIVE round state, so a bare
+    -- Clear() could also wipe a traitor's freshly cached buttons until the next recache.
+    if TBHUD.CacheEnts then TBHUD:CacheEnts() end
 end )

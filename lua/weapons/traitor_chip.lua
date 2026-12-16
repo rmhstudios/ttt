@@ -12,7 +12,7 @@ end
 	SWEP.Base = "weapon_tttbase"
 	SWEP.PrintName = "Trigger-Finger Chip"
 	SWEP.Author = "The one-free man & Therma"
-	SWEP.Slot  = 7
+	SWEP.Slot  = 6 -- RMH: was 7; Kind is WEAPON_EQUIP (= EQUIP1)
 	
 	SWEP.HoldType = "slam"
 	SWEP.ViewModel = "models/freeman/v_mindcontroller.mdl"
@@ -36,7 +36,7 @@ end
 	}
 	
 	SWEP.NoSights = true
-	SWEP.Icon = "vgui/ttt/ttt_mindchip.vmt"
+	SWEP.Icon = "vgui/ttt/ttt_mindchip" -- RMH: material name without the .vmt extension
 	
 	function SWEP:SetupDataTables() 
 	
@@ -89,7 +89,10 @@ end
 		function SWEP:IdleAnimate()
 			
 			local pl = self:GetOwner()
+			if not IsValid( pl ) then return end -- RMH
 			local viewModel = pl:GetViewModel()
+			if not IsValid( viewModel ) then return end
+			
 			
 			local idleSequence = viewModel:LookupSequence( "idle01" )
 			viewModel:ResetSequence( idleSequence )
@@ -99,13 +102,14 @@ end
 		function SWEP:PlaySequence( sequence )
 			
 			local pl = self:GetOwner()
+			if not IsValid( pl ) then return end -- RMH
 			local viewModel = pl:GetViewModel()
 			
 			self:IdleAnimate()
 			
 			timer.Simple( FrameTime(), function()
 				
-				if not IsValid( self ) then return end
+				if not IsValid( self ) or not IsValid( viewModel ) then return end -- RMH
 				
 				local sequence = viewModel:LookupSequence( sequence )
 				viewModel:ResetSequence( sequence ) 
@@ -125,7 +129,12 @@ end
 			
 				local placeDist = ( TRAITORCHIP and TRAITORCHIP.MaxPlaceDistance ) or self.MaxPlaceDistance
 				local pl = self:GetOwner()
-				local tr = util.QuickTrace( pl:GetShootPos(), pl:EyeAngles():Forward() * placeDist, pl )
+				if not IsValid( pl ) then return end -- RMH
+				-- RMH: util.QuickTrace uses MASK_SOLID, which never reports a player hitgroup,
+				-- so the HITGROUP_HEAD check below could not pass. MASK_SHOT + lag compensation.
+				pl:LagCompensation( true )
+				local tr = util.TraceLine( { start = pl:GetShootPos(), endpos = pl:GetShootPos() + pl:EyeAngles():Forward() * placeDist, filter = pl, mask = MASK_SHOT } )
+				pl:LagCompensation( false )
 				
 				if tr.Hit then
 					
@@ -456,5 +465,10 @@ end
 		
 		function SWEP:PrimaryAttack() end
 		function SWEP:SecondaryAttack() end
+		
+		-- RMH: remove the client-side chip prop with the weapon (it leaked)
+		function SWEP:OnRemove()
+			if IsValid( self.viewModelChip ) then self.viewModelChip:Remove() end
+		end
 		
 	end

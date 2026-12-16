@@ -103,6 +103,8 @@ end
 net.Receive( 'PORTALGUN_PICKUP_PROP', function()
 	local self = net.ReadEntity()
 	local ent = net.ReadEntity()
+	-- RMH: the weapon may not exist (yet / any more) on this client.
+	if not IsValid( self ) then return end
 
 	if !IsValid( ent ) then
 		--Drop it.
@@ -111,9 +113,10 @@ net.Receive( 'PORTALGUN_PICKUP_PROP', function()
 			self.PickupSound = nil
 			EmitSound( Sound( 'player/object_use_stop_01.wav' ), self:GetPos(), 1, CHAN_AUTO, 0.4, 100, 0, 100 )
 		end
-		if self.ViewModelOverride then
+		if IsValid( self.ViewModelOverride ) then
 			self.ViewModelOverride:Remove()
 		end
+		self.ViewModelOverride = nil
 	else
 		--Pick it up.
 		if !self.PickupSound and CLIENT then
@@ -124,6 +127,8 @@ net.Receive( 'PORTALGUN_PICKUP_PROP', function()
 
 		-- self.ViewModelOverride = true
 
+		-- RMH: never leak a previous override model.
+		if IsValid( self.ViewModelOverride ) then self.ViewModelOverride:Remove() end
 		self.ViewModelOverride = ClientsideModel(self.ViewModel,RENDERGROUP_OPAQUE)
 		self.ViewModelOverride:SetPos(EyePos()-LocalPlayer():GetForward()*(self.ViewModelFOV/5))
 		self.ViewModelOverride:SetAngles(EyeAngles())
@@ -217,7 +222,8 @@ end
 
 hook.Add("HUDPaint", "View model pickup override", function(vm)
 	local weapon = LocalPlayer():GetActiveWeapon()
-	if CLIENT and IsValid(weapon.ViewModelOverride) then
+	-- RMH: GetActiveWeapon() is NULL for spectators/dead players.
+	if IsValid(weapon) and IsValid(weapon.ViewModelOverride) then
 		cam.Start3D(EyePos(),EyeAngles(),weapon.ViewModelFOV+10)
 			local pos,ang = weapon.ViewModelOverride:PreDraw()
 			render.SetColorModulation(1,1,1,255)
@@ -243,6 +249,14 @@ local VGravitySprites = {
 local VBodyLights = {
 	{bone = "ValveBiped.Base", pos = Vector(0.25, -5.45, 10.5), size = { x = 0.018, y = 0.018 }}
 }
+
+-- RMH: cache Material() lookups instead of calling Material() for every sprite every frame.
+local SpriteMatCache = {}
+local function SpriteMat( path )
+	local m = SpriteMatCache[ path ]
+	if not m then m = Material( path ) SpriteMatCache[ path ] = m end
+	return m
+end
 
 local VBlueLight = Material("sprites/bluelight")
 local VBlueLightB = Material("sprites/bluelightb")
@@ -329,7 +343,7 @@ function SWEP:ViewModelDrawn(vm)
 		if (!v) then break end
 		if (v.hide) then continue end
 
-		local sprite = Material(v.sprite)
+		local sprite = SpriteMat(v.sprite)
 
 		if (!v.bone) then continue end
 
@@ -383,6 +397,7 @@ function SWEP:DrawWorldModel()
 
 	end
 
+	local bone_ent -- RMH: was an accidental global
 	if (IsValid(self.Owner)) then
 		bone_ent = self.Owner
 	else
@@ -407,7 +422,7 @@ function SWEP:DrawWorldModel()
 		if (!pos) then continue end
 
 		local model = v.modelEnt
-		local sprite = Material(v.sprite)
+		local sprite = v.sprite and SpriteMat(v.sprite)
 
 		if (v.type == "Model" and IsValid(model)) then
 
@@ -631,6 +646,10 @@ end
 
 function SWEP:Holster()
 
+	-- RMH: remove the client-side carry viewmodel, it otherwise outlives the weapon.
+	if IsValid(self.ViewModelOverride) then self.ViewModelOverride:Remove() end
+	self.ViewModelOverride = nil
+
 	if IsValid(self.Owner) then
 		local vm = self.Owner:GetViewModel()
 		if IsValid(vm) then
@@ -693,10 +712,14 @@ function SWEP:CalcViewModelView(ViewModel, oldPos, oldAng, pos, ang)
 	return oldPos + oldAng:Up() * SwayDelta.p + oldAng:Right() * SwayDelta.y + oldAng:Up() * oldAng.p / 90 * 2, oldAng
 end
 
+-- RMH: referenced undefined globals (ply, vm) and errored if the engine ever asked for a tracer origin.
 function SWEP:GetTracerOrigin()
-	local viewm = ply:GetViewModel()
-	local obj = viewm:LookupAttachment( "muzzle" )
-	return vm:GetAttachment( obj )
+	local owner = self:GetOwner()
+	if not IsValid(owner) or not owner:IsPlayer() then return end
+	local viewm = owner:GetViewModel()
+	if not IsValid(viewm) then return end
+	local att = viewm:GetAttachment( viewm:LookupAttachment( "muzzle" ) )
+	return att and att.Pos
 end
 
 local leftpos = {x=0,y=0}
@@ -758,24 +781,25 @@ function SWEP:DrawHUD()
 	else
 
 	local drawmaterial
+	-- RMH: cached materials (was Material() 3x per frame)
 	if (validMat && validBlu) then
-		surface.SetMaterial( Material("vgui/portalgun/leftFull.png"))
+		surface.SetMaterial( SpriteMat("vgui/portalgun/leftFull.png"))
 	else
-		surface.SetMaterial( Material("vgui/portalgun/leftEmpty.png"))
+		surface.SetMaterial( SpriteMat("vgui/portalgun/leftEmpty.png"))
 	end
 	surface.SetDrawColor(cBlu)
 	surface.DrawTexturedRect(cX+leftpos.x, cY+leftpos.y, sizeLarge.w, sizeLarge.h)
 
 	if (validMat && validRed) then
-		surface.SetMaterial( Material("vgui/portalgun/rightFull.png"))
+		surface.SetMaterial( SpriteMat("vgui/portalgun/rightFull.png"))
 	else
-		surface.SetMaterial( Material("vgui/portalgun/rightEmpty.png"))
+		surface.SetMaterial( SpriteMat("vgui/portalgun/rightEmpty.png"))
 	end
 	surface.SetDrawColor(cOrg)
 	surface.DrawTexturedRect(cX+rightpos.x, cY+rightpos.y, sizeLarge.w, sizeLarge.h)
 
 	local lastPort = self:GetNetworkedInt("LastPortal",0)
-	surface.SetMaterial( Material("vgui/portalgun/lastFired.png"))
+	surface.SetMaterial( SpriteMat("vgui/portalgun/lastFired.png"))
 	if lastPort == TYPE_BLUE then
 		surface.SetDrawColor(cBlu)
 		surface.DrawTexturedRect(cX+leftpos.x-15, cY+leftpos.y-(sizeSmall.h/2)+5, sizeSmall.w, sizeSmall.h)

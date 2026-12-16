@@ -13,7 +13,7 @@ STUNGUN.IsDarkRP25 = (STUNGUN.IsDarkRP and (type(DarkRP) == "table") and DarkRP.
 STUNGUN.IsTTT = ((ROLE_TRAITOR != nil) and (ROLE_INNOCENT != nil) and (ROLE_DETECTIVE != nil)) // For a gamemode to be TTT, these should probably exist.
 if STUNGUN.IsTTT then
 	SWEP.Base = "weapon_tttbase"
-	SWEP.AmmoEnt = ""
+	SWEP.AmmoEnt = nil -- RMH: was "" (TTT would try ents.Create(""))
 	SWEP.IsSilent = false
 	SWEP.NoSights = true
 end
@@ -93,10 +93,12 @@ function SWEP:PrimaryAttack()
 	
 	self.Uncharging = true
 	
+	if not IsValid(self.Owner) then return end -- RMH
 	//Shoot trace
-	self.Owner:LagCompensation(true)
+	-- RMH: LagCompensation is server-only (errored in the client's predicted call, killing the tracer effect)
+	if SERVER then self.Owner:LagCompensation(true) end
 	local tr = util.TraceLine(util.GetPlayerTrace( self.Owner ))
-	self.Owner:LagCompensation(false)
+	if SERVER then self.Owner:LagCompensation(false) end
 	
 	//Animations
 	self.Weapon:SendWeaponAnim( ACT_VM_PRIMARYATTACK )

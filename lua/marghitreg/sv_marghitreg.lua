@@ -231,6 +231,10 @@ local function validate(ply, whit)
 		whit.lagcomped_in_validate = true
 	end
 
+	-- RMH: `not_supertol` was declared further down, so this read an undefined global (always nil) and the
+	-- PVS check never ran: a client could claim hits on players it cannot possibly see.
+	local not_supertol = not clhr_supertolerant:GetBool()
+
 	if not_supertol and not ply:TestPVS(vic) then
 		if clhr_printshots:GetBool() then
 			printshot("Fail: Victim is not in PVS", ply, vic, info)
@@ -241,8 +245,6 @@ local function validate(ply, whit)
 
 	local start = shotinfo.trace.StartPos
 	local dir = shotinfo.trace.Normal
-
-	local not_supertol = not clhr_supertolerant:GetBool()
 
 	if not_supertol then
 		local wspos = vic:WorldSpaceCenter()
@@ -824,9 +826,12 @@ net.Receive("CLHR", function(_, ply)
 
 		local normdist = idx > CLHR.maxplayers and net.ReadBool() and net.ReadFloat() or nil
 
+		-- RMH: client-supplied float; NaN/inf made every later distance/tolerance comparison false, i.e. pass
+		local badnorm = normdist and (normdist ~= normdist or normdist < 0 or normdist > 16384)
+
 		vic = vic and idx == lastidx and vic or Entity(idx)
 
-		if not IsValid(vic) or isdead(vic) then
+		if badnorm or not IsValid(vic) or isdead(vic) then
 			goto cont
 		end
 

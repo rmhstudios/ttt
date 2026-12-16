@@ -51,7 +51,9 @@ function ENT:Explode()
 	local radius = self.ExplosionRange
 	local damage = self.ExplosionDamage
 	
-	util.BlastDamage( self, self:GetPlacer(), pos, radius, damage )
+	-- RMH: a disconnected placer is a NULL attacker (BlastDamage errors); fall back to the station itself
+	local attacker = IsValid(self:GetPlacer()) and self:GetPlacer() or self
+	util.BlastDamage( self, attacker, pos, radius, damage )
 	local effect = EffectData()
 		effect:SetStart(pos)
 		effect:SetOrigin(pos)
@@ -96,7 +98,9 @@ function ENT:Initialize()
    if CLIENT then
 		LANG.AddToLanguage("english", "bombstation_hint", "Press {usekey} to deplete the fake charge. Charge: {num}.")
 		local GetPTranslation = LANG.GetParamTranslation
-		if not LocalPlayer():IsTraitor() then
+		-- RMH: LocalPlayer() can still be NULL while entities are created during connect
+		local lp = LocalPlayer()
+		if not (IsValid(lp) and lp:IsTraitor()) then
 			self.TargetIDHint = {
 			  name = "hstation_name",
 			  hint = "hstation_hint",
@@ -144,18 +148,19 @@ function ENT:Trigger(ply)
 	
 	for i=1,self.TimeBeforeDetonation do
 		timer.Simple(i-1, function()
+			if not IsValid(self) then return end -- RMH: station may be destroyed during the countdown
 			sound.Play(beep, self:GetPos(), 75, 100)
 		end)
 	end
 	
 	timer.Simple(self.TimeBeforeDetonation, function()
-		self:Explode()
+		if IsValid(self) then self:Explode() end -- RMH
 	end)
 	
 	local att = ply
 	local owner = self:GetPlacer()
 	
-	 if DMG_LOG and IsValid(att) and att:IsPlayer() then AddToDamageLog({DMG_LOG.BOMBSTATION, "TRIP", att:Nick(), att:GetRoleString(), owner:Nick() or "unknown", owner:GetRoleString() or "traitor", {att:SteamID(), owner:SteamID() or ""}}) end
+ if DMG_LOG and IsValid(att) and att:IsPlayer() and IsValid(owner) then AddToDamageLog({DMG_LOG.BOMBSTATION, "TRIP", att:Nick(), att:GetRoleString(), owner:Nick() or "unknown", owner:GetRoleString() or "traitor", {att:SteamID(), owner:SteamID() or ""}}) end
 end
 
 local last_sound_time = 0
@@ -172,7 +177,8 @@ function ENT:GiveHealth(ply, max_heal)
 		last_sound_time = CurTime()
 	 end
 	 
-	 if ply:IsActiveTraitor() then return end
+	 -- RMH: traitor-team custom roles also just deplete the fake charge
+	 if ply:IsActiveTraitor() or (RMHTTT and RMHTTT.IsTraitorTeam and RMHTTT.IsTraitorTeam(ply)) then return end
 
 	 self:Trigger(ply)
 
@@ -215,22 +221,24 @@ function ENT:OnTakeDamage(dmginfo)
       util.EquipmentDestroyed(self:GetPos())
 	  
 	  local owner = self:GetPlacer()
-	  if DMG_LOG and IsValid(att) and att:IsPlayer() then AddToDamageLog({DMG_LOG.BOMBSTATION, "DESTROY", att:Nick(), att:GetRoleString(), owner:Nick() or "unknown", owner:GetRoleString() or "traitor", {att:SteamID(), owner:SteamID() or ""}}) end
+	  if DMG_LOG and IsValid(att) and att:IsPlayer() and IsValid(owner) then AddToDamageLog({DMG_LOG.BOMBSTATION, "DESTROY", att:Nick(), att:GetRoleString(), owner:Nick() or "unknown", owner:GetRoleString() or "traitor", {att:SteamID(), owner:SteamID() or ""}}) end
 
       if IsValid(self:GetPlacer()) then
-         LANG.Msg(self:GetPlacer(), "Your Bomb Station has been destroyed!")
+         -- RMH: LANG.Msg expects a language key; raw text showed "[ERROR: Translation of ... not found]"
+         self:GetPlacer():PrintMessage(HUD_PRINTCENTER, "Your Bomb Station has been destroyed!")
       end
    end
 end
 
 if SERVER then
    -- recharge
-   local nextcharge = 0
+   -- RMH: the recharge timestamp was one file-level local shared by every bomb station (only one of
+   -- several stations recharged per period); per-entity now.
    function ENT:Think()
-      if nextcharge < CurTime() then
+      if (self.NextCharge or 0) < CurTime() then
          self:AddToStorage(self.RechargeRate)
 
-         nextcharge = CurTime() + self.RechargeFreq
+         self.NextCharge = CurTime() + self.RechargeFreq
       end
    end
 end

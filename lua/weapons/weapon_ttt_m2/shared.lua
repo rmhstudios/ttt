@@ -9,6 +9,12 @@ if CLIENT then
    SWEP.Slot = 2
 
    SWEP.Icon = "vgui/ttt/icon_mac"
+
+   -- RMH: shop had no description
+   SWEP.EquipMenuData = {
+      type = "item_weapon",
+      desc = "Short-range flamethrower.\nSets targets and props on fire."
+   }
 end
 
 SWEP.Base = "weapon_tttbase"
@@ -42,9 +48,33 @@ SWEP.WorldModel = "models/weapons/w_m2.mdl"
 SWEP.DeploySpeed = 3
 
 function SWEP:Initialize()
-	
-	self:SetWeaponHoldType( self.HoldType )
-	
+	-- RMH: call the TTT base (per-weapon fingerprints table, ironsights, hold type)
+	return self.BaseClass.Initialize(self)
+end
+
+if SERVER then
+	-- RMH: point_hurt / Ignite damage was credited to the world; credit the flamethrower's owner
+	hook.Add("EntityTakeDamage", "RMH_M2Flamethrower_Attribution", function(ent, dmg)
+		local infl = dmg:GetInflictor()
+		if IsValid(infl) and infl.RMH_M2Owner then
+			local att = dmg:GetAttacker()
+			if (not IsValid(att) or att == infl or not att:IsPlayer()) and IsValid(infl.RMH_M2Owner) then
+				dmg:SetAttacker(infl.RMH_M2Owner)
+				if IsValid(infl.RMH_M2Weapon) then dmg:SetInflictor(infl.RMH_M2Weapon) end
+			end
+		end
+	end)
+
+	-- vanilla TTT credits burn damage on players through ent.ignite_info (same as the flare gun)
+	local function RMH_SetIgniteInfo(ent, owner, wep, dur)
+		if not IsValid(owner) then return end
+		local info = {att = owner, infl = wep}
+		ent.ignite_info = info
+		timer.Simple(dur + 0.5, function()
+			if IsValid(ent) and ent.ignite_info == info then ent.ignite_info = nil end
+		end)
+	end
+	SWEP.RMH_SetIgniteInfo = RMH_SetIgniteInfo
 end
 
 function SWEP:Precache()
@@ -69,11 +99,14 @@ if ( self:Clip1() >= 1 ) then
 			local trace = self.Owner:GetEyeTrace()
 			local Distance = self.Owner:GetPos():Distance(trace.HitPos)
 			if Distance < 520 then
+				local owner = self.Owner -- RMH: capture; self.Owner may be NULL when the delayed timer runs
 				local Ignite = function()
 					if !self:IsValid() then return end
 					local flame = ents.Create("point_hurt")
 					flame:SetPos(trace.HitPos)
-					flame:SetOwner(self.Owner)
+					flame:SetOwner(owner)
+					flame.RMH_M2Owner = owner
+					flame.RMH_M2Weapon = self
 					flame:SetKeyValue("DamageRadius",128)
 					flame:SetKeyValue("Damage",4)
 					flame:SetKeyValue("DamageDelay",0.32)
@@ -85,13 +118,14 @@ if ( self:Clip1() >= 1 ) then
 						local nearbystuff = ents.FindInSphere(trace.HitPos, 100)
 						
 						for _, stuff in pairs(nearbystuff) do
-							if stuff != self.Owner then
+							if stuff != owner then
 								if stuff:GetPhysicsObject():IsValid() && !stuff:IsNPC() && !stuff:IsPlayer() then
 									if !stuff:IsOnFire() then stuff:Ignite(math.random(16,32), 100) end
 								end
 								if stuff:IsPlayer() then
 									if stuff:GetPhysicsObject():IsValid() then
 										stuff:Ignite(1, 100)
+										self.RMH_SetIgniteInfo(stuff, owner, self, 1)
 									end
 								end
 								
@@ -114,7 +148,7 @@ if ( self:Clip1() >= 1 ) then
 						end
 						
 						if trace.Entity:IsPlayer() then
-							if trace.Entity:GetPhysicsObject():IsValid() then trace.Entity:Ignite(math.random(1,2), 100) end
+							if trace.Entity:GetPhysicsObject():IsValid() then trace.Entity:Ignite(math.random(1,2), 100) self.RMH_SetIgniteInfo(trace.Entity, owner, self, 2) end
 						end
 						
 						if trace.Entity:IsNPC() then
@@ -149,6 +183,7 @@ function SWEP:Deploy()
 end
 
 function SWEP:Think()
+	if not IsValid(self.Owner) then return end -- RMH
 	if ( self:Clip1() >= 1 ) then
 		if self.Owner:KeyReleased(IN_ATTACK) then
 			if (SERVER) then

@@ -20,9 +20,15 @@ local ttt_fortnite_buildings_limit = 0
 
 if SERVER then
 	concommand.Add( "fortnite_switchModeto", function( ply, cmd, args )
+		-- RMH: client-callable: validate the caller, that they own the tool, and the mode (0-3);
+		-- previously a nil/garbage mode or a player without the tool caused Lua errors.
+		if not IsValid(ply) then return end
 		local fortnite_weapon = ply:GetWeapon("weapon_ttt_fortnite_building")
+		if not IsValid(fortnite_weapon) then return end
+		local mode = math.floor(tonumber(args[1] or "") or -1)
+		if mode < 0 or mode > 3 then return end
 		--print(args[1])
-		fortnite_weapon.Mode = tonumber(args[1])
+		fortnite_weapon.Mode = mode
 		--ply:GetActiveWeapon():SetNWInt("Fortnite_Mode")
 		fortnite_weapon:SetNewMode()
 	end )
@@ -318,6 +324,8 @@ function SWEP:Initialize()
 									size = 20,
 									weight = 1250})
 									
+		-- RMH: LocalPlayer() is NULL while joining (weapons in the world initialise then); Think recreates it later
+		if IsValid(LocalPlayer()) then
 		self.c_Model = ents.CreateClientProp()
 		self.c_Model:SetPos( LocalPlayer():GetPos() )
 		self.c_Model:SetModel( GetCurrentModel(self.Mode, self.Material))
@@ -326,6 +334,7 @@ function SWEP:Initialize()
 		--self.c_Model:SetParent( self.Ow
 		self.c_Model:Spawn()
 		self.c_Model:SetNoDraw(true)											
+		end
 	end
 		
 	hook.Add("Think", "Fortnite_Building_Hide" .. tostring(self), function()
@@ -351,7 +360,8 @@ function SWEP:Initialize()
 	hook.Add("KeyPress", "Fortnite_HarvestMaterials" .. tostring(self), function(ply, key)
 		
 		if(IsValid(ply) &&  IsValid(ply:GetActiveWeapon()) && (ply:GetActiveWeapon():GetClass() == "weapon_zm_improvised" || ply:GetActiveWeapon():GetClass() == "weapon_crowbar") && ply:HasWeapon("weapon_ttt_fortnite_building")  && key == IN_ATTACK) then
-			if not IsFirstTimePredicted() then return true end
+			-- RMH: returning true from KeyPress blocked every other KeyPress hook and the gamemode's
+			if not IsFirstTimePredicted() then return end
 			ply.Fortnite_Harvest = true
 			ply.Fortnite_Harvest_LastTime = 0
 		end
@@ -359,7 +369,7 @@ function SWEP:Initialize()
 	
 	hook.Add("KeyRelease", "Fortnite_HarvestMaterials_Release" .. tostring(self), function(ply, key)
 		if(IsValid(ply) &&  IsValid(ply:GetActiveWeapon()) && (ply:GetActiveWeapon():GetClass() == "weapon_zm_improvised" || ply:GetActiveWeapon():GetClass() == "weapon_crowbar") && ply:HasWeapon("weapon_ttt_fortnite_building") && key == IN_ATTACK) then
-			if not IsFirstTimePredicted() then return true end
+			if not IsFirstTimePredicted() then return end -- RMH: see KeyPress
 			ply.Fortnite_Harvest = false
 		end
 	end)
@@ -382,7 +392,8 @@ function SWEP:Initialize()
 			if(!IsValid(fortnite)) then return end
 			if(IsValid(hitEnt) && hitEnt:GetClass() == "ent_fortnitestructure") then return end
 			
-			timer.Create("Fortnite_GiveMaterials_Late" .. ply:Nick(), 0.07, 1, function()
+			timer.Create("Fortnite_GiveMaterials_Late" .. ply:EntIndex(), 0.07, 1, function()
+			if not IsValid(fortnite) then return end -- RMH: tool can be gone 0.07 s later
 			if(tr_main.MatType == MAT_WOOD) then
 				fortnite.Wood = fortnite.Wood + 5
 			elseif(tr_main.MatType == MAT_CONCRETE || tr_main.MatType == MAT_TILE) then
@@ -402,9 +413,9 @@ function SWEP:Initialize()
 			end
 			--print(fortnite.Wood, fortnite.Bricks, fortnite.Metal)
 			
-			fortnite:SetNWInt("Fortnite_Wood", self.Wood)
-			fortnite:SetNWInt("Fortnite_Bricks", self.Bricks)
-			fortnite:SetNWInt("Fortnite_Metal", self.Metal)
+			fortnite:SetNWInt("Fortnite_Wood", fortnite.Wood)
+			fortnite:SetNWInt("Fortnite_Bricks", fortnite.Bricks)
+			fortnite:SetNWInt("Fortnite_Metal", fortnite.Metal)
 			
 			end)
 		end
@@ -421,8 +432,10 @@ function SWEP:Initialize()
 	end
 	
 	hook.Add("HUDPaint", "Fortnite_HUD" .. tostring(self), function()
+		-- RMH: guard NULL weapon/player (the active weapon is NULL while dead or between switches)
+		if !IsValid(self) || !IsValid(LocalPlayer()) then return end
 		if !LocalPlayer():HasWeapon("weapon_ttt_fortnite_building") || LocalPlayer() != self.Owner then return end
-		if hideHudWhenOnOtherWeapon:GetBool() && LocalPlayer():GetActiveWeapon():GetClass() !="weapon_ttt_fortnite_building" then return end
+		if hideHudWhenOnOtherWeapon:GetBool() && (!IsValid(LocalPlayer():GetActiveWeapon()) || LocalPlayer():GetActiveWeapon():GetClass() !="weapon_ttt_fortnite_building") then return end
 		
 		if(self.Material == FORTNITE_WOOD) then
 			draw.RoundedBox(2, ScrW() - 300, ScrH() / 2 - ScrH() / 16 - 10, 70, 130, Color(88, 88, 110, 170) )
@@ -868,7 +881,7 @@ function SWEP:PrimaryAttack()
 		return
 	end
 
-	tracedata = self.Owner:GetEyeTrace()
+	local tracedata = self.Owner:GetEyeTrace() -- RMH: was a global
 	--if (tracedata.HitPos:Distance(self.Owner:GetPos()) > 200 || tracedata.HitNonWorld) then return end
 	
 	--get the players yaw angle and discretize it
@@ -1137,7 +1150,7 @@ function SWEP:Deploy()
 end
 
 function SWEP:Holster()
-	if CLIENT then self.c_Model:SetNoDraw(true) end
+	if CLIENT and IsValid(self.c_Model) then self.c_Model:SetNoDraw(true) end -- RMH: guard
 	return true
 end
 
@@ -1181,6 +1194,7 @@ function SWEP:OnDrop()
 end
 
 function SWEP:OnRemove()
+	hook.Remove("Think", "Fortnite_Building_Hide" .. tostring(self)) -- RMH: this one was never removed
 	hook.Remove("HUDPaint", "Fortnite_HUD" .. tostring(self))
 	hook.Remove("KeyPress", "Fortnite_HarvestMaterials" .. tostring(self))
 	hook.Remove("KeyRelease", "Fortnite_HarvestMaterials_Release" .. tostring(self))

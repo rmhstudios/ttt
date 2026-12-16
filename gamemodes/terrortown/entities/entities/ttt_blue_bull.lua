@@ -1,11 +1,26 @@
 --if TTT2 then return end
 
+-- RMH: this is a plain script living in the entities folder. GMod's entity loader runs it and then
+-- refuses to register it ("missing Type and Base keys") -- give it a harmless point-entity identity so it
+-- loads cleanly. Nothing ever spawns a "ttt_blue_bull" entity; the code below is what matters.
+ENT.Type = "point"
+ENT.Base = "base_point"
+
 if SERVER then
 	AddCSLuaFile()
 	resource.AddWorkshop("653258161")
 end
 
-EQUIP_BLUE_BULL = (GenerateNewEquipmentID and GenerateNewEquipmentID() ) or 16
+-- RMH: the TTT2 version (lua/terrortown/entities/items/item_ttt_blue_bull.lua) handles TTT2.
+if TTT2 then return end
+
+-- RMH: allocate the equipment bit only once (Lua autorefresh re-runs entity files) and the same way on
+-- both realms. Vanilla ids are bit flags (1 armor, 2 radar, 4 disguise); GenerateNewEquipmentID() returns
+-- the next free power of two (8 in this pack - nothing else allocates one). The old "or 16" fallback is
+-- only reached on a gamemode without GenerateNewEquipmentID.
+if not EQUIP_BLUE_BULL then
+	EQUIP_BLUE_BULL = (GenerateNewEquipmentID and GenerateNewEquipmentID() ) or 16
+end
 
 local bluebull = {
 	avoidTTT2 = true,
@@ -21,11 +36,14 @@ local bluebull = {
 local detectiveCanUse = CreateConVar("ttt_bluebull_det", 1, {FCVAR_SERVER_CAN_EXECUTE, FCVAR_ARCHIVE, FCVAR_REPLICATED}, "Should the Detective be able to use the Blue Bull.")
 local traitorCanUse = CreateConVar("ttt_bluebull_tr", 1, {FCVAR_SERVER_CAN_EXECUTE, FCVAR_ARCHIVE, FCVAR_REPLICATED}, "Should the Traitor be able to use the Blue Bull.")
 
-if (detectiveCanUse:GetBool()) then
-	table.insert(EquipmentItems[ROLE_DETECTIVE], bluebull)
-end
-if (traitorCanUse:GetBool()) then
-	table.insert(EquipmentItems[ROLE_TRAITOR], bluebull)
+-- RMH: don't insert a second copy when the file is re-run (autorefresh)
+if EquipmentItems then
+	if (detectiveCanUse:GetBool()) and not GetEquipmentItem(ROLE_DETECTIVE, EQUIP_BLUE_BULL) then
+		table.insert(EquipmentItems[ROLE_DETECTIVE], bluebull)
+	end
+	if (traitorCanUse:GetBool()) and not GetEquipmentItem(ROLE_TRAITOR, EQUIP_BLUE_BULL) then
+		table.insert(EquipmentItems[ROLE_TRAITOR], bluebull)
+	end
 end
 
 local function GetMoveVector(mv)
@@ -54,38 +72,63 @@ local function GetMoveVector(mv)
 	return vec
 end
 
-hook.Add("SetupMove", "Multi Jump", function(ply, mv)
-	if ply:HasEquipmentItem(EQUIP_BLUE_BULL) then
-		-- Let the engine handle movement from the ground
-		if ply:OnGround() then
-			ply:SetNWInt("JumpLevel", 0)
+-- RMH: prediction-safe multi jump. The original counted air jumps in a networked int that it also
+-- incremented on the client during prediction *replays* (mv:KeyPressed is true again on every replay), so with
+-- any latency the client believed the jumps were used up while the server still allowed them -> rubber-banding.
+-- Now each realm keeps its own counter; on the client it only changes on the first prediction of a command
+-- and replays reuse the decision recorded for that command number. Hook renamed from the generic "Multi Jump".
+local MAX_AIR_JUMPS = 2 -- triple jump (ground jump + 2), as advertised; MaxJumpLevel NWInt is still set below
+local CMD_RING = 64
 
-			return
+hook.Add("SetupMove", "RMH_BlueBull_MultiJump", function(ply, mv, cmd)
+	if not ply:HasEquipmentItem(EQUIP_BLUE_BULL) then return end
+	if not ply:Alive() then return end
+
+	local firstTime = SERVER or IsFirstTimePredicted()
+
+	-- Let the engine handle movement from the ground
+	if ply:OnGround() then
+		if firstTime then ply.RMH_BBAirJumps = 0 end
+		return
+	end
+
+	-- Don't do anything if not jumping
+	if not mv:KeyPressed(IN_JUMP) then
+		return
+	end
+
+	local allowed
+	if firstTime then
+		ply.RMH_BBAirJumps = (ply.RMH_BBAirJumps or 0) + 1
+		allowed = ply.RMH_BBAirJumps <= MAX_AIR_JUMPS
+		if CLIENT then
+			local num = cmd:CommandNumber()
+			ply.RMH_BBCmds = ply.RMH_BBCmds or {}
+			ply.RMH_BBCmds[num % CMD_RING] = allowed and num or -num
 		end
+	else
+		local num = cmd:CommandNumber()
+		allowed = ply.RMH_BBCmds ~= nil and ply.RMH_BBCmds[num % CMD_RING] == num
+	end
 
-		-- Don't do anything if not jumping
-		if not mv:KeyPressed(IN_JUMP) then
-			return
-		end
+	if not allowed then return end
 
-		ply:SetNWInt("JumpLevel", ply:GetNWInt("JumpLevel") + 1)
+	local vel = GetMoveVector(mv)
 
-		if ply:GetNWInt("JumpLevel") > ply:GetNWInt("MaxJumpLevel") then
-			return
-		end
+	vel.z = ply:GetJumpPower()
 
-		local vel = GetMoveVector(mv)
+	mv:SetVelocity(vel)
 
-		vel.z = ply:GetJumpPower()
-
-		mv:SetVelocity(vel)
-
+	if firstTime then
 		ply:DoCustomAnimEvent(PLAYERANIMEVENT_JUMP , -1)
 	end
 end )
 
 hook.Add("TTTPlayerSpeedModifier", "BlueBullSpeed" , function(ply)
-	if ply:HasEquipmentItem(EQUIP_BLUE_BULL) and !ply:GetNWBool("DRDead") and !ply:GetActiveWeapon() == "weapon_ttt_homebat" and !ply:GetNWBool("ItsHighNoon") and !ply:GetNWBool("ItsHighNoonshooting") and !ply.RandomatSuperSpeed and !ply.RandomatSpeed then
+	-- RMH: was `!ply:GetActiveWeapon() == "weapon_ttt_homebat"`, which is always false, so the advertised
+	-- speed buff never applied.
+	local wep = ply:GetActiveWeapon()
+	if ply:HasEquipmentItem(EQUIP_BLUE_BULL) and !ply:GetNWBool("DRDead") and not (IsValid(wep) and wep:GetClass() == "weapon_ttt_homebat") and !ply:GetNWBool("ItsHighNoon") and !ply:GetNWBool("ItsHighNoonshooting") and !ply.RandomatSuperSpeed and !ply.RandomatSpeed then
 		 return 1.2 -- a little speed buff
 	end
 end )
@@ -108,7 +151,7 @@ if SERVER then
 		end
 	end)
 	hook.Add( "TTTPrepareRound", "TTTBlueBull", function()
-		for k, v in pairs(player.GetAll()) do
+		for k, v in player.Iterator() do
 			v:SetJumpPower(160)
 			v:SetNWInt("JumpLevel", 0)
 			v:SetNWInt("MaxJumpLevel", 1)
@@ -160,13 +203,14 @@ if SERVER then
 		local yCoordinate = defaultY
 		-- best performance, but the has about 0.5 seconds delay to the HasEquipmentItem() function
 		hook.Add("TTTBoughtItem", "TTTBlueBull2", function()
-			if (LocalPlayer():HasEquipmentItem(EQUIP_BLUE_BULL)) then
+			if IsValid(LocalPlayer()) and (LocalPlayer():HasEquipmentItem(EQUIP_BLUE_BULL)) then
 				yCoordinate = getYCoordinate(EQUIP_BLUE_BULL)
 			end
 		end)
 		local material = Material("vgui/ttt/perks/hud_blue_bull.png")
 		hook.Add("HUDPaint", "TTTBlueBull", function()
-			if (LocalPlayer():HasEquipmentItem(EQUIP_BLUE_BULL)) then
+			local lp = LocalPlayer()
+			if IsValid(lp) and lp:Alive() and (lp:HasEquipmentItem(EQUIP_BLUE_BULL)) then
 				surface.SetMaterial(material)
 				surface.SetDrawColor(255, 255, 255, 255)
 				surface.DrawTexturedRect(20, yCoordinate, 64, 64)

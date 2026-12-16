@@ -74,6 +74,42 @@ hook.Add("Initialize", "TOTOverrideAwardGeneration", function()
 	timer.Simple(0, function()
 		if not CLSCORE then return end
 
+		-- RMH: round-report event list. Kill icons compared e.att.tr/e.vic.tr, which ToT's kill events never
+		-- set (every kill showed as a team kill); compare teams instead. Custom win ids had no finish text.
+		local disp = CLSCORE.EventDisplay
+		if disp and EVENT_KILL and disp[EVENT_KILL] then
+			local smile_icon = Material("icon16/emoticon_smile.png")
+			local wrong_icon = Material("icon16/cross.png")
+			local right_icon = Material("icon16/tick.png")
+			local shield_icon = Material("icon16/shield.png")
+			local T = LANG.GetTranslation
+
+			disp[EVENT_KILL].icon = function(e)
+				if e.att.sid64 == e.vic.sid64 or e.att.sid64 == -1 then
+					return smile_icon, T("ev_suicide")
+				end
+				local at = e.att.team or (e.att.tr and "traitor" or "innocent")
+				local vt = e.vic.team or (e.vic.tr and "traitor" or "innocent")
+				if at == vt then return wrong_icon, T("ev_teamkill") end
+				if at == "traitor" then return right_icon, T("ev_t_killed_i") end
+				if vt == "traitor" then return shield_icon, T("ev_i_killed_t") end
+				return right_icon, "Killed an opponent"
+			end
+		end
+
+		if disp and EVENT_FINISH and disp[EVENT_FINISH] then
+			local old_text = disp[EVENT_FINISH].text
+			disp[EVENT_FINISH].text = function(e)
+				local txt = old_text and old_text(e)
+				if txt then return txt end
+				for id, rd in pairs(TOT_ROLES) do
+					if type(id) == "number" and rd.win_id and rd.win_id == e.win then
+						return LANG.GetRawTranslation("win_" .. rd.name_lower) or ("The " .. rd.name .. " won!")
+					end
+				end
+			end
+		end
+
 		function CLSCORE:Reset()
 			self.Events = {}
 			self.TeamIDs = {}
@@ -197,7 +233,8 @@ hook.Add("Initialize", "TOTOverrideAwardGeneration", function()
 			local numtr = table.Count(self.TeamIDs.traitor or {})
 
 			-- traitor win with no living traitor to credit means nobody survived - show it as BEES WIN
-			if title == self.WinTypes[WIN_TRAITOR] and numtr == 0 then
+			-- RMH: the server now says so (TOT_BeesWin); the traitor count alone missed rounds where everyone died
+			if title == self.WinTypes[WIN_TRAITOR] and (numtr == 0 or GetGlobalBool("TOT_BeesWin", false)) then
 				title = {Text = "hilite_win_bees", BoxColor = Color(230, 200, 30), TextColor = COLOR_BLACK, BackgroundColor = title.BackgroundColor}
 			end
 

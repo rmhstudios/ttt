@@ -34,7 +34,7 @@ hook.Add("TTTBodyFound", "ttt_stalemate", function(_, _, rag)
 
 		bonus[rag.sid] = nil
 
-		for _, v in pairs(rag.kills) do
+		for _, v in pairs(rag.kills or {}) do -- RMH: corpses made by other addons may lack .kills
 			total = total + (bonus[v] or 0)
 
 			bonus[v] = nil

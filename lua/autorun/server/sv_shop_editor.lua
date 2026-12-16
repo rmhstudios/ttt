@@ -2,11 +2,26 @@
 if engine.ActiveGamemode() ~= "terrortown" then return end
 if not SERVER then return end
 
+-- RMH: fixes in this file. The editor's model (see cl_shop_editor.lua) is: a role's JSON file lists CUSTOM ADDITIONS on
+-- top of the weapon's NATIVE CanBuy; native entries cannot be removed from the UI.
+--  * ShopEditor_ReloadSingleRole removed the role from EVERY weapon not listed in the JSON - natives included - so the
+--    first "Add" wiped the role's whole native shop live (and it came back after the next map change). It now only
+--    removes entries the editor itself added (tracked in AddedByEditor).
+--  * role_folder/weapon_class from the net message were used unchecked in file paths (tot_shops/<folder>_shop.json)
+--    and messages; both are validated now (known role folder, registered weapon).
+local AddedByEditor = {} -- [weapon_class][role_id] = true for CanBuy entries this editor inserted
+
+local function MarkAdded(weapon_class, role_id, added)
+	AddedByEditor[weapon_class] = AddedByEditor[weapon_class] or {}
+	AddedByEditor[weapon_class][role_id] = added or nil
+end
+
 concommand.Add("weaponshop", function(ply, cmd, args)
 	if IsValid(ply) and not ply:IsAdmin() then
 		ply:ChatPrint("You must be an admin to use the weapon shop editor!")
 		return
 	end
+	if not IsValid(ply) then print("[Shop Editor] weaponshop opens a GUI - run it as a player") return end -- RMH: net.Send(nil) errored from the console
 
 	net.Start("OpenShopEditor")
 	net.WriteTable(ShopEditor_ScanWeapons())
@@ -63,31 +78,34 @@ function ShopEditor_ReloadSingleRole(role_folder, ply)
 	local shop_weapons = {}
 	if file.Exists(filepath, "DATA") then
 		local decoded = util.JSONToTable(file.Read(filepath, "DATA"))
-		if decoded and decoded.weapons then shop_weapons = decoded.weapons end
+		if decoded and istable(decoded.weapons) then shop_weapons = decoded.weapons end
 	end
 
-	for _, wep in pairs(weapons.GetList()) do
-		if wep.CanBuy then
-			for i = #wep.CanBuy, 1, -1 do
-				if wep.CanBuy[i] == role_id and not table.HasValue(shop_weapons, wep.ClassName) then
-					table.remove(wep.CanBuy, i)
-					net.Start("removedshoplist")
-					net.WriteString(wep.ClassName)
-					net.WriteString(tostring(role_id))
-					net.WriteBool(true)
-					net.Broadcast()
-				end
+	-- RMH: only undo entries this editor added (natives stay)
+	for weapon_class, roles in pairs(AddedByEditor) do
+		if roles[role_id] and not table.HasValue(shop_weapons, weapon_class) then
+			local wep = weapons.GetStored(weapon_class)
+			if wep and istable(wep.CanBuy) then
+				table.RemoveByValue(wep.CanBuy, role_id)
 			end
+			MarkAdded(weapon_class, role_id, false)
+
+			net.Start("removedshoplist")
+			net.WriteString(weapon_class)
+			net.WriteString(tostring(role_id))
+			net.WriteBool(true)
+			net.Broadcast()
 		end
 	end
 
 	local total_updated = 0
 	for _, weapon_class in ipairs(shop_weapons) do
-		local wep = weapons.GetStored(weapon_class)
+		local wep = isstring(weapon_class) and weapons.GetStored(weapon_class)
 		if wep then
 			wep.CanBuy = wep.CanBuy or {}
 			if not table.HasValue(wep.CanBuy, role_id) then
 				table.insert(wep.CanBuy, role_id)
+				MarkAdded(weapon_class, role_id, true)
 			end
 
 			net.Start("updatedshoplist")
@@ -104,7 +122,22 @@ function ShopEditor_ReloadSingleRole(role_folder, ply)
 	if IsValid(ply) then ply:ChatPrint(msg) end
 end
 
+-- RMH: validation for console/net callers
+local function ValidateRequest(weapon_class, role_folder, ply)
+	if not GetRoleIDFromFolder(role_folder) then
+		if IsValid(ply) then ply:ChatPrint("[Shop Editor] Unknown role '" .. tostring(role_folder) .. "'") end
+		return false
+	end
+	if not isstring(weapon_class) or not weapons.GetStored(weapon_class) then
+		if IsValid(ply) then ply:ChatPrint("[Shop Editor] Unknown weapon '" .. tostring(weapon_class) .. "'") end
+		return false
+	end
+	return true
+end
+
 function ShopEditor_AddWeaponToShop(weapon_class, role_folder, ply)
+	if not ValidateRequest(weapon_class, role_folder, ply) then return end -- RMH
+
 	if not file.Exists("tot_shops", "DATA") then
 		file.CreateDir("tot_shops")
 	end
@@ -142,6 +175,8 @@ function ShopEditor_AddWeaponToShop(weapon_class, role_folder, ply)
 end
 
 function ShopEditor_RemoveWeaponFromShop(weapon_class, role_folder, ply)
+	-- RMH: role must be known; the weapon may have been uninstalled since it was added, so only require a string
+	if not GetRoleIDFromFolder(role_folder) or not isstring(weapon_class) then return end
 	local filepath = "tot_shops/" .. role_folder .. "_shop.json"
 
 	if not file.Exists(filepath, "DATA") then
@@ -197,11 +232,12 @@ hook.Add("Initialize", "TOT_LoadCustomShops", function()
 			if not role_id then continue end
 
 			for _, weapon_class in ipairs(weapon_list) do
-				local wep = weapons.GetStored(weapon_class)
+				local wep = isstring(weapon_class) and weapons.GetStored(weapon_class)
 				if wep then
 					wep.CanBuy = wep.CanBuy or {}
 					if not table.HasValue(wep.CanBuy, role_id) then
 						table.insert(wep.CanBuy, role_id)
+						MarkAdded(weapon_class, role_id, true) -- RMH
 						net.Start("updatedshoplist")
 						net.WriteString(weapon_class)
 						net.WriteString(tostring(role_id))
@@ -214,8 +250,12 @@ hook.Add("Initialize", "TOT_LoadCustomShops", function()
 	end)
 end)
 
-hook.Add("PlayerInitialSpawn", "TOT_SyncShopsOnSpawn", function(ply)
-	timer.Simple(2, function()
+-- RMH: synced on player_activate (client can receive net messages) instead of a fixed 2s after PlayerInitialSpawn,
+-- which slow loaders missed
+gameevent.Listen("player_activate")
+hook.Add("player_activate", "TOT_SyncShopsOnSpawn", function(data)
+	local ply = Player(data.userid)
+	timer.Simple(0, function()
 		if not IsValid(ply) then return end
 
 		for role_folder, weapon_list in pairs(ShopEditor_LoadShops()) do

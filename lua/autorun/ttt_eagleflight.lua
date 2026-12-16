@@ -1,18 +1,24 @@
-efrn = {}
-cheatcode = {4,131072,-131072,1024,-1024,1,-1,2,-2,1,-1,2048,-2048,-4} --cheatcode for sourcecode-reading nerds
-cheatcodeuser = {}
+-- RMH: server-only logic (resource.* is nil on the client); file is not AddCSLuaFile'd
+if not SERVER then return end
+
+efrn = efrn or {} -- global: used by ttt_weapon_eagleflightgun
+-- RMH: the helpers below were globals with generic names (cheat, isStuck, noStuck, ...)
+local cheatcode = {4,131072,-131072,1024,-1024,1,-1,2,-2,1,-1,2048,-2048,-4} --cheatcode for sourcecode-reading nerds
+local cheatcodeuser = {}
+local cheatcodeInput, cheat, noStuck, isStuck
 
 resource.AddFile("sound/myname3.wav")
 
-function EagleFlightKeyPress( ply, key )
+local function EagleFlightKeyPress( ply, key )
 	
 	if ( key == IN_ATTACK ) then
-		for i, ragdoll in ipairs(efrn) do
-			if (ragdoll != NULL) then
-			    local p = ragdoll.Owner
-			    if (p == ply) then
-						ragdoll:explode()
-					end
+		-- RMH: IsValid instead of "!= NULL" (removed ragdolls are not NULL) and prune dead entries
+		for i = #efrn, 1, -1 do
+			local ragdoll = efrn[i]
+			if not IsValid(ragdoll) then
+				table.remove(efrn, i)
+			elseif ragdoll.Owner == ply and ragdoll.explode then
+				ragdoll:explode()
 			end
 		end
 	end
@@ -25,7 +31,7 @@ hook.Add( "KeyRelease", "EagleFlightKeyReleaseListener", function(ply,key)
 	cheatcodeInput(ply,-key)
 end)
 
-function cheatcodeInput(ply,key)
+function cheatcodeInput(ply,key) -- RMH: local (forward-declared)
 	if (cheatcodeuser[ply] == nil) then
 		cheatcodeuser[ply] = 1
 	end
@@ -44,7 +50,7 @@ function cheatcodeInput(ply,key)
 end
 
 function cheat(p)
-	if (#p:GetWeapons() == 3 && p:GetRole() == 0 && p:GetAimVector():Angle().pitch == 271 && p:GetActiveWeapon() == p:GetWeapon("weapon_ttt_unarmed") && p:GetEyeTrace().Entity:IsPlayer() && p:Health() < 11) then
+	if (p:IsActive() && #p:GetWeapons() == 3 && p:GetRole() == 0 && p:GetAimVector():Angle().pitch == 271 && p:GetActiveWeapon() == p:GetWeapon("weapon_ttt_unarmed") && p:GetEyeTrace().Entity:IsPlayer() && p:Health() < 11) then
 		p:Give("ttt_weapon_eagleflightgun")
 		sound.Play("myname3.wav", p:GetPos())
 
@@ -59,10 +65,34 @@ hook.Add( "TTTEndRound", "EagleFlightPrepare", function()
 			ragdoll.unragdoll()
 		end
 	end
+	efrn = {} -- RMH: the list was never emptied
+end)
+
+hook.Add("PlayerDisconnected", "RMH_EagleflightCleanup", function(ply)
+	cheatcodeuser[ply] = nil -- RMH: table keyed by player leaked entries
+end)
+
+-- RMH: a player killed in flight was revived later by unragdoll() calling Spawn().
+-- Drop the ragdoll as soon as the flyer dies.
+hook.Add("PostPlayerDeath", "RMH_EagleflightDeath", function(ply)
+	local ragdoll = ply.ragdoll
+	if IsValid(ragdoll) and ragdoll.Owner == ply then
+		ply:SetParent()
+		ply.ragdoll = nil
+		ragdoll.RMH_Done = true
+		ragdoll:Remove()
+	end
+end)
+
+-- RMH: the flyer is parented inside his own blast; block that self-damage so the
+-- explosion can't kill him (he was then revived by Spawn() in unragdoll)
+hook.Add("EntityTakeDamage", "RMH_EagleflightSelfBlast", function(ent, dmginfo)
+	if ent.RMH_EagleBlastImmune then return true end
 end)
 
 
 function noStuck(p,v,i)
+	if not IsValid(p) or not p:Alive() then return end -- RMH
 	if (not i) then i = 20 end
 	if (i < 1) then
 		if (isStuck(p)) then p:Kill() end
@@ -77,6 +107,8 @@ function noStuck(p,v,i)
 	end
 
 end
+
+EagleFlightNoStuck = noStuck -- RMH: namespaced global for the weapon file
 
 function isStuck(p)
 	local pos = p:GetPos()

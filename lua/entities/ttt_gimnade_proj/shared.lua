@@ -24,19 +24,16 @@ local FloatingEntities = {}
 local function Float(ent,enabled,velocity)
 	if not ent:IsValid() then return end
 	local phys_obj = ent:GetPhysicsObject()
-	if not phys_obj then return end
+	if not IsValid(phys_obj) then return end -- RMH: a NULL PhysObj is truthy
 	phys_obj:EnableGravity( enabled )
-	local j = 1
-	while true do
+	-- RMH: bounded loop instead of while-true on a truthy return value
+	for j = 1, ent:GetPhysicsObjectCount() - 1 do
 		local phys_obj = ent:GetPhysicsObjectNum( j )
-		if phys_obj then
+		if IsValid(phys_obj) then
 			phys_obj:EnableGravity( enabled )
 			if velocity then
 				phys_obj:SetVelocity( velocity )
 			end
-			j = j + 1
-		else
-			break
 		end
 	end
 end
@@ -56,7 +53,7 @@ local function MakeRagdoll(player,velocity)
 	local weps = {}
 	for _, weapon in ipairs( weapons ) do
 		if weapon == active then continue end
-		printname = weapon:GetClass()
+		local printname = weapon:GetClass() -- RMH: was global
 		weps[ printname ] = {}
 		weps[ printname ].clip1 = weapon:Clip1()
 		weps[ printname ].clip2 = weapon:Clip2()
@@ -72,7 +69,13 @@ local function MakeRagdoll(player,velocity)
 	GIMNade.EquipmentItems = player:GetEquipmentItems()
 	GIMNade.Credits = player:GetCredits()
 	GIMNade.UnfreezeTime = CurTime() + FreezeTime
+	-- RMH: Spawn() on release runs ResetRoundFlags; keep what it would wipe
+	GIMNade.Bought = table.Copy(player.bought or {})
+	GIMNade.Kills = table.Copy(player.kills or {})
+	GIMNade.Disguised = player:GetNWBool("disguised", false)
 	FloatingEntities[ragdoll] = GIMNade
+	player.RMH_GravRagdoll = ragdoll
+
 
 	ragdoll:SetPos( player:GetPos() )
 	ragdoll:SetAngles( player:GetAngles() )
@@ -95,11 +98,21 @@ local function CheckEntities()
 		if not IsValid(ent) then FloatingEntities[ent] = nil continue end
 		local player = t.Player
 		if player then
-			if not player then ent:Remove() FloatingEntities[ent] = nil continue end
+			-- RMH: IsValid (a disconnected player is a truthy NULL entity and errored every tick)
+			if not IsValid(player) then ent:Remove() FloatingEntities[ent] = nil continue end
+			-- RMH: died/became spectator while floating: clean up, never Spawn() (that revived them)
+			if not player:Alive() or player:IsSpec() then
+				player:SetParent()
+				player.RMH_GravRagdoll = nil
+				ent:Remove()
+				FloatingEntities[ent] = nil
+				continue
+			end
 			player:SetHealth(t.Health)
 			if t.Health <= 0 or t.UnfreezeTime <= CurTime() then
 				player:SetParent()
 				player:UnSpectate()
+				player.RMH_GravRagdoll = nil
 				local pos = ent:GetPos()
 				pos.z = pos.z + 10
 				player:Spawn()
@@ -129,6 +142,7 @@ local function CheckEntities()
 								for printname, data in pairs( t.Weapons ) do
 									player:Give( printname )
 									local weapon = player:GetWeapon( printname )
+									if not IsValid(weapon) then continue end -- RMH: Give can fail
 									weapon:SetClip1( data.clip1 )
 									weapon:SetClip2( data.clip2 )
 									player:SetAmmo( data.ammo1, weapon:GetPrimaryAmmoType() )
@@ -142,6 +156,10 @@ local function CheckEntities()
 				end
 				player:AddEquipmentItem(t.EquipmentItems)
 				player:AddCredits(t.Credits)
+				-- RMH: restore the bought list (else limited items could be re-bought), kills, disguise
+				if t.Bought then player.bought = t.Bought player:SendBought() end
+				if t.Kills then player.kills = t.Kills end
+				if t.Disguised then player:SetNWBool("disguised", true) end
 				FloatingEntities[ent] = nil
 			end
 		else
@@ -209,7 +227,11 @@ function ENT:Explode(trace)
 		local phys_obj = v:GetPhysicsObject()
 		if FloatingEntities[v] then
 			FloatingEntities[v].UnfreezeTime = CurTime() + FreezeTime
-		elseif v:IsPlayer() and v:Alive() then
+		elseif v:IsPlayer() and IsValid(v.RMH_GravRagdoll) and FloatingEntities[v.RMH_GravRagdoll] then
+			-- RMH: already floating (the parented player is found too): extend, don't
+			-- ragdoll twice (the 2nd snapshot had no weapons and wiped the restore)
+			FloatingEntities[v.RMH_GravRagdoll].UnfreezeTime = CurTime() + FreezeTime
+		elseif v:IsPlayer() and v:Alive() and v:IsTerror() then
 			if v:InVehicle() then
 				local vehicle = v:GetParent()
 				v:ExitVehicle()
@@ -219,7 +241,7 @@ function ENT:Explode(trace)
 				table.insert(en,weapon)
 			end
 		elseif (phys_obj:IsValid() and not v.GIMNade) then
-			GIMNade = {}
+			local GIMNade = {} -- RMH: was global
 			GIMNade.GravityDisabled = not phys_obj:IsGravityEnabled()
 			GIMNade.UnfreezeTime = CurTime() + FreezeTime
 			Float(v,false,velocity)
@@ -254,7 +276,7 @@ function ENT.GetSpawnInfo(ply)
 	local weapons = player:GetWeapons()
 	local data = {}
 	for _, weapon in ipairs( weapons ) do
-		printname = weapon:GetClass()
+		local printname = weapon:GetClass() -- RMH: was global
 		data[ printname ] = {}
 		data[ printname ].clip1 = weapon:Clip1()
 		data[ printname ].clip2 = weapon:Clip2()

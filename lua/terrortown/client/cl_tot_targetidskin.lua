@@ -6,6 +6,15 @@ hook.Add("HUDDrawTargetID", "TOTActiveTargetIDSkin", function()
 	local draw_fn = TOT_ActiveTargetIDSkin()
 	if not draw_fn then return end
 
+	-- RMH: "full" skins (registered with {full = true}) replace vanilla's target ID completely: corpses,
+	-- entity hints, disguised players and spectator labels included. A skin error falls back to vanilla.
+	if TOT_ActiveTargetIDSkinIsFull and TOT_ActiveTargetIDSkinIsFull() then
+		local ok, err = pcall(draw_fn, {full = true})
+		if ok then return true end
+		ErrorNoHalt("[Town of Terror] target ID skin error: " .. tostring(err) .. "\n")
+		return
+	end
+
 	local client = LocalPlayer()
 	local trace = client:GetEyeTrace(MASK_SHOT)
 	local ent = trace.Entity

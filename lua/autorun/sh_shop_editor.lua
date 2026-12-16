@@ -18,7 +18,7 @@ hook.Add("Initialize", "TOT_ShopEditorRoles", function()
 		table.insert(SHOP_EDITOR_ROLES, {id = ROLE_TRAITOR, name = "Traitor", folder = "traitor"})
 		table.insert(SHOP_EDITOR_ROLES, {id = ROLE_DETECTIVE, name = "Detective", folder = "detective"})
 
-		for role_id, role_data in pairs(TOT_ROLES) do
+		for role_id, role_data in pairs(TOT_ROLES or {}) do -- RMH: nil-safe when ToT roles are not loaded
 			if type(role_id) == "number" and role_data.has_shop then
 				table.insert(SHOP_EDITOR_ROLES, {id = role_data.id, name = role_data.name, folder = role_data.name_lower})
 			end

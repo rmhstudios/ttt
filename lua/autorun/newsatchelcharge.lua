@@ -99,6 +99,20 @@ end
 
 hook.Add( "AllowPlayerPickup", "SatchelCharge_CantPickUp", SatchelChargeCantPickUp )
 
+-- RMH: lit satchels exploded inside game.CleanUpMap (CallOnRemove) at round restart; disarm them first
+if SERVER then
+	hook.Add( "PreCleanupMap", "RMH_SatchelCharge_NoCleanupExplode", function()
+		for _, ent in ipairs( ents.FindByClass( "prop_physics" ) ) do
+			if ent:GetNWBool( "TTTSatchelCharge" ) then
+				ent.RMH_NoExplode = true
+				timer.Remove( "TTTSatchelChargeTimer" .. ent:EntIndex() )
+				timer.Remove( "SatchelChargeThink" .. ent:EntIndex() )
+				ent:StopSound( "Weapon_FlareGun.Burn" )
+			end
+		end
+	end )
+end
+
 game.AddAmmoType( {
 	name = "Satchel Charges",
 	dmgtype = DMG_BLAST,

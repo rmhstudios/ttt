@@ -14,8 +14,13 @@ local function simplifyangle(angle)
 end
 
 function ENT:Explode()
+	-- RMH: explode once (OnTakeDamage and the fuse timer could both fire)
+	if self.RMH_Exploded then return end
+	self.RMH_Exploded = true
 	self.Entity:EmitSound(Sound("weapons/flashbang/flashbang_explode"..math.random(1,2)..".wav"));
-	for _,pl in pairs(player.GetAll()) do
+	for _,pl in player.Iterator() do
+		-- RMH: only living terrorists get flashed (spectators were blinded too)
+		if not pl:IsTerror() or not pl:Alive() then continue end
 		local ang = (self.Entity:GetPos() - pl:GetShootPos()):GetNormalized():Angle()
 		local tracedata = {};
 		tracedata.start = pl:GetShootPos();
@@ -29,15 +34,16 @@ function ENT:Explode()
 		local dist = pl:GetShootPos():Distance( self.Entity:GetPos() )
 		local endtime = FLASH_INTENSITY/dist;
 
-		if traceRes.HitWorld and !tr.HitWorld then
+		-- RMH: was "traceRes.HitWorld and !tr.HitWorld": anyone aiming at a player or
+		-- prop, or straight at the flashbang itself, was immune. Line of sight is enough.
+		if !tr.HitWorld then
 			local endtime = FLASH_INTENSITY/dist;
 			if (endtime > 6) then
 				endtime = 6;
 			elseif(endtime < 0.4) then
 				endtime = 0.4;
 			end
-			simpendtime = math.floor(endtime);
-			tenthendtime = math.floor((endtime-simpendtime)*10);
+			-- RMH: removed unused globals simpendtime/tenthendtime
 			if (  pitch > -45 && pitch < 45 && yaw > -45 && yaw < 45 ) || (pl:GetEyeTrace().Entity && pl:GetEyeTrace().Entity == self.Entity )then --in FOV
 				//pl:PrintMessage(HUD_PRINTTALK, "In FOV");
 			else
@@ -71,7 +77,7 @@ function ENT:Initialize()
 	
 	timer.Simple(2,
 	function()
-		if self.Entity then self:Explode() end
+		if IsValid(self) then self:Explode() end -- RMH: self.Entity on a removed entity is not a validity check
 	end )
 end
 

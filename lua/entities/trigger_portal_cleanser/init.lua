@@ -9,8 +9,9 @@ end
 
 function ENT:StartTouch( ent )
 	if ent:IsPlayer() and ent:Alive() then
-		plyweap = ent:GetActiveWeapon()
-		if IsValid( plyweap ) and plyweap:GetClass() == "weapon_portalgun" and plyweap.CleanPortals then
+		-- RMH: was a global variable, and the TTT portal gun class is ttt_weapon_portalgun
+		local plyweap = ent:GetActiveWeapon()
+		if IsValid( plyweap ) and plyweap:GetClass() == "ttt_weapon_portalgun" and plyweap.CleanPortals then
 			plyweap:CleanPortals()
 		end
 	elseif ent and ent:IsValid() then

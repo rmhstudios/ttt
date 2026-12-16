@@ -165,6 +165,13 @@ hook.Add("HUDPaint", "ttt_dmgdirect_HUDPaint", function()
 			end
 		else
 			ind.nxt = nxt
+
+			-- RMH: indicators don't expire in FIFO order (lifetime depends on damage); when the removed one
+			-- was the tail, `tail` kept pointing at a pooled node and every later indicator was appended to
+			-- it and never drawn.
+			if not nxt then
+				tail = ind
+			end
 		end
 	else
 		local lifeperc = lifetime / max_lifetime

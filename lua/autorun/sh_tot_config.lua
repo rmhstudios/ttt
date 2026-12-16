@@ -8,32 +8,72 @@ if SERVER then
 	util.AddNetworkString("TOT_ConfigRequest")
 	util.AddNetworkString("TOT_ConfigResponse")
 
+	-- RMH: security fixes.
+	--  * TOT_ConfigUpdate ran game.ConsoleCommand(name .. " " .. value): ANY existing convar could be set (rcon_password,
+	--    sv_password, sv_cheats...) and a value like "1;exec x;quit" ran arbitrary console commands. Names are now
+	--    allowlisted (the same rule as the RMH settings menu plus the random-shop convars this menu edits) and values
+	--    are sanitized and set with RunConsoleCommand.
+	--  * TOT_ConfigRequest let an admin read any convar (rcon_password). Same allowlist now.
+	--  * TOT_ConfigSave tried file.Write("cfg/server.cfg") - file.Write can only write .txt/.json/... under data/,
+	--    so it always failed silently while telling the admin it had saved. Values are now saved to
+	--    data/tot_config/saved_cvars.txt and re-applied on every map load (tot_config_autoload 1, the default).
+	local extra_patterns = {"^weaponsrandom", "^random%w+weaponson$", "^%w+weaponlimit$"}
+
+	local function TOT_IsEditableCVar(name)
+		if not isstring(name) or #name == 0 or #name > 96 or not ConVarExists(name) then return false end
+		if not string.match(name, "^[%w_]+$") then return false end
+
+		if RMHTTT and isfunction(RMHTTT.IsEditableCVar) then
+			if RMHTTT.IsEditableCVar(name) then return true end
+		else
+			for _, p in ipairs({"rmh_", "ttt_", "tot_", "randomat_", "ttt2_"}) do
+				if string.StartWith(name, p) then return true end
+			end
+		end
+
+		for _, pat in ipairs(extra_patterns) do
+			if string.match(name, pat) then return true end
+		end
+
+		return false
+	end
+
+	local function SanitizeValue(value)
+		value = string.gsub(tostring(value or ""), "[;\n\r\"]", "")
+		return string.sub(value, 1, 256)
+	end
+
+	local function IsConfigAdmin(ply)
+		return IsValid(ply) and (ply:IsAdmin() or ply:IsSuperAdmin())
+	end
+
+	local EditedThisMap = {} -- general-tab edits, so a later Save includes them
+
 	net.Receive("TOT_ConfigUpdate", function(len, ply)
-		if not (IsValid(ply) and (ply:IsAdmin() or ply:IsSuperAdmin())) then return end
+		if not IsConfigAdmin(ply) then return end
 
 		local cvar_name = net.ReadString()
-		local value = net.ReadString()
+		local value = SanitizeValue(net.ReadString())
 
-		if ConVarExists(cvar_name) then
-			game.ConsoleCommand(cvar_name .. " " .. value .. "\n")
+		if TOT_IsEditableCVar(cvar_name) then
+			RunConsoleCommand(cvar_name, value)
+			EditedThisMap[cvar_name] = true
 			print("[TOT Config] Admin " .. ply:Nick() .. " updated " .. cvar_name .. " to " .. value)
 
 			net.Start("TOT_ConfigUpdate")
 			net.WriteString(cvar_name)
 			net.WriteString(value)
 			net.Broadcast()
+		else
+			print("[TOT Config] Rejected change of non-editable convar '" .. cvar_name .. "' from " .. ply:Nick())
 		end
 	end)
 
-	net.Receive("TOT_ConfigSave", function(len, ply)
-		if not (IsValid(ply) and (ply:IsAdmin() or ply:IsSuperAdmin())) then return end
+	local SAVE_DIR = "tot_config"
+	local SAVE_PATH = SAVE_DIR .. "/saved_cvars.txt"
+	local autoload = CreateConVar("tot_config_autoload", "1", FCVAR_ARCHIVE, "Re-apply convars saved from the ToT config menu (data/tot_config/saved_cvars.txt) on every map load", 0, 1)
 
-		local cfg_path = "cfg/server.cfg"
-		local existing_cfg = file.Read(cfg_path, "GAME") or ""
-		local lines = string.Explode("\n", existing_cfg)
-		local new_lines = {}
-		local updated = {}
-
+	local function CollectToTCvars()
 		local all_tot_cvars = {"ttt_startpopup_duration", "ttt_randomnewroles", "ttt_roles_in_play_public", "tot_debug", "tot_radar_debug"}
 
 		if TOT_ROLES then
@@ -46,49 +86,63 @@ if SERVER then
 			end
 		end
 
-		for _, line in ipairs(lines) do
-			local trimmed = string.Trim(line)
-			local matched = false
+		return all_tot_cvars
+	end
 
-			for _, cvar_name in ipairs(all_tot_cvars) do
-				if string.find(trimmed, "^" .. string.PatternSafe(cvar_name) .. "%s") then
-					local cv = GetConVar(cvar_name)
-					if cv then
-						table.insert(new_lines, cvar_name .. " " .. cv:GetString())
-						updated[cvar_name] = true
-					else
-						table.insert(new_lines, line)
-					end
-					matched = true
-					break
-				end
-			end
+	net.Receive("TOT_ConfigSave", function(len, ply)
+		if not IsConfigAdmin(ply) then return end
 
-			if not matched then
-				table.insert(new_lines, line)
-			end
+		-- keep values saved earlier for convars that are not in the current list (e.g. general-tab convars changed
+		-- through TOT_ConfigUpdate); re-read every listed one
+		local saved = util.JSONToTable(file.Read(SAVE_PATH, "DATA") or "") or {}
+
+		for _, cvar_name in ipairs(CollectToTCvars()) do
+			local cv = GetConVar(cvar_name)
+			if cv then saved[cvar_name] = cv:GetString() end
 		end
 
-		table.insert(new_lines, "")
-		table.insert(new_lines, "// Town of Terror Configuration")
-		for _, cvar_name in ipairs(all_tot_cvars) do
-			if not updated[cvar_name] then
-				local cv = GetConVar(cvar_name)
-				if cv then
-					table.insert(new_lines, cvar_name .. " " .. cv:GetString())
-				end
-			end
+		for name in pairs(EditedThisMap) do
+			saved[name] = saved[name] or ""
 		end
 
-		file.Write(cfg_path, table.concat(new_lines, "\n"))
-		print("[TOT Config] Admin " .. ply:Nick() .. " saved TOT configuration to server.cfg")
-		ply:ChatPrint("[TOT Config] Configuration saved to server.cfg!")
+		-- refresh every stored value (drops convars that no longer exist / are no longer editable)
+		for name in pairs(saved) do
+			local cv = TOT_IsEditableCVar(name) and GetConVar(name)
+			if cv then saved[name] = cv:GetString() else saved[name] = nil end
+		end
+
+		if not file.IsDir(SAVE_DIR, "DATA") then file.CreateDir(SAVE_DIR) end
+		file.Write(SAVE_PATH, util.TableToJSON(saved, true))
+
+		local ok = file.Exists(SAVE_PATH, "DATA")
+		print("[TOT Config] Admin " .. ply:Nick() .. (ok and " saved" or " FAILED to save") .. " TOT configuration to data/" .. SAVE_PATH)
+		ply:ChatPrint(ok and "[TOT Config] Configuration saved (data/" .. SAVE_PATH .. ", re-applied every map load)." or "[TOT Config] Saving failed!")
+	end)
+
+	hook.Add("InitPostEntity", "RMH_TOTConfigAutoload", function()
+		if not autoload:GetBool() then return end
+		local saved = util.JSONToTable(file.Read(SAVE_PATH, "DATA") or "")
+		if not saved then return end
+
+		-- a tick later so it lands after server.cfg / the gamemode's own convar setup
+		timer.Simple(1, function()
+			local n = 0
+			for name, value in pairs(saved) do
+				if TOT_IsEditableCVar(name) then
+					RunConsoleCommand(name, SanitizeValue(value))
+					n = n + 1
+				end
+			end
+			print("[TOT Config] Re-applied " .. n .. " saved convars from data/" .. SAVE_PATH)
+		end)
 	end)
 
 	net.Receive("TOT_ConfigRequest", function(len, ply)
-		if not (IsValid(ply) and (ply:IsAdmin() or ply:IsSuperAdmin())) then return end
+		if not IsConfigAdmin(ply) then return end
 
 		local cvar_name = net.ReadString()
+		if not TOT_IsEditableCVar(cvar_name) then return end -- RMH: no reading rcon_password & co.
+
 		local cv = GetConVar(cvar_name)
 		if cv then
 			net.Start("TOT_ConfigResponse")

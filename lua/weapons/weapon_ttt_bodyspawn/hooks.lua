@@ -5,6 +5,15 @@ local function GetFakedDeathGroup(ply)
 end
 hook.Add( "TTTScoreGroup", "Puts Player in right gruop", GetFakedDeathGroup )
 
+-- RMH: FakedDeath was never cleared, so it carried over into later rounds
+if SERVER then
+	hook.Add("TTTPrepareRound", "RMH_DeathFakerReset", function()
+		for _, p in player.Iterator() do
+			p:SetNWBool("FakedDeath", false)
+		end
+	end)
+end
+
 -- Hacking around a bit to get the right Avatar Icon
 local function ModifySearch(processed, raw)
 	local plys = player.GetAll()
@@ -15,7 +24,7 @@ local function ModifySearch(processed, raw)
 		end
 	end
 
-	raw.owner = ply
+	if IsValid(ply) then raw.owner = ply end -- RMH: keep vanilla owner when no name matches
 end
 hook.Add( "TTTBodySearchPopulate", "Modifies the Search", ModifySearch )
 

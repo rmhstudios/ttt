@@ -175,6 +175,16 @@ net.Receive( "hdn_initPly", function()
 end )
 
 
+-- RMH: ask for the init message once in game (the server's PlayerAuthed send usually arrives before this file loads)
+hook.Add( "InitPostEntity", "RMH_hdn_requestInit", function()
+	timer.Simple(2, function()
+		if initialized then return end
+		net.Start("RMH_hdn_requestInit")
+		net.SendToServer()
+	end)
+end )
+
+
 net.Receive( "hdn_forceToggleOn", function()
 	
 	on = true
@@ -309,7 +319,7 @@ hook.Add( "Tick", "hdn_updateInds", function()
 		ind.life  = ind.life - dt
 	--  ind.vel.z = math.Min(ind.vel.z - 0.05, 2)
 		ind.vel.z = ind.vel.z - gravity
-		ind.pos   = ind.pos + ind.vel
+		ind.pos:Add(ind.vel) -- RMH: in place (was a new Vector per indicator per tick)
 	end
 	
 	-- Check for and remove expired hit texts.
@@ -332,8 +342,9 @@ end )
 
 
 -- Render the 3D indicators.
-hook.Add( "PostDrawTranslucentRenderables", "hdn_drawInds", function()
+hook.Add( "PostDrawTranslucentRenderables", "hdn_drawInds", function(bDepth, bSkybox)
 	
+	if bDepth or bSkybox then return end -- RMH: the hook also runs for the depth/skybox passes (drew everything 2-3x)
 	if not on then return end
 	if not initialized then return end
 	if #indicators == 0 then return end

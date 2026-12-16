@@ -125,7 +125,7 @@ end
 ---------------------------------------------------------------------------
 -- Admin convar editing from the settings menu. Only these prefixes may be changed.
 ---------------------------------------------------------------------------
-R.EditablePrefixes = {"rmh_", "ttt_", "tot_", "randomat_", "ttt2_"}
+R.EditablePrefixes = {"rmh_", "ttt_", "tot_", "randomat_", "ttt2_", "healthregen_"}
 
 function R.IsEditableCVar(name)
 	if not isstring(name) or #name > 96 or not GetConVar(name) then return false end
@@ -154,4 +154,19 @@ else
 		net.WriteString(tostring(value))
 		net.SendToServer()
 	end
+end
+
+-- Unique weapon Kind for role-granted tools, stable on server and client (derived from the class name).
+-- TTT refuses to give a weapon whose Kind the player already carries, so role tools sharing WEAPON_ROLE (8)
+-- with the detective's DNA scanner would silently fail when a detective changes role mid-round.
+function R.UniqueKind(class)
+	class = string.lower(tostring(class or ""))
+	return 1000 + (tonumber(util.CRC(class)) or 0) % 1000000
+end
+
+-- class name of a SWEP table while its file is being loaded (SWEP.Folder = "weapons/<class>[.lua]")
+function R.SWEPClass(SWEP)
+	local f = SWEP.ClassName or SWEP.Folder or ""
+	f = string.GetFileFromFilename(f)
+	return (string.gsub(f, "%.lua$", ""))
 end

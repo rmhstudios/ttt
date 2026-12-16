@@ -45,12 +45,27 @@ SWEP.LockTime 			= 30 -- How long it stays locked
 SWEP.CooldownTime 		= 10 -- How long the door has to cool down before being locked again
 SWEP.DoorLock 			= true -- Do the doors automatically unlock?
 SWEP.DoorBreak 			= true -- Do the doors break?
+
+-- RMH: CustomMsg was never defined anywhere (it came from another Exho addon), so locking a door raised a
+-- Lua error right after "lock" fired -- before the auto-unlock timer was created, leaving the door locked
+-- for the rest of the round. Local fallback that prints to the player's chat.
+local function CustomMsg( ply, msg, col )
+        if SERVER and IsValid( ply ) and ply:IsPlayer() then
+                ply:PrintMessage( HUD_PRINTTALK, msg )
+        end
+end
+
+-- RMH: the damage hook below is a plain function (no `self`); it read self.DoorBreak -> Lua error
+local DOOR_BREAK = SWEP.DoorBreak
+
+local DCheck -- RMH: was a global function (generic name); defined below
  
 function SWEP:PrimaryAttack()
         if not self:CanPrimaryAttack() then return end
         self:SetNextPrimaryFire(CurTime()+self.Primary.Delay)
         self:SetNextSecondaryFire(CurTime()+self.Secondary.Delay)
        
+        if not IsValid(self.Owner) then return end -- RMH
         local pos = self.Owner:GetShootPos()
         local ang = self.Owner:GetAimVector()
         local tracedata = {}
@@ -64,7 +79,7 @@ function SWEP:PrimaryAttack()
                
                 if SERVER then -- I decided to do this instead of using SWEP delays.
                         if door:GetNWBool("DoorCooldown") then
-                                local timel = timer.TimeLeft(door:EntIndex() .. "_CoolDown")
+                                local timel = timer.TimeLeft(door:EntIndex() .. "_CoolDown") or 0 -- RMH: nil if timer gone
                                 local timel = math.Round( math.Clamp(timel, 0, self.CooldownTime))
                                 CustomMsg(self.Owner, "This door is cooling down for " .. timel .. " more seconds!", Color(200,0,0))
                                 return false
@@ -87,13 +102,16 @@ function SWEP:PrimaryAttack()
                                 CustomMsg(self.Owner, "Door locked!", Color(0,255,0))
                                
                                 if self.DoorLock then
-                                        timer.Create(door:EntIndex() .. "DoorLockedTime", self.LockTime, 1, function()
+                                        local tname = door:EntIndex() .. "DoorLockedTime"
+                                        timer.Create(tname, self.LockTime, 1, function()
+                                                -- RMH: door can be gone (map cleanup / broken); the owner was cleared
+                                                -- before being messaged, and SetNWEntity(nil) is invalid (use NULL)
+                                                if not IsValid(door) then return end
                                                 door:Fire( "unlock", "", 0 )
                                                 door:EmitSound( "doors/door1_move.wav" )
                                                 door:SetNWBool("TTTLocked", false)
-                                                door:SetNWEntity("DoorOwner", nil)
                                                 CustomMsg(door:GetNWEntity("DoorOwner"), "One of your doors has unlocked due to time!", Color(255,255,0))
-                                                timer.Destroy(door:EntIndex() .. "DoorLockedTime")
+                                                door:SetNWEntity("DoorOwner", NULL)
                                         end)
                                 end
                                 door:SetNWFloat("LockedUntil", CurTime() + self.LockTime) -- Used for the DrawHUD timer
@@ -111,6 +129,7 @@ function SWEP:SecondaryAttack()
         if not self:CanSecondaryAttack() then return end
         self:SetNextPrimaryFire(CurTime()+self.Primary.Delay)
        
+        if not IsValid(self.Owner) then return end -- RMH
         local pos = self.Owner:GetShootPos()
         local ang = self.Owner:GetAimVector()
         local tracedata = {}
@@ -136,6 +155,7 @@ function SWEP:SecondaryAttack()
                                
                                 door:SetNWBool("DoorCooldown", true)
                                 timer.Create(door:EntIndex() .. "_CoolDown", self.CooldownTime, 1, function()
+                                        if not IsValid(door) then return end -- RMH
                                         door:SetNWBool("DoorCooldown", false)
                                         -- You lock then unlock a door and it will have to cool down for a short time before being used again.
                                         -- This is to prevent exploting of health with it
@@ -149,9 +169,10 @@ function SWEP:SecondaryAttack()
 end
  
 function SWEP:DrawHUD()
+        if not IsValid(self.Owner) then return end -- RMH
         local tr = self.Owner:GetEyeTrace() -- Simplified trace because I dont care about distance
         local door = tr.Entity
-        if door:GetNWBool("TTTLocked") then
+        if IsValid(door) and door:GetNWBool("TTTLocked") then
                         local timeleft = math.Clamp(  door:GetNWFloat("LockedUntil", 0)-CurTime(), 0, self.LockTime  )
                         local timeleft = math.Round(timeleft,1)
                         local owner = door:GetNWEntity("DoorOwner")
@@ -163,7 +184,8 @@ function SWEP:DrawHUD()
                         local h = ScrH()
                         local x_axis, y_axis, width, height = w/2-w/14, h/2.8, w/7, h/20
                         draw.RoundedBox(2, x_axis, y_axis, width , height, Color(10,10,10,200)) -- Onscreen stuff
-                        draw.SimpleText("Door locked by " ..owner:Nick(), "Trebuchet24", w/2, h/2.8 + height/2, Color(255, 40, 40,255), 1, 1)
+                        -- RMH: owner may have left (owner:Nick() on NULL errored every frame)
+                        draw.SimpleText("Door locked by " ..(IsValid(owner) and owner:Nick() or "?"), "Trebuchet24", w/2, h/2.8 + height/2, Color(255, 40, 40,255), 1, 1)
                         draw.RoundedBox(2, x_axis, y_axis * 1.3, width, height * 2, Color(10,10,10,200))
                         draw.SimpleText("Health: "..dhealth, "Trebuchet24", w/2, h/2.8 + height*2.6, Color(255, 255, 255), 1, 1)
                         if self.DoorLock then
@@ -175,8 +197,8 @@ function SWEP:DrawHUD()
 end
  
 -- Runs the entity through a series of checks to make sure its the right type of door
-function DCheck( prop, ply )
-        if not IsValid( prop ) then print("[Debug]: " .. tostring(prop) .. " is not valid" ) return false end
+DCheck = function( prop, ply )
+        if not IsValid( prop ) then return false end -- RMH: removed console spam on every miss
         -- Do NOT check if the player is valid, it causes issues with the Entity Damage function
        
          -- These types will not work because they cannot recieve a health value no matter what I try
@@ -187,11 +209,10 @@ function DCheck( prop, ply )
                 if (object == "prop_door_rotating" and IsValid(prop) and object ~= i) then
                         return true
                 elseif object == i then
-                        if SERVER then
-                                CustomMsg(ply, "Incompatible door!", Color(200,0,0))
+                        -- RMH: the damage hook calls DCheck without a player, so every bullet hitting a
+                        -- func_door raised a Lua error here (ply:ChatPrint on nil)
+                        if SERVER and IsValid(ply) then
                                 ply:ChatPrint("This door is incompatible with the Locker!")
-                                print("[Debug]: Player tried to use blacklisted door " .. tostring(i) )
-                                print("[Debug]: Send these to Exho if you have questions")
                         end
                         return false
                 end
@@ -210,7 +231,7 @@ if SERVER then
                 util.Effect( "Sparks", effectdata )
         end
         -- This could probably go in autorun too; it checks if the door needs to be destroyed.
-        function DoorTakeDamage( prop, dmginfo )
+        local function DoorTakeDamage( prop, dmginfo ) -- RMH: was a global function
                 if ( DCheck( prop ) and prop:GetNWBool("TTTLocked") ) then
                         local dmgtaken = dmginfo:GetDamage()
                         local doorhealth = prop:GetNWInt(prop:EntIndex() .. "_health")
@@ -223,11 +244,12 @@ if SERVER then
                        
                         if prop:GetNWInt(prop:EntIndex() .. "_health") <= 1 then
                                 local d_own = prop:GetNWEntity("DoorOwner")
+                                local d_name = IsValid(d_own) and d_own:Nick() or "<disconnected>" -- RMH: owner may have left
                                 if not IsPlayer(dmginfo:GetAttacker()) then -- Damage log stuff
                                         CustomMsg(d_own, "One of your doors has been destroyed!", Color(255,0,0))
-                                        DamageLog(d_own:Nick() .. "'s door has been destroyed")
+                                        DamageLog(d_name .. "'s door has been destroyed")
                                 else
-                                        DamageLog(dmginfo:GetAttacker():Nick() .. " destroyed the locked door of " .. d_own:Nick()) -- Use format
+                                        DamageLog(dmginfo:GetAttacker():Nick() .. " destroyed the locked door of " .. d_name) -- Use format
                                         CustomMsg(d_own, "One of your doors has been destroyed!", Color(255,0,0))
                                 end
                                
@@ -236,7 +258,7 @@ if SERVER then
                                 timer.Destroy(prop:EntIndex() .. "ClientLockTime")
                                 prop:SetNWBool("TTTLocked", false)
                                
-                                if self.DoorBreak == false then
+                                if DOOR_BREAK == false then -- RMH: was self.DoorBreak (self is nil here)
                                         prop:Fire( "unlock", "", 0 )
                                         prop:Fire( "open", "", 0 )
                                         Sparkify(prop)
@@ -262,14 +284,17 @@ if SERVER then
         hook.Add("EntityTakeDamage","BreachAndClear",DoorTakeDamage)
 end
  
+-- RMH: compared the entity itself to the string "prop_door_rotating" (never true) and passed nil to
+-- SetNWEntity/SetNWFloat; also clear the cooldown timers/flags. Server-side only.
+if SERVER then
 hook.Add("TTTPrepareRound", "FixAllYallDoors",function()
-        for e,f in pairs( ents.GetAll() ) do
-                if f == "prop_door_rotating" then
-                        print("[Debug]: All doors reset" )
-                        f:SetNWBool("TTTLocked", false)
-                        f:SetNWEntity("DoorOwner", nil)
-                        f:SetNWFloat("LockedUntil", nil)
-                        timer.Destroy(f:EntIndex() .. "DoorLockedTime")
-                end
+        for e,f in ipairs( ents.FindByClass( "prop_door_rotating" ) ) do
+                f:SetNWBool("TTTLocked", false)
+                f:SetNWBool("DoorCooldown", false)
+                f:SetNWEntity("DoorOwner", NULL)
+                f:SetNWFloat("LockedUntil", 0)
+                timer.Remove(f:EntIndex() .. "DoorLockedTime")
+                timer.Remove(f:EntIndex() .. "_CoolDown")
         end
 end)
+end

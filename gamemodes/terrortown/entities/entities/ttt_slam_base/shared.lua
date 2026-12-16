@@ -64,7 +64,9 @@ function ENT:Explode(checkActive)
 
 		self:EmitSound(self.ExplosionSound, 60, math.random(125, 150))
 
-		util.BlastDamage(self, self:GetPlacer(), pos, radius, damage)
+		-- RMH: the placer can be nil/NULL (disconnected); BlastDamage needs an entity as attacker
+		local placer = self:GetPlacer()
+		util.BlastDamage(self, IsValid(placer) and placer or self, pos, radius, damage)
 
 		local effect = EffectData()
 		effect:SetStart(pos)
@@ -87,8 +89,9 @@ function ENT:UseOverride(activator)
 				local weapon = activator:GetWeapon("weapon_ttt_slam")
 				weapon:SetClip1(weapon:Clip1() + 1)
 			else
+				-- RMH: Give returns NULL when the player can't carry it (equipment slot taken)
 				local weapon = activator:Give("weapon_ttt_slam")
-				weapon:SetClip1(1)
+				if IsValid(weapon) then weapon:SetClip1(1) end
 			end
 
 			-- remove the entity

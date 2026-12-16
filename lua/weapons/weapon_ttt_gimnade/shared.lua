@@ -62,4 +62,6 @@ end
 
 function SWEP:Deploy()
 	self:EmitSound("weapons/gimnade/draw.wav")
+	-- RMH: run the grenade base Deploy (resets pin/throw state and hold type)
+	return self.BaseClass.Deploy(self)
 end

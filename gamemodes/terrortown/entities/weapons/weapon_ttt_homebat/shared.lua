@@ -10,7 +10,7 @@ else
   SWEP.ViewModelFOV=70
   SWEP.ViewModelFlip=false
 
-  SWEP.Icon="VGUI/ttt/icon_homerun_bat.png"
+  SWEP.Icon="vgui/ttt/icon_homerun_bat.png" -- RMH: lowercase path
   SWEP.EquipMenuData={
     type="Melee Weapon",
     desc="Left click to hit a home run!\nHas 3 uses.\nYou will run 25% faster with it in your Hands."
@@ -109,7 +109,7 @@ function SWEP:PrimaryAttack()
 
   if !tr.Hit or !(tr.HitWorld or IsValid(ent)) then return end
 
-  if ent:GetClass()=="prop_ragdoll" then
+  if IsValid(ent) and ent:GetClass()=="prop_ragdoll" then -- RMH: IsValid
     ply:FireBullets{Src=spos,Dir=av,Tracer=0,Damage=0}
   end
 
@@ -153,7 +153,8 @@ function SWEP:PrimaryAttack()
   end
 
   if wep:Clip1()<=0 then
-    timer.Simple(0.49,function() if IsValid(self) then self:Remove() RunConsoleCommand("lastinv") end end)
+    -- RMH: no server-side RunConsoleCommand("lastinv") (unknown on the server); OnRemove does it client-side
+    timer.Simple(0.49,function() if IsValid(self) then self:Remove() end end)
   end
 end
 
@@ -161,6 +162,9 @@ if CLIENT then
   net.Receive("Bat Primary Hit",function()
       local tr,ply,wep=net.ReadTable(),net.ReadEntity(),net.ReadEntity()
       local ent=tr.Entity
+      -- RMH: entities can be NULL client-side (outside PVS / removed). Note: stig's
+      -- TTT Tweaks and Fixes replaces this receiver.
+      if not tr.HitWorld and not IsValid(ent) then return end
 
       local edata=EffectData()
       edata:SetStart(tr.StartPos)
@@ -173,7 +177,7 @@ if CLIENT then
       local isply=ent:IsPlayer()
 
       if isply or ent:GetClass()=="prop_ragdoll" then
-        if isply then
+        if isply and IsValid(wep) then
           wep:EmitSound("Bat.Sound")
           timer.Simple(.48,function()
               if IsValid(ent) and IsValid(wep) then

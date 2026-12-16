@@ -6,7 +6,9 @@ end
 
 local sv_serverside_bloodimpacts = CreateConVar("sv_serverside_bloodimpacts", 1, FCVAR_ARCHIVE + FCVAR_NOTIFY + FCVAR_REPLICATED)
 
-local maxplayers_bits = math.ceil(math.log(game.MaxPlayers()) / math.log(2))
+-- RMH: entity indices go 1..MaxPlayers, which needs ceil(log2(MaxPlayers + 1)) bits; the old formula
+-- overflowed for the last slot on power-of-two servers (e.g. index 32 on a 32-slot server read back as 0).
+local maxplayers_bits = math.max(1, math.ceil(math.log(game.MaxPlayers() + 1) / math.log(2)))
 
 local dmgtypes = bit.bor(DMG_CRUSH, DMG_BULLET, DMG_SLASH, DMG_BLAST, DMG_CLUB, DMG_AIRBOAT)
 

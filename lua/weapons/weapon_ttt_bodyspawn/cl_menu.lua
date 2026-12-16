@@ -6,7 +6,7 @@ function DEATHFAKER.OpenDFConfig(parent)
 	
 	local w, h = parent:GetSize()
 	
-	Panel = vgui.Create( "DPanel", parent)
+	local Panel = vgui.Create( "DPanel", parent) -- RMH: was a global
 	Panel:SetPaintBackground(false)
 	Panel:SetSize( w, h)
 	

@@ -120,8 +120,9 @@ if SERVER then
 			attacker:Kill()
 		end
 
+		local round_id = RMHTTT.Roles.RoundID() -- RMH: never act on a later round
 		timer.Simple(0.1, function()
-			if not IsValid(victim) then return end
+			if not IsValid(victim) or RMHTTT.Roles.RoundID() ~= round_id then return end
 
 			local corpse_ent = nil
 			local victim_sid64 = victim:SteamID64()
@@ -135,7 +136,7 @@ if SERVER then
 
 			timer.Simple(0.5, function()
 				if not IsValid(victim) then return end
-				if GetRoundState() ~= ROUND_ACTIVE then return end
+				if GetRoundState() ~= ROUND_ACTIVE or RMHTTT.Roles.RoundID() ~= round_id then return end
 
 				local corpse = victim:GetJesterCorpse()
 				local corpse_pos = IsValid(corpse) and corpse:GetPos() or nil
@@ -148,6 +149,7 @@ if SERVER then
 				GiveRoleWeapons(victim, new_role)
 
 				hook.Call("TTTPlayerRoleChanged", nil, victim, old_role, new_role)
+				RMHTTT.Roles.GiveLoadout(victim, new_role, true) -- RMH: RMH roles' own kit (brain brush, knife...)
 
 				if corpse_pos and IsValid(corpse) then
 					local safe_pos = FindRespawnLocation(corpse)
@@ -167,6 +169,13 @@ if SERVER then
 				SendFullStateUpdate()
 			end)
 		end)
+	end
+
+	local function EnsureMagnetoStick(ply)
+		if not (IsValid(ply) and ply:Alive() and ply:GetRole() == ROLE.id) then return end
+		if ply:HasWeapon("weapon_jes_magnetostick") then return end
+		if ply:HasWeapon("weapon_zm_carry") then ply:StripWeapon("weapon_zm_carry") end
+		ply:Give("weapon_jes_magnetostick")
 	end
 
 	local function AnnounceJesterKilled(attacker, comments)
@@ -228,19 +237,9 @@ if SERVER then
 		-- winstates 4/5/6 fake the Jester's death - replicate vanilla's death effects minus SetTeam(TEAM_SPEC)
 		local fakes_death = winstate == 4 or winstate == 5 or winstate == 6
 
+		-- RMH: shared helper flags the victim so the wrapped GM:PlayerDeath skips vanilla (no "return true")
 		if fakes_death then
-			util.StopBleeding(victim)
-			GAMEMODE:PlayerSilentDeath(victim)
-			victim:Freeze(false)
-			victim:SetRagdollSpec(true)
-			victim:Spectate(OBS_MODE_IN_EYE)
-			victim:SpectateEntity(victim.server_ragdoll or victim:GetRagdollEntity())
-			victim:Flashlight(false)
-			victim:Extinguish()
-
-			if HasteMode() and GetRoundState() == ROUND_ACTIVE then
-				IncRoundEnd(GetConVar("ttt_haste_minutes_per_death"):GetFloat() * 60)
-			end
+			RMHTTT.Roles.FakeDeath(victim, OBS_MODE_IN_EYE)
 		end
 
 		-- winstate 1 has its own traitor exception separate from the blanket immunity above
@@ -249,8 +248,9 @@ if SERVER then
 		if winstate == 1 then
 			if not traitor_blocks_winstate1 and GetConVar("ttt_debug_preventwin"):GetInt() == 0 then
 				-- delayed so the kill announcement is actually visible before the round report covers it
+				local round_id = RMHTTT.Roles.RoundID()
 				timer.Simple(2, function()
-					if GetRoundState() == ROUND_ACTIVE then EndRound(ROLE.win_id) end
+					if GetRoundState() == ROUND_ACTIVE and RMHTTT.Roles.RoundID() == round_id then EndRound(ROLE.win_id) end
 				end)
 			end
 		elseif winstate == 2 then
@@ -261,6 +261,11 @@ if SERVER then
 				attacker:SetRole(ROLE.id)
 				attacker:StripWeapons()
 				attacker:Give("weapon_zm_carry")
+				-- RMH: the new Jester never got told their own role (only the list), and got no magneto stick
+				net.Start("TOT_Role")
+				net.WriteUInt(ROLE.id, 8)
+				net.Send(attacker)
+				EnsureMagnetoStick(attacker)
 				SendFullStateUpdate()
 				hook.Call("TTTPlayerRoleChanged", nil, attacker, old_role, ROLE.id)
 			end
@@ -270,7 +275,7 @@ if SERVER then
 			local new_role = ROLE_INNOCENT
 			if IsValid(attacker) then
 				if attacker:GetTraitor() then new_role = ROLE_INNOCENT
-				elseif attacker:GetRole() == ROLE_INNOCENT or attacker:GetRole() == ROLE_DETECTIVE then new_role = ROLE_TRAITOR
+				elseif attacker:IsInnocentTeam() then new_role = ROLE_TRAITOR -- RMH: Survivalist/Phoenix/... too
 				elseif attacker:GetRole() == ROLE_SERIALKILLER then new_role = ROLE_INFECTED
 				elseif attacker:GetRole() == ROLE_INFECTED then new_role = ROLE_SERIALKILLER end
 			end
@@ -280,6 +285,7 @@ if SERVER then
 				attacker:ChatPrint("You killed the Jester! You will die in 10 seconds...")
 
 				victim:SetJesterRespawning(true)
+				local round_id = RMHTTT.Roles.RoundID() -- RMH: the 10 s fuse must not go off in the next round
 
 				timer.Simple(0.1, function()
 					if not IsValid(victim) then return end
@@ -294,6 +300,7 @@ if SERVER then
 				end)
 
 				timer.Simple(10, function()
+					if RMHTTT.Roles.RoundID() ~= round_id or GetRoundState() ~= ROUND_ACTIVE then return end
 					if not (IsValid(attacker) and attacker:Alive()) then return end
 
 					local explode = ents.Create("env_explosion")
@@ -309,7 +316,7 @@ if SERVER then
 
 					timer.Simple(0.5, function()
 						if not IsValid(victim) then return end
-						if GetRoundState() ~= ROUND_ACTIVE then return end
+						if GetRoundState() ~= ROUND_ACTIVE or RMHTTT.Roles.RoundID() ~= round_id then return end
 
 						victim:SpawnForRound(false)
 						local old_role = victim:GetRole()
@@ -340,15 +347,8 @@ if SERVER then
 			end
 		end
 
-		if fakes_death then return true end
 	end
 
-	local function EnsureMagnetoStick(ply)
-		if not (IsValid(ply) and ply:Alive() and ply:GetRole() == ROLE.id) then return end
-		if ply:HasWeapon("weapon_jes_magnetostick") then return end
-		if ply:HasWeapon("weapon_zm_carry") then ply:StripWeapon("weapon_zm_carry") end
-		ply:Give("weapon_jes_magnetostick")
-	end
 
 	ROLE.PlayerLoadout = function(ply)
 		EnsureMagnetoStick(ply)

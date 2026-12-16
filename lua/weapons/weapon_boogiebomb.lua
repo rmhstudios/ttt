@@ -1,5 +1,7 @@
 AddCSLuaFile()
-resource.AddFile("materials/vgui/entities/weapon_boogiebomb.vmt")
+if SERVER then -- RMH: resource.* is server-only (this shared file errored on clients)
+   resource.AddFile("materials/vgui/entities/weapon_boogiebomb.vmt")
+end
 
 
 

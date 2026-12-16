@@ -29,7 +29,9 @@ end
 
 SWEP.Base = "weapon_tttbase"
 
-SWEP.Kind               = WEAPON_SATAN
+-- RMH: WEAPON_SATAN is defined nowhere (nil Kind => TTT never gives/lets anyone carry the loadout
+-- cigarette). Use a private Kind for its own slot (9) that collides with no other weapon.
+SWEP.Kind               = WEAPON_SATAN or 144
 SWEP.AutoSpawnable = false
 SWEP.InLoadoutFor = {ROLE_INNOCENT, ROLE_TRAITOR, ROLE_DETECTIVE}
 SWEP.AllowDrop = false
@@ -58,7 +60,7 @@ JuicycigaJuices = {
 if SERVER then
 	function SWEP:Initialize2()
 		self.juiceID = 0
-		timer.Simple(1.1, function() SendcigaJuice(self, JuicycigaJuices[self.juiceID+1]) end)
+		timer.Simple(1.1, function() if IsValid(self) then SendcigaJuice(self, JuicycigaJuices[self.juiceID+1]) end end) -- RMH: weapon may be gone
 	end
 
 	util.AddNetworkString("cigaTankColor")

@@ -48,6 +48,7 @@ SWEP.NoSights = true
 SWEP.was_thrown = false
 
 SWEP.Kind = WEAPON_EQUIP2
+SWEP.Slot = 7 -- RMH: inherited grenade Slot 3 did not match Kind EQUIP2
 SWEP.CanBuy = {ROLE_TRAITOR, ROLE_DETECTIVE} 
 SWEP.LimitedStock = false
 SWEP.Icon = "vgui/ttt/icon_flashbang.png"

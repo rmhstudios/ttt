@@ -98,7 +98,8 @@ sound.Play("ambient/fire/ignite.wav", self:GetPos(), 54, math.random(82,112))
 			//Safeguard
 			if !SmokeEmitter then return end
 
-			SmokeParticle = SmokeEmitter:Add( "particle/smokesprites_000" .. math.random(1,8) .. "", data:GetOrigin() )
+			local SmokeParticle = SmokeEmitter:Add( -- RMH: was a global
+ "particle/smokesprites_000" .. math.random(1,8) .. "", data:GetOrigin() )
 
 			if (SmokeParticle) then
 

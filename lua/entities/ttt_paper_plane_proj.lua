@@ -1,6 +1,8 @@
 AddCSLuaFile()
+if SERVER then -- RMH: resource.* is server-only
 resource.AddFile( "models/props/c_paperplane/c_paperplane.mdl" )
 resource.AddFile("materials/models/props/c_paperplane/c_paperplane_tex.vmt")
+end
 
 ENT.Type = "anim"
 
@@ -33,12 +35,31 @@ function ENT:Think()
 	return true
 end
 
+-- RMH: Town of Terror aware target filter (vanilla branch compared exact role ids, so a traitor's plane
+-- chased other traitor-team roles and never distinguished Jester etc.)
+local function RMH_IsPlaneTarget(thrower, v)
+	if RMHTTT and RMHTTT.IsTraitorTeam and RMHTTT.RoleTeam then
+		if ROLE_JESTER and v:GetRole() == ROLE_JESTER and not targetJester:GetBool() then return false end
+		if RMHTTT.IsTraitorTeam(thrower) then return not RMHTTT.IsTraitorTeam(v) end
+		return RMHTTT.RoleTeam(v:GetRole()) ~= RMHTTT.RoleTeam(thrower:GetRole())
+	end
+	return v:GetRole() ~= thrower:GetRole()
+end
+
 function ENT:SearchPlayer()
 	if SERVER then
+		local thrower = self:GetThrower()
+		-- RMH: thrower left the server -> nothing to attribute or compare teams with
+		if not IsValid(thrower) then return end
+
+		-- RMH: this ran ents.FindInSphere(5000) every single tick. Re-scan for the closest target 4x per
+		-- second and keep steering towards the cached target every tick (same homing behaviour).
+		local closestPlayer = self.RMH_Target
+		if (self.RMH_NextScan or 0) <= CurTime() or not (IsValid(closestPlayer) and closestPlayer:Alive() and not closestPlayer:IsSpec()) then
+		self.RMH_NextScan = CurTime() + 0.25
 		local pos = self:GetPos();
 		local sphere = ents.FindInSphere(pos, 5000)
 		local playersInSphere = {}
-		local thrower = self:GetThrower()
 
 		for key, v in pairs(sphere) do
 			if TTT2 then
@@ -50,13 +71,15 @@ function ENT:SearchPlayer()
 					table.insert(playersInSphere, v)
 				end
 			else
-				if v:IsPlayer() and v:GetRole() ~= thrower:GetRole() and v:Alive() and not v:IsSpec() then
+				if v:IsPlayer() and v ~= thrower and v:Alive() and not v:IsSpec() and RMH_IsPlaneTarget(thrower, v) then
 					table.insert(playersInSphere, v)
 				end
 			end
 		end
 
-		local closestPlayer = self:GetClosestPlayer(self, playersInSphere)
+		closestPlayer = self:GetClosestPlayer(self, playersInSphere)
+		self.RMH_Target = closestPlayer
+		end
 
 		if (closestPlayer ~= nil) then
 			local tracedata = {};
@@ -66,11 +89,12 @@ function ENT:SearchPlayer()
 				local tr = util.TraceLine(tracedata)
 				if tr.HitPos == tracedata.endpos then
 					local phys = self:GetPhysicsObject()
+					if IsValid(phys) then -- RMH: guard
 					phys:ApplyForceCenter((self:GetPos() - closestPlayer:GetShootPos())*-200 )
 					phys:SetAngles((self:GetPos() - closestPlayer:GetShootPos()):Angle())
+					end
 				end
 		end
-		table.Empty(playersInSphere)
 	end
 end
 
@@ -86,19 +110,24 @@ function ENT:GetClosestPlayer(entity, players)
 end
 
 function ENT:Touch( entity )
+	if self.RMH_Exploded then return end -- RMH: Touch can fire several times before Remove() takes effect
 	if entity:IsPlayer() and entity ~= self:GetThrower() then
+		self.RMH_Exploded = true
 		local pos = self:GetPos()
+		-- RMH: the inflictor weapon entity was created and never removed (one leaked entity per explosion)
 		local inflictor = ents.Create("weapon_ttt_paper_plane")
 		local dmgInfo = DamageInfo()
+		local thrower = self:GetThrower()
 
 		dmgInfo:SetDamageType(DMG_BLAST)
-		dmgInfo:SetAttacker(self:GetThrower())
-		dmgInfo:SetInflictor(inflictor)
+		dmgInfo:SetAttacker(IsValid(thrower) and thrower or self)
+		dmgInfo:SetInflictor(IsValid(inflictor) and inflictor or self)
 		dmgInfo:SetDamage(200)
 
 		util.BlastDamageInfo( dmgInfo, pos, 150 )
+		if IsValid(inflictor) then inflictor:Remove() end
 
-		effect = EffectData()
+		local effect = EffectData()
 		effect:SetOrigin(pos)
 		effect:SetStart(pos)
 
@@ -144,7 +173,7 @@ end
 
 function OnHitThrower( victim, attacker )
 	if (attacker:GetDamageType() == DMG_CRUSH) then
-		if attacker:GetInflictor():GetClass() == "ttt_paper_plane_proj" then
+		if IsValid(attacker:GetInflictor()) and attacker:GetInflictor():GetClass() == "ttt_paper_plane_proj" then -- RMH: guard NULL
 			if (victim == attacker:GetInflictor():GetThrower()) then
 				attacker:ScaleDamage( 0 )
 			end

@@ -12,7 +12,12 @@ hook.Add("Initialize", "TOTOverridePlayerSayRoleChat", function()
 				net.WriteUInt(ply:GetRole(), 8)
 				net.WritePlayer(ply)
 				net.WriteString(text)
-				net.Send(GetRoleFilter(ply:GetRole()))
+				-- RMH: traitor-team roles share traitor chat (GetTraitorFilter uses the extended GetTraitor)
+				if ply:GetTraitor() then
+					net.Send(GetTraitorFilter())
+				else
+					net.Send(GetRoleFilter(ply:GetRole()))
+				end
 				return ""
 			end
 

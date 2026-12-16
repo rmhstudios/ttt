@@ -42,6 +42,8 @@ function ENT:Initialize()
 
 end
 
+local Explode -- RMH: forward declaration (see below)
+
 function ENT:DoBananas()
 
 	if self && IsValid(self.Entity) then
@@ -67,8 +69,9 @@ function ENT:DoBananas()
 
 					Physics:ApplyForceCenter(Physics:GetMass() * (Dir+Vector(0,0,2)) * math.Rand(4,8)*10);
 					
-					timer.Simple(0.5,function() Physics:ApplyForceCenter(Vector(0,0,15)*10); end);
-					timer.Simple(1.5 ,function()Explode(T,B)end);
+					-- RMH: IsValid guards (banana can be removed before the timers fire, e.g. round restart)
+					timer.Simple(0.5,function() if IsValid(Physics) then Physics:ApplyForceCenter(Vector(0,0,15)*10); end end);
+					timer.Simple(1.5 ,function() if IsValid(B) then Explode(T,B) end end);
 					if( I == MaxBananaCount) then
 					T = !T;
 					end
@@ -89,8 +92,10 @@ function ENT:DoBananas()
 		
 end
 
-function Explode(T,B)
-	self = B;
+-- RMH: was a GLOBAL function named "Explode" that also assigned a GLOBAL `self` (both generic names);
+-- now local. Declared before ENT:DoBananas via the forward declaration below.
+Explode = function(T,B)
+	local self = B;
 	if IsValid(B.Spawner) then
 
 		if T then

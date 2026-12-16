@@ -1,7 +1,10 @@
 local ttt_detective_hats_allmodels = CreateConVar("ttt_detective_hats_allmodels", 1, FCVAR_ARCHIVE + FCVAR_NOTIFY)
 
-GetConVar("ttt_detective_hats_reclaim"):SetBool(true)
-GetConVar("ttt_detective_hats_reclaim_any"):SetBool(true)
+-- RMH: nil-safe (a gamemode build without these convars errored and aborted the rest of this file)
+for _, name in ipairs({"ttt_detective_hats_reclaim", "ttt_detective_hats_reclaim_any"}) do
+	local cv = GetConVar(name)
+	if cv then cv:SetBool(true) end
+end
 
 local function IsDet(ply)
 	if ply.IsActiveDetectiveTeam then

@@ -42,7 +42,7 @@ if CLIENT then
 end
 ----------END TTT Stuff----------
 
-throwsound = Sound( "Weapon_SLAM.SatchelThrow" )
+local throwsound = Sound( "Weapon_SLAM.SatchelThrow" ) -- RMH: was global
 
 function SWEP:PrimaryAttack()
 	if SERVER then
@@ -57,24 +57,28 @@ function SWEP:SecondaryAttack()
 end
 
 function SWEP:SpawnExplosiveBody()
+	-- RMH: ply/corpse/corpse_owner were globals (a global "ply" breaks other addons)
+	local corpse_owner = self.Owner
+	if not IsValid(corpse_owner) then return end
 	local dmg = DamageInfo()
 	
-	ply = table.Random(player.GetAll());
+	local ply = table.Random(player.GetAll());
 	
 	dmg:SetAttacker(ply)
 	dmg:SetInflictor(ply)
 	dmg:SetDamage(10)
 	dmg:SetDamageType( DMG_BULLET ) 
 	
-	corpse = CORPSE.Create(self.Owner, ply, dmg)
+	local corpse = CORPSE.Create(corpse_owner, ply, dmg)
+	if not IsValid(corpse) then return end
     CORPSE.SetCredits(corpse, 0)
     corpse.killer_sample = nil
+    corpse.kills = {} -- RMH: don't confirm the buyer's real kills
     self.Weapon:EmitSound(throwsound)
     self.Weapon:SendWeaponAnim(ACT_VM_SECONDARYATTACK)
-   
-    corpse_owner = self.Owner
 	
-	corpses[corpse] = corpse_owner
+	BoomBodyCorpses = BoomBodyCorpses or {}
+	BoomBodyCorpses[corpse] = corpse_owner
    
 	corpse_owner:StripWeapon( "weapon_boombody" )
 end

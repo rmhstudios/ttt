@@ -9,6 +9,7 @@ hook.Add("TTTCheckForWin", "TOTCheckForWin", function()
 	if GetConVar("ttt_debug_preventwin"):GetInt() ~= 0 then return WIN_NONE end
 
 	TOT_last_win_was_bees = false
+	if GetGlobalBool("TOT_BeesWin", false) then SetGlobalBool("TOT_BeesWin", false) end
 
 	if GAMEMODE and (GAMEMODE.MapWin == WIN_TRAITOR or GAMEMODE.MapWin == WIN_INNOCENT) then
 		local mw = GAMEMODE.MapWin
@@ -25,6 +26,8 @@ hook.Add("TTTCheckForWin", "TOTCheckForWin", function()
 		if v.GetPhoenixRespawning and v:GetPhoenixRespawning() then return true end
 		if v.GetJesterRespawning and v:GetJesterRespawning() then return true end
 		if v.GetInfectedConverting and v:GetInfectedConverting() then return true end
+		-- RMH: generic "dead but coming back" flag (Swapper, Medic/Hypnotist revives in progress)
+		if v:GetNWBool("rmh_respawning", false) then return true end
 		return false
 	end
 
@@ -32,6 +35,7 @@ hook.Add("TTTCheckForWin", "TOTCheckForWin", function()
 		if IsAliveForWinCheck(v) and v:IsTerror() then
 			local role = v:GetRole()
 
+			-- RMH: GetTraitor covers ROLE.is_traitor_team roles (sh_tot_playermeta.lua)
 			if v:GetTraitor() then
 				traitor_alive = true
 			elseif role == ROLE_INNOCENT or role == ROLE_DETECTIVE then
@@ -53,6 +57,7 @@ hook.Add("TTTCheckForWin", "TOTCheckForWin", function()
 	-- nobody survived at all - counts as a traitor win, client displays it as "BEES WIN"
 	if teams_alive == 0 then
 		TOT_last_win_was_bees = true
+		SetGlobalBool("TOT_BeesWin", true) -- RMH: the round report reads this instead of guessing from the traitor count
 		return WIN_TRAITOR
 	end
 

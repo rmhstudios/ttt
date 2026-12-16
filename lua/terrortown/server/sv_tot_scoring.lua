@@ -148,6 +148,14 @@ hook.Add("Initialize", "TOTOverrideSCORE", function()
 				e.att.team = GetScoringTeam(attacker)
 			end
 
+			-- RMH: vanilla's round-report event list (and damage-log style addons) read .tr; without it every
+			-- kill showed the "team kill" icon
+			e.vic.tr = e.vic.team == "traitor"
+			e.att.tr = e.att.team == "traitor"
+			-- RMH: real role ids for consumers that want more than the team
+			e.vic.r = victim:GetRole()
+			if e.att.sid64 ~= -1 then e.att.r = attacker:GetRole() end
+
 			self:AddEvent(e)
 		end
 

@@ -64,9 +64,19 @@ function SWEP:Deploy()
 end
 
 function SWEP:OnRemove()
-	if CLIENT and IsValid(self.Owner) and self.Owner == LocalPlayer() and self.Owner:Alive() then
+	-- RMH: only switch back if these were the active weapon; free the clientside world model
+	if CLIENT and IsValid(self.Owner) and self.Owner == LocalPlayer() and self.Owner:Alive() and self.Owner:GetActiveWeapon() == self then
 		RunConsoleCommand("lastinv")
 	end
+	if CLIENT and IsValid(self.WModel) then
+		self.WModel:Remove()
+		self.WModel = nil
+	end
+end
+
+-- RMH: timers were named by UniqueID(), which is identical for every bot; use the entity index
+local function RMH_PKTimer(ply)
+	return "RMH_PainkillersDecay_" .. ply:EntIndex()
 end
 
 if CLIENT then
@@ -99,23 +109,25 @@ function SWEP:PrimaryAttack()
 				self.Owner:SetAnimation( PLAYER_ATTACK1 )
 				local pillshavebeeneaten = 1
 				if SERVER then
+					local User = self.Owner -- RMH: captured; the weapon may be dropped/removed within 0.5s
 					timer.Simple( 0.5, function()
+						-- RMH: abort if the pills changed hands, were removed, or the user died meanwhile
+						if not IsValid(self) or not IsValid(User) or self.Owner ~= User or not User:Alive() then return end
 						self:Remove()
 						local pillshavebeeneaten = 0
-						local User = self.Owner
 										
 						local HealthBoost = (userMaxhealth - userHealthwhentakingpills) --amount of health to give is how many health short of max health the player is
 						User:SetHealth(math.Clamp(User:Health() + HealthBoost, 1, userMaxhealth)) --sets health to what should be max
-						DamageLog("PAINKILLERS:\t " .. self.Owner:Nick() .. " [" .. self.Owner:GetRoleString() .. "]" .. " downed a bottle of painkillers.")
+						DamageLog("PAINKILLERS:\t " .. User:Nick() .. " [" .. User:GetRoleString() .. "]" .. " downed a bottle of painkillers.")
 						
-						timer.Create(User:UniqueID() .. "hpboost", decayrate, HealthBoost, function() --timer recurs on the decayrate for the number of times equivalent to the number of hp added
-							if IsValid(User) then
-								User:SetHealth(User:Health()-1)
+						local tname = RMH_PKTimer(User)
+						timer.Create(tname, decayrate, HealthBoost, function() --timer recurs on the decayrate for the number of times equivalent to the number of hp added
+							-- RMH: stop on invalid/dead users (indexed a NULL player before)
+							if not IsValid(User) or not User:Alive() or User:Health() <= 1 then
+								timer.Remove(tname) --stops when player hits 1 hp; you cannot die from painkiller decay
+								return
 							end
-							
-							if not User:IsValid() or User:Health() <= 1 then
-								timer.Destroy(User:UniqueID() .. "hpboost") --stops when player hits 1 hp; you cannot die from painkiller decay
-							end
+							User:SetHealth(User:Health()-1)
 						end)
 					end)
 					
@@ -130,14 +142,14 @@ function SWEP:PrimaryAttack()
 end
 
 hook.Add("TTTEndRound", "KillPainkillersTimer_End", function()
-	for k,v in pairs(player.GetAll()) do
-		timer.Destroy(v:UniqueID() .. "hpboost")
+	for _, v in player.Iterator() do
+		timer.Remove(RMH_PKTimer(v))
 	end
 end)
 
 hook.Add("TTTPrepareRound", "KillPainkillersTimer_Prep", function()
-	for k,v in pairs(player.GetAll()) do
-		timer.Destroy(v:UniqueID() .. "hpboost")
+	for _, v in player.Iterator() do
+		timer.Remove(RMH_PKTimer(v))
 	end
 end)
 

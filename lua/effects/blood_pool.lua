@@ -98,6 +98,16 @@ function EFFECT:Think()
 	local pos = ent:GetBonePosition(self.BoneID)
 
 	if not self.BloodPool then
+		-- RMH: if no pool could be placed within MaxBloodTime (corpse on a slope, in water, carried around)
+		-- the effect used to live on until the ragdoll was removed, holding an unfinished ParticleEmitter
+		-- and calling GetBonePosition every frame. Give up cleanly instead.
+		if CurTime() >= self.MaxBloodTime or not pos then
+			if self.ParticleEmitter and self.ParticleEmitter:IsValid() then
+				self.ParticleEmitter:Finish()
+			end
+			return false
+		end
+
 		if not self.ParticleEmitter then
 			self.ParticleEmitter = ParticleEmitter(pos, true)
 		end
@@ -132,7 +142,10 @@ function EFFECT:Think()
 					
 					local textures = BLOOD_POOL_TEXTURES[self.BloodColor]
 					
-					if not textures then return end
+					if not textures then
+						self.ParticleEmitter:Finish() -- RMH: don't leak the emitter
+						return false
+					end
 					
 					local particle = self.ParticleEmitter:Add(table.Random(textures), tr.HitPos)
 					particle:SetStartSize(0)
@@ -153,6 +166,7 @@ function EFFECT:Think()
 	else
 		if self.ParticleEmitter and IsValid(self.ParticleEmitter) then
 			self.ParticleEmitter:Finish()
+			self.ParticleEmitter = nil -- RMH: finish once, not every frame
 		end
 		
 		-- keep the particle alive.

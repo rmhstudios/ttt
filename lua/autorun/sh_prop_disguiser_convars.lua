@@ -22,6 +22,17 @@ if SERVER then
 		SetGlobalInt("ttt_prop_disguiser_max_prop_size", GetConVar("ttt_prop_disguiser_max_prop_size"):GetInt())
     end)
 
+    -- RMH: "TTT2SyncGlobals" only exists in TTT2, so under vanilla TTT the globals were never set and the
+    -- weapon always used its hard-coded defaults, ignoring the server's convars. Sync them ourselves.
+    local function RMH_SyncPDGlobals()
+		SetGlobalInt("ttt_prop_disguiser_time", GetConVar("ttt_prop_disguiser_time"):GetInt())
+		SetGlobalInt("ttt_prop_disguiser_cooldown", GetConVar("ttt_prop_disguiser_cooldown"):GetInt())
+		SetGlobalInt("ttt_prop_disguiser_min_prop_size", GetConVar("ttt_prop_disguiser_min_prop_size"):GetInt())
+		SetGlobalInt("ttt_prop_disguiser_max_prop_size", GetConVar("ttt_prop_disguiser_max_prop_size"):GetInt())
+    end
+    hook.Add("InitPostEntity", "RMH_PropDisguiserSyncGlobals", RMH_SyncPDGlobals)
+    hook.Add("TTTPrepareRound", "RMH_PropDisguiserSyncGlobals", RMH_SyncPDGlobals)
+
     cvars.AddChangeCallback("ttt_prop_disguiser_time", function(cv, old, new)
 		SetGlobalInt("ttt_prop_disguiser_time", tonumber(new))
 	end)

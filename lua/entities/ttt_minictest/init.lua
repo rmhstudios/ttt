@@ -81,22 +81,36 @@ local COOLDOWN_TIME = 1
 local mymodel = ""
 local mymodelmodel = ""
 
+-- RMH: these were global functions (generic names, clobbered by/clobbering other addons)
+local HasVictimLOS, CanVictimSeeUs
+
 function ENT:Initialize()
-	mymodel = table.Random(ents.FindByClass( "prop_*" ))
-local	mymodelcount = table.Count(ents.FindByClass( "prop_*" ))
-	if math.random( 1, mymodelcount ) > 1 then
-	
-	
-	
+	-- RMH: was table.Random(ents.FindByClass("prop_*")), which also picked (and deleted!) doors
+	-- (prop_door_rotating), player corpses (prop_ragdoll) and static map props (prop_dynamic), could
+	-- pick the same prop twice in one burst, errored with math.random(1, 0) on prop-less maps, and
+	-- otherwise fell back to SetModel("") (an invisible broken entity at the map origin).
+	-- Only physics props are mimicked now; with none left the mimic removes itself.
+	local candidates = {}
+	for _, p in ipairs( ents.FindByClass( "prop_physics*" ) ) do
+		if IsValid( p ) and not p.RMH_Mimicked and not IsValid( p:GetParent() ) then
+			local mdl = p:GetModel()
+			if mdl and mdl ~= "" then candidates[ #candidates + 1 ] = p end
+		end
+	end
+	mymodel = candidates[ math.random( 1, math.max( 1, #candidates ) ) ]
+	if not IsValid( mymodel ) then
+		self.RMH_NoProp = true
+		SafeRemoveEntityDelayed( self, 0 )
+		return
+	end
+	mymodel.RMH_Mimicked = true
+
 	self:SetModel( mymodel:GetModel() )
 	self:SetPos(mymodel:GetPos())
+	self:SetAngles(mymodel:GetAngles()) -- RMH: keep the disguise's orientation
+	self:SetSkin(mymodel:GetSkin() or 0)
 
-	if SERVER then
 	mymodel:Remove()
-	end
-	else
-	self:SetModel( mymodelmodel )
-	end
 	
 	
 
@@ -189,11 +203,15 @@ function ENT:Think()
 
 	self:NextThink( CurTime() + 0.2 )
 
-	if not self.Attacker:IsValid() then
+	if self.RMH_NoProp then return end -- RMH: being removed (no prop to mimic)
+	if not IsValid( self.Phys ) then return true end -- RMH: everything below needs physics
+
+	if not IsValid( self.Attacker ) then
 		self:SetAttacker( self )
 	end
 
 	
+	-- RMH: FindTarget (an ents.FindInSphere) was re-run up to 4 times per think; reuse this result
 	local target = self:FindTarget()
 
 if target == NULL then
@@ -211,10 +229,10 @@ end
 	
 	if self.Waddling then
 	
-		if target:IsPlayer() then
+		if IsValid(target) and target:IsPlayer() then -- RMH: target can be NULL
 			if target:IsValid() and not target:IsSpec() and not target:GetNWBool("stealthed", false) then 
  			
-				if CanVictimSeeUs(self:FindTarget(), self) == false then
+				if CanVictimSeeUs(target, self) == false then
 				
 			
 				self.Anger = self.Anger + ANGER_RATE
@@ -262,7 +280,7 @@ end
 //			print(CanVictimSeeUs(self:FindTarget(), self))	
 	if not self:CanSeeTarget() then
 
-	if CanVictimSeeUs(self:FindTarget(), self) then
+	if CanVictimSeeUs(target, self) then
 		self:StartWaddling()
 		return true
 	end
@@ -271,8 +289,8 @@ end
 	
 	
 	if CurTime() > self.NextJump then
-	if IsValid(self:FindTarget()) and self:FindTarget():IsPlayer() then
-	 if CanVictimSeeUs(self:FindTarget(), self) == false then		
+	if IsValid(target) and target:IsPlayer() then
+				if CanVictimSeeUs(target, self) == false then		
 		self.Attacking = false
 		
 		if not self:OnSomething() then
@@ -312,7 +330,8 @@ function ENT:PhysicsCollide( data, phys )
 		if data.HitEntity:GetRole() == ROLE_DETECTIVE then
 		dmg = 10
 		end
-			if data.HitEntity:GetActiveWeapon():GetClass() == "weapon_ttt_riot" then
+			local hitwep = data.HitEntity:GetActiveWeapon() -- RMH: can be NULL
+			if IsValid(hitwep) and hitwep:GetClass() == "weapon_ttt_riot" then
 				dmg = 5
 			end
 		end
@@ -325,7 +344,7 @@ function ENT:PhysicsCollide( data, phys )
         dmginfo:SetDamageForce(self:GetPos() - data.HitEntity:GetPos())
         dmginfo:SetDamagePosition(data.HitEntity:GetPos())
 		
-		if self.IsPoisoned then
+		if self.IsPoisoned and isfunction(TakePoisonDamage) then -- RMH: global from another addon
 			if data.HitEntity:IsPlayer() then
 				TakePoisonDamage(data.HitEntity, self.Attacker, self)
 			end
@@ -342,7 +361,7 @@ end
 function ENT:OnTakeDamage( dmginfo )
 	self.Anger = self.Anger + 25
 	
-	if dmginfo:GetAttacker():IsPlayer() and IsValid(dmginfo:GetAttacker():GetActiveWeapon()) and dmginfo:GetAttacker():GetActiveWeapon():GetClass() == "weapon_ttt_poisondart" then
+	if IsValid(dmginfo:GetAttacker()) and dmginfo:GetAttacker():IsPlayer() and IsValid(dmginfo:GetAttacker():GetActiveWeapon()) and dmginfo:GetAttacker():GetActiveWeapon():GetClass() == "weapon_ttt_poisondart" then
 		self.IsPoisoned = true
 	else
 		self.IsPoisoned = false
@@ -351,7 +370,10 @@ function ENT:OnTakeDamage( dmginfo )
 if self:GetModel() == "models/props_c17/oildrum001_explosive.mdl" then
 	local explode = ents.Create( "env_explosion" ) -- creates the explosion
 	explode:SetPos( self:GetPos() ) -- this creates the explosion where you were looking
-	explode:SetOwner( self.Owner ) -- this sets you as the person who made the explosion
+	-- RMH: credit the barrel blast to whoever shot it (self.Owner is always NULL here)
+	local boomOwner = dmginfo:GetAttacker()
+	if not IsValid( boomOwner ) or not boomOwner:IsPlayer() then boomOwner = self.Attacker end
+	if IsValid( boomOwner ) then explode:SetOwner( boomOwner ) end
 	explode:Spawn() -- this actually spawns the explosion
 	explode:SetKeyValue( "iMagnitude", "50" ) -- the magnitude
 	explode:Fire( "Explode", 0, 0 )
@@ -372,7 +394,7 @@ end
 		if dmginfo:GetAttacker():IsWorld() then
 			self:DoDeath()
 		else
-			timer.Simple( math.Rand( 0.05, 0.1 ), function() self:DoDeath() end )
+			timer.Simple( math.Rand( 0.05, 0.1 ), function() if IsValid( self ) then self:DoDeath() end end ) -- RMH: IsValid
 		end
 		
 		return
@@ -542,7 +564,7 @@ end
 
 function ENT:JumpAtTarget()
 
-if self.Target == NULL then
+if not IsValid( self.Target ) or not IsValid( self.Phys ) then -- RMH: was == NULL (removed targets errored)
 else
 	local vel
 	if self.TargetHasPhysics then
@@ -625,7 +647,7 @@ function ENT:Waddle( phys, dt )
 
 end
 
-function HasVictimLOS(TargetAng, selfang)
+HasVictimLOS = function(TargetAng, selfang)
     
     local tr = util.TraceLine(
         {
@@ -641,7 +663,7 @@ function HasVictimLOS(TargetAng, selfang)
     
 end
 
-function CanVictimSeeUs(TargetAng, selfang)
+CanVictimSeeUs = function(TargetAng, selfang)
 if selfang:GetModel() ~= "models/props/de_tides/vending_turtle.mdl" then
 if IsValid(TargetAng) then
     local ViewEnt = TargetAng:GetViewEntity()

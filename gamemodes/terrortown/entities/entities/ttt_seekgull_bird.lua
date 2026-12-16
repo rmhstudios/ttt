@@ -20,6 +20,10 @@ if CLIENT then
 end
 
 function ENT:PlaySpawnSounds()
+	-- RMH: server only (the client copy doubled every sound) and a per-entity timer name
+	-- (the shared "SeagullSoundsLoop" timer was overwritten by every new seekgull)
+	if CLIENT then return end
+	local tname = "RMH_SeagullSoundsLoop_" .. self:EntIndex()
 	local seagullSquawks = {
 		"ambient/creatures/seagull_idle1.wav",
 		"ambient/creatures/seagull_idle2.wav",
@@ -33,7 +37,7 @@ function ENT:PlaySpawnSounds()
 	self:EmitSound(seagullSquawks[math.random(#seagullSquawks)], 75, 100, 2.5)
 	self:EmitSound(flappingSounds[math.random(#flappingSounds)], 75, 100, 2)
 	local loopCount = 0
-	timer.Create("SeagullSoundsLoop", 2.5, 0, function()
+	timer.Create(tname, 2.5, 0, function()
 		if IsValid(self) and not self:GetNWBool("HitTarget", false) then -- stop making sounds once seagull has hit target but wait for trails to dissipate
 			local loopCount = loopCount + 1
 			self:EmitSound(flappingSounds[math.random(#flappingSounds)], 75, 100, 2)
@@ -41,7 +45,7 @@ function ENT:PlaySpawnSounds()
 				self:EmitSound(seagullSquawks[math.random(#seagullSquawks)], 75, 100, 0.75)
 			end
 		else
-			timer.Remove("SeagullSoundsLoop")
+			timer.Remove(tname)
 		end
 	end)
 end
@@ -194,12 +198,12 @@ function ENT:Think()
 					dmg:SetDamage(1)
 					dmg:SetDamageType(DMG_CLUB)
 					dmg:SetInflictor(self)
-					dmg:SetAttacker(self.Owner or self)
+					dmg:SetAttacker(IsValid(self.Owner) and self.Owner or self) -- RMH: NULL owner is truthy
 					self.FurthestPlayer:TakeDamageInfo(dmg)
 					self:PlayCrashSounds()
 					local deadSeagull = ents.Create( "prop_ragdoll" ) 
 					deadSeagull:SetModel("models/seagull.mdl")
-					spawnDeadSeagullPos = self:GetPos()
+					local spawnDeadSeagullPos = self:GetPos() -- RMH: was a global
 					deadSeagull:SetPos(spawnDeadSeagullPos)
 					deadSeagull:SetAngles(self:GetAngles())
 					self:SetNoDraw(true)

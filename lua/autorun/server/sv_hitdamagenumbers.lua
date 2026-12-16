@@ -1,6 +1,17 @@
 AddCSLuaFile("autorun/client/cl_hitdamagenumbers.lua")
 
+-- RMH: every setting lives in a Lua local/global that is only updated by a cvar change callback. Convars keep their
+-- value across a map change (and loadSettings() re-sets the same saved values), so no callback fires and the addon
+-- silently ran with its hard-coded defaults on every map after the first. All sv_hitnums_* callbacks are now fired
+-- once after load (see RMH_HDN_SyncConVars at the bottom).
+local RMH_HDN_CVars = {}
+local function CreateConVar(name, ...)
+	RMH_HDN_CVars[#RMH_HDN_CVars + 1] = name
+	return _G.CreateConVar(name, ...)
+end
+
 util.AddNetworkString( "hdn_initPly" )
+util.AddNetworkString( "RMH_hdn_requestInit" )
 util.AddNetworkString( "hdn_spawn" )
 util.AddNetworkString( "hdn_refreshColours" )
 util.AddNetworkString( "hdn_forceToggleOn" )
@@ -71,7 +82,7 @@ end )
 CreateConVar( "sv_hitnums_alpha", 1.0 )
 SetGlobalFloat( "HDN_AlphaMul", 1.0 )
 cvars.AddChangeCallback( "sv_hitnums_alpha", function()
-	SetGlobalInt("HDN_AlphaMul", math.Clamp(GetConVarNumber("sv_hitnums_alpha"), 0, 1))
+	SetGlobalFloat("HDN_AlphaMul", math.Clamp(GetConVarNumber("sv_hitnums_alpha"), 0, 1)) -- RMH: was SetGlobalInt (client reads the float)
 end )
 
 -- Critical indicator mode.
@@ -371,13 +382,17 @@ hook.Add( "EntityTakeDamage", "hdn_onEntDamage_recordLastHealth", function(targe
 end )
 
 
-hook.Add( "PostEntityTakeDamage", "hdn_onEntDamage", function(target, dmginfo)
+hook.Add( "PostEntityTakeDamage", "hdn_onEntDamage", function(target, dmginfo, took)
 	
 	if not on then return end
 	if not target:IsValid() then return end
+	-- RMH: damage that was blocked or zeroed (e.g. ToT Jester's fire/fall/blast immunity) used to pop a "0"
+	-- for the attacker, which outs the Jester. Only show damage that actually landed.
+	if took == false or dmginfo:GetDamage() <= 0 then return end
 	if target:GetCollisionGroup() == COLLISION_GROUP_DEBRIS then return end
 	
 	local attacker         = dmginfo:GetAttacker()
+	if not attacker or attacker == NULL then return end -- RMH: NULL attacker guard (world is still allowed)
 	local attackerIsPlayer = attacker:IsPlayer()
 	
 	if not ( attackerIsPlayer or showAll ) then return end
@@ -522,7 +537,7 @@ hook.Add( "ShutDown", "hdn_saveSettings", function()
 end)
 
 
-hook.Add( "PlayerAuthed", "hdn_initializePlayer", function(pl)
+local function sendInit(pl)
 	
 	net.Start("hdn_initPly")
 
@@ -537,6 +552,18 @@ hook.Add( "PlayerAuthed", "hdn_initializePlayer", function(pl)
 	
 	net.Send(pl)
 	
+end
+
+-- RMH: PlayerAuthed fires while the client is still loading, before its Lua can receive net messages, so the init
+-- message (font + "initialized" flag) was often lost and that player never saw any hit numbers. Still sent there,
+-- plus on request from the client once it is in game (one answer per player per 5s).
+hook.Add( "PlayerAuthed", "hdn_initializePlayer", sendInit )
+
+net.Receive( "RMH_hdn_requestInit", function(len, pl)
+	if not IsValid(pl) then return end
+	if (pl.RMH_HDNNextInit or 0) > CurTime() then return end
+	pl.RMH_HDNNextInit = CurTime() + 5
+	sendInit(pl)
 end )
 
 
@@ -544,6 +571,26 @@ end )
 if not loadSettings() then
 	saveSettings()
 end
+
+-- RMH: fire every registered sv_hitnums_* change callback once with the current value (after loadSettings'
+-- RunConsoleCommands have been processed), so the locals/globals match the convars on every map
+hook.Add("InitPostEntity", "RMH_HDN_SyncConVars", function()
+	timer.Simple(0.5, function()
+		for _, name in ipairs(RMH_HDN_CVars) do
+			local cbs = cvars.GetConVarCallbacks(name)
+			if cbs then
+				local value = GetConVarString(name)
+				for _, cb in ipairs(cbs) do
+					local fn = istable(cb) and cb[1] or cb
+					if isfunction(fn) then
+						local ok, err = pcall(fn, name, value, value)
+						if not ok then ErrorNoHalt("[HitNumbers] " .. name .. ": " .. tostring(err) .. "\n") end
+					end
+				end
+			end
+		end
+	end)
+end)
 
 
 Msg("-- Hit Numbers loaded --")

@@ -28,12 +28,17 @@ end
 
 -- Fix the weapon quick swap mod erroring when trying to swap a weapon without a SWEP.Primary.ClipMax set
 local function FixWeaponQuickSwap()
-    if not hook.GetTable()["InitPostEntity"]["WQS.QuickSwapInit"] then return end
-    SWEP = weapons.GetStored("weapon_base")
+    -- RMH: weapon_quick_swap.lua now guards ClipMax/StoredAmmo itself; this stays as a harmless second layer.
+    -- Fixed: it assigned the GLOBAL `SWEP` (clobbering the weapon-registration global) and indexed a
+    -- possibly-nil hook table; also made idempotent.
+    local ipe = hook.GetTable()["InitPostEntity"]
+    if not (ipe and ipe["WQS.QuickSwapInit"]) then return end
+    local SWEP = weapons.GetStored("weapon_base")
+    if not (SWEP and SWEP.UseOverride) or SWEP.OldUseOverride then return end
     SWEP.OldUseOverride = SWEP.UseOverride
 
     function SWEP:UseOverride(...)
-        if not self.Primary.ClipMax then
+        if istable(self.Primary) and not self.Primary.ClipMax then
             self.Primary.ClipMax = -1
         end
 
@@ -62,7 +67,7 @@ if CLIENT then
     hook.Add("InitPostEntity", "StigTTTFixes", function()
         local calcViewHooks = hook.GetTable()["CalcView"]
         if not calcViewHooks then return end
-        oldCalcView = calcViewHooks["prone.ViewTransitions"]
+        local oldCalcView = calcViewHooks["prone.ViewTransitions"] -- RMH: was a leaked global
         if not oldCalcView then return end
 
         hook.Add("CalcView", "prone.ViewTransitions", function(ply, ...)

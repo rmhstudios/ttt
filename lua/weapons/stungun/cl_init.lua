@@ -18,6 +18,8 @@ if STUNGUN.IsTTT then
 	//TTT stuff
 	-- Path to the icon material
 	SWEP.Icon = "stungun/icon_stungun"
+	-- RMH: Kind is WEAPON_EQUIP1, whose slot is 6 (Slot = 1 put it in the pistol slot of the switcher/shop)
+	SWEP.Slot = 6
 
 	local ammotext = ""
 	if SWEP.Ammo > 0 then
@@ -65,7 +67,6 @@ hook.Add("PlayerBindPress", "Tazer", function(ply,bind,pressed)
 			end
 			
 			ply.thirdpersonview = not ply.thirdpersonview
-			print(ply.thirdpersonview)
 		end
 	end
 end)
@@ -181,7 +182,8 @@ local function GrabPlyInfo(ply)
 	if STUNGUN.IsTTT then
 		local text, color
 		if ply:GetNWBool("disguised", false) then
-			 if LocalPlayer():IsTraitor() or LocalPlayer():IsSpec() then
+			 -- RMH: whole traitor team (ToT roles) sees disguised names, like vanilla traitors
+			 if LocalPlayer():IsTraitor() or LocalPlayer():IsSpec() or (RMHTTT and RMHTTT.IsTraitorTeam and RMHTTT.IsTraitorTeam(LocalPlayer())) then
 					text = ply:Nick() .. LANG.GetUnsafeLanguageTable().target_disg
 			 else
 					-- Do not show anything
@@ -363,6 +365,8 @@ function SWEP:DrawScreen(x, y, w, h)
 end
 
 function SWEP:Initialize()
+	-- RMH: run the TTT base init too (hold type, deploy speed, clip) - it was skipped on the client
+	if self.BaseClass and self.BaseClass.Initialize then self.BaseClass.Initialize(self) end
 	// Create a new table for every weapon instance
 	self.VElements = table.FullCopy( self.VElements )
 	self.WElements = table.FullCopy( self.WElements )
@@ -434,7 +438,7 @@ end
 
 net.Receive("tazerondrop",function()
 	local swep = net.ReadEntity()
-	swep:OnDrop()
+	if IsValid(swep) and swep.OnDrop then swep:OnDrop() end -- RMH: entity may not exist clientside
 end)
 
 SWEP.vRenderOrder = nil

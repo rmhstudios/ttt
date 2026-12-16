@@ -110,7 +110,8 @@ if SERVER then
 		local dmgtype = dmginfo:GetDamageType()
 		if VMS.DMGBlacklist[dmgtype] then return end
 		local dmg = dmginfo:GetDamage()
-		local scale = math.Clamp(dmg / (ent:GetMaxHealth() / 5), 0, 2)
+		-- RMH: MaxHealth 0 (props etc.) divided by zero -> NaN scale
+		local scale = math.Clamp(dmg / (math.max(ent:GetMaxHealth(), 1) / 5), 0, 2)
 		
 		if ent:IsPlayer() and ent:GetInfoNum("vms_cl_enable", 1) == 1 then
 			if dmgtype == DMG_BLAST then
@@ -121,7 +122,8 @@ if SERVER then
 			
 			local tex = GetBloodTexture(ent)
 			
-			if dmginfo:GetAttacker():GetClass() == "npc_antlion_worker" and dmgtype == DMG_ACID then -- Antlion workers spit acid...
+			local att = dmginfo:GetAttacker() -- RMH: NULL attacker guard
+			if IsValid(att) and att:GetClass() == "npc_antlion_worker" and dmgtype == DMG_ACID then -- Antlion workers spit acid...
 				tex = GetBloodTexture(dmginfo:GetAttacker())
 			end
 			
@@ -133,7 +135,8 @@ if SERVER then
 		local range = vms_sv_distance:GetInt()
 		if ent.Type == "ai" or ent:IsNPC() or type(ent) == "NextBot" or ent:IsPlayer() then -- NPCs, SNPCs, NextBots, Players
 			for _,ply in pairs(ents.FindInSphere(ent:GetPos(), range)) do
-				if IsValid(ply) and ply:IsPlayer() and ply != ent and ply:GetInfoNum("vms_cl_enable", 1) == 1  then
+				-- RMH: skip dead players / TTT spectators (they have no viewmodel; it was wasted net traffic)
+				if IsValid(ply) and ply:IsPlayer() and ply != ent and ply:Alive() and (not ply.IsSpec or not ply:IsSpec()) and ply:GetInfoNum("vms_cl_enable", 1) == 1  then
 					local dist = (ply:EyePos() - ent:GetPos()):Length()
 					
 					local tex = GetBloodTexture(ent)
@@ -215,7 +218,10 @@ else
 		end
 	end, "vms_cl_enable_identifier")
 	
-	VMS.RTSize = math.Truncate(math.min(ScrW(), ScrH()) / 512) * 512
+	-- RMH: one render target is created PER stained viewmodel material and is never freed. At 1080p the old
+	-- formula gave 1024x1024 (4 MB each), at 4K 2048x2048 (16 MB each), and below 512px height 0 (broken).
+	-- With dozens of weapons that is hundreds of MB of VRAM on low-end machines; 512 looks the same for stains.
+	VMS.RTSize = math.Clamp(math.Truncate(math.min(ScrW(), ScrH()) / 512) * 512, 256, 512)
 	VMS.WipeTime = 0
 	VMS.RainTime = 0
 	VMS.ProneTime = 0

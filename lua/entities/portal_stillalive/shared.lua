@@ -1,5 +1,7 @@
 ENT.Type = "anim"
-ENT.Base = "base_gmodentity"
+-- RMH: base_gmodentity only exists in sandbox-derived gamemodes; terrortown has base_anim.
+-- This entity uses none of base_gmodentity's methods, so base_anim is a drop-in replacement.
+ENT.Base = "base_anim"
 ENT.PrintName		= "Still Alive"
 ENT.Author			= "Totster"
 ENT.Contact			= "totster@hotmail.com"

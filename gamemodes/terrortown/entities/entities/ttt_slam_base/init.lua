@@ -27,14 +27,17 @@ function ENT:SendWarn(armed)
 			end
 		end
 
-		if (!armed) then
-			if (TTT2) then
+		-- RMH: under vanilla TTT the "armed" warning (with the SLAM position) was broadcast to EVERY
+		-- client, leaking traitor mine positions to innocents (and to any HUD skin that draws RADAR.bombs).
+		-- Vanilla C4 sends its warnings to traitors only; do the same for both armed and disarmed.
+		if (TTT2) then
+			if (!armed) then
 				net.Send(GetTeamFilter(owner:GetTeam(), true))
 			else
-				net.Send(GetTraitorFilter(true))
+				net.Broadcast()
 			end
 		else
-			net.Broadcast()
+			net.Send(GetTraitorFilter(true))
 		end
 	end
 end

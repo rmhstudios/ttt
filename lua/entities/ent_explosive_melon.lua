@@ -4,22 +4,9 @@ ENT.Type = "anim"
 ENT.Base = "base_anim"
 ENT.Spawnable = false
 
-local melon = Material( "models/props_junk/watermelon01.mdl" )
-
+-- RMH: removed Material() of a .mdl path and per-frame vector/angle math whose results were unused
 function ENT:Draw()
-self:DrawModel()
-	local vel = self:GetVelocity()
-	if ( vel:Length() < 0.5 ) then vel = self:GetAngles():Forward() end
-	
-	vel:Normalize()
-	
-	local vz = vel:Angle().p
-
-	vel:Rotate( Angle( 0, 90, 0 ) )
-	vel.z = 0
-
-	surface.SetDrawColor( color_white )
-	
+	self:DrawModel()
 end
 
 
@@ -32,9 +19,10 @@ function ENT:Initialize()
 	self:SetSolid( SOLID_VPHYSICS )         
  
         local phys = self:GetPhysicsObject()
-	if (phys:IsValid()) then
+	-- RMH: server only and owner guard (client Initialize indexed a NULL owner)
+	if SERVER and (phys:IsValid()) and IsValid(self:GetOwner()) then
 		phys:Wake()
-		local velocity = self.Owner:GetAimVector()
+		local velocity = self:GetOwner():GetAimVector()
 	velocity = velocity * 100000
 	velocity = velocity + ( VectorRand() * 1 ) 
 	phys:ApplyForceCenter( velocity )
@@ -42,15 +30,23 @@ function ENT:Initialize()
 end
 
 function ENT:PhysicsCollide( data, physobj )
+	-- RMH: explode once (several collisions can arrive before Remove takes effect) and outside the
+	-- physics callback; attacker falls back to the melon if the shooter left
+	if CLIENT or self.RMH_Exploded then return end
+	self.RMH_Exploded = true
+	timer.Simple(0, function()
+	if not IsValid(self) then return end
+	local owner = self:GetOwner()
 	local ent = ents.Create( "env_explosion" )
 	ent:SetPos( self:GetPos() )
-	ent:SetOwner( self:GetOwner() )
+	ent:SetOwner( owner )
 	ent:SetPhysicsAttacker( self )
 	ent:Spawn()
 	ent:SetKeyValue( "iMagnitude", "0" )
 	ent:Fire( "Explode", 0, 0 )
 	
-	util.BlastDamage( self, self:GetOwner(), self:GetPos(), 150, 120 )
+	util.BlastDamage( self, IsValid(owner) and owner or self, self:GetPos(), 150, 120 )
 
 	self:Remove()
+	end)
 end

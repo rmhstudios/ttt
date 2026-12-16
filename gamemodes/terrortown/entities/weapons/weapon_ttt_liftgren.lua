@@ -1,8 +1,11 @@
 AddCSLuaFile()
 SWEP.CSMuzzleX = true
 
+-- RMH: resource is server-only; unguarded it errored the client copy of this shared file
+if SERVER then
 resource.AddFile("materials/vgui/ttt/liftgrenade/icon_liftgren.vmt")
 resource.AddFile("materials/vgui/ttt/liftgrenade/icon_liftgren.vtf")
+end
 
 if CLIENT then
    SWEP.PrintName = "Lift Grenade"

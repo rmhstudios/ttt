@@ -454,7 +454,12 @@ local function TimeOfDeath_TOT(events, scores, players, team_ids)
 			dtime = e.t
 			if e.win == WIN_TRAITOR then team_won = "traitor"
 			elseif e.win == WIN_INNOCENT then team_won = "innocent"
-			elseif e.win == WIN_INFECTED then team_won = "infected" end
+			else
+				-- RMH: WIN_INFECTED never existed (always nil); map any custom win id to its role's team
+				for id, rd in pairs(TOT_ROLES) do
+					if type(id) == "number" and rd.win_id == e.win then team_won = rd.team_name or rd.name_lower break end
+				end
+			end
 			break
 		end
 	end

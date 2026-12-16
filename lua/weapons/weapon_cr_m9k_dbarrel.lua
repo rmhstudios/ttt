@@ -2,7 +2,9 @@
 -- https://steamcommunity.com/sharedfiles/filedetails/?id=3025019026
 -- 
 -- The model and sounds are packaged with CR4TTT so that is required
-if not CR_VERSION or not CRVersion("2.1.18") then return false end
+-- RMH: CRVersion is checked too - a Custom Roles compatibility shim may define CR_VERSION without CRVersion(),
+-- which made this line error ("attempt to call global 'CRVersion'") on every load
+if not CR_VERSION or not isfunction(CRVersion) or not CRVersion("2.1.18") then return false end
 
 local enabledCvar = CreateConVar("ttt_tweaks_cr_m9k_dbarrel", "0", {FCVAR_ARCHIVE, FCVAR_NOTIFY, FCVAR_REPLICATED}, "Whether to force the M9K double barrel shotgun to spawn as a floor weapon, but using the model and sounds from Custom Roles (Requires map change for changes to take effect)", 0, 1)
 

@@ -230,6 +230,9 @@ function SWEP:Initialize()
 
 		self.Weapon:SetNetworkedInt("LastPortal",0,true)
         self:SetWeaponHoldType( self.HoldType )
+		-- RMH: per-instance DNA fingerprints (weapon_tttbase:Initialize is not called here,
+		-- otherwise every portal gun shares weapon_tttbase's class-level fingerprints table).
+		self.fingerprints = {}
 
 	end
 end
@@ -237,26 +240,33 @@ end
 if SERVER then
 	util.AddNetworkString( 'PORTALGUN_PICKUP_PROP' )
 
+	-- RMH: the class is ttt_weapon_portalgun (was 'weapon_portalgun', so this never matched).
 	hook.Add( 'AllowPlayerPickup', 'PortalPickup', function( ply, ent )
-		if IsValid( ply:GetActiveWeapon() ) and IsValid( ent ) and ply:GetActiveWeapon():GetClass() == 'weapon_portalgun' then --and (table.HasValue( pickable, ent:GetModel() ) or table.HasValue( pickable, ent:GetClass() )) then
+		if IsValid( ply:GetActiveWeapon() ) and IsValid( ent ) and ply:GetActiveWeapon():GetClass() == 'ttt_weapon_portalgun' then --and (table.HasValue( pickable, ent:GetModel() ) or table.HasValue( pickable, ent:GetClass() )) then
 			return false
 		end
 	end )
 end
 
+-- RMH: this ran for EVERY player every tick and wrote fields onto whatever weapon they held
+-- (or onto NULL for spectators/dead players with no active weapon -> Lua errors). Only touch
+-- portal guns, skip players without a valid weapon.
 hook.Add("Think", "Portalgun Holding Item", function()
-	for k,v in pairs(player.GetAll())do
-		if v:KeyDown(IN_USE) then
-			if v:GetActiveWeapon().NextAllowedPickup and v:GetActiveWeapon().NextAllowedPickup < CurTime() then
-				if v:GetActiveWeapon().UseReleased then
-					v:GetActiveWeapon().UseReleased = false
-					if IsValid( v:GetActiveWeapon().HoldenProp ) then
-						v:GetActiveWeapon():OnDroppedProp()
+	for _, v in player.Iterator() do
+		local wep = v:GetActiveWeapon()
+		if IsValid( wep ) and wep:GetClass() == "ttt_weapon_portalgun" then
+			if v:KeyDown(IN_USE) then
+				if wep.NextAllowedPickup and wep.NextAllowedPickup < CurTime() then
+					if wep.UseReleased then
+						wep.UseReleased = false
+						if IsValid( wep.HoldenProp ) then
+							wep:OnDroppedProp()
+						end
 					end
 				end
+			else
+				wep.UseReleased = true
 			end
-		else
-			v:GetActiveWeapon().UseReleased = true
 		end
 	end
 end)
@@ -327,8 +337,10 @@ function SWEP:PickupProp( ent )
 		if self.Owner:GetGroundEntity() == ent then return false end
 
 		--Take it from other players.
+		-- RMH: the holder may have switched away from the portal gun; only call OnDroppedProp on a portal gun.
 		if ent:IsPlayerHolding() and ent.Holder and ent.Holder:IsValid() then
-			ent.Holder:GetActiveWeapon():OnDroppedProp()
+			local hw = ent.Holder:GetActiveWeapon()
+			if IsValid( hw ) and hw.OnDroppedProp then hw:OnDroppedProp() end
 		end
 
 		self.HoldenProp = ent
@@ -358,13 +370,15 @@ end
 
 function SWEP:OnDroppedProp()
 	if not self.HoldenProp then return end
-	self:SendWeaponAnim(ACT_VM_RELEASE)
-	if SERVER then
-		self.Owner:DropObject()
+	-- RMH: owner can be gone (weapon dropped / owner died); HoldenProp can be NULL.
+	local owner = self:GetOwner()
+	if IsValid( owner ) then self:SendWeaponAnim(ACT_VM_RELEASE) end
+	if SERVER and IsValid( owner ) then
+		owner:DropObject()
 	end
-	self.HoldenProp.Holder = nil
+	if IsValid( self.HoldenProp ) then self.HoldenProp.Holder = nil end
 	self.HoldenProp = nil
-	if SERVER then
+	if SERVER and IsValid( owner ) then
 		net.Start( 'PORTALGUN_PICKUP_PROP' )
 			net.WriteEntity( self )
 			net.WriteEntity( NULL )
@@ -570,7 +584,7 @@ function SWEP:ShootPortal( type )
 
 				if !trace.HitNoDraw and !trace.HitSky and ( trace.MatType != MAT_METAL and trace.MatType != MAT_GLASS or ( trace.MatType == MAT_CONCRETE or trace.MatType == MAT_DIRT ) ) and validpos and validnormang then
 					  --Wait until our ball lands, if it's enabled.
-					  hitDelay = ((trace.Fraction * 2048 * 1000)-100)/ballSpeed:GetInt()
+					  local hitDelay = ((trace.Fraction * 2048 * 1000)-100)/ballSpeed:GetInt()
 
 					  self:SetNextPrimaryFire(math.max(CurTime()+hitDelay+.2, CurTime() + self.Delay))
 					  self:SetNextSecondaryFire(math.max(CurTime()+hitDelay+.2, CurTime() + self.Delay))
@@ -578,6 +592,8 @@ function SWEP:ShootPortal( type )
 					  timer.Simple( hitDelay - .05, function()
 							if ball and ball:IsValid() then
 								ball:Remove()
+								-- RMH: the shooter may have disconnected in the meantime.
+								if not IsValid( owner ) then return end
 
 								local OrangePortalEnt = owner:GetNWEntity( "Portal:Orange", nil )
 								local BluePortalEnt = owner:GetNWEntity( "Portal:Blue", nil )
@@ -587,6 +603,7 @@ function SWEP:ShootPortal( type )
 								if !IsValid( EntToUse ) then
 
 										local Portal = ents.Create( "prop_portal" )
+										Portal.PortalOwner = owner -- RMH: lets prop_portal pair only this owner's portals
 										Portal:SetPos( validpos )
 										Portal:SetAngles( validnormang )
 										Portal:Spawn()

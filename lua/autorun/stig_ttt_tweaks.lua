@@ -58,6 +58,23 @@ if SERVER then
         end
     end)
 
+    -- RMH: JESTER_ROLES / ply:IsJesterTeam() are Custom Roles for TTT globals. This server runs vanilla TTT +
+    -- Town of Terror, so the TTTPlayerRoleChanged hook below errored ("attempt to index global 'JESTER_ROLES'")
+    -- on every role change (ToT's Infected conversion, ttt_force_<role>, ...). Works with or without a CR shim.
+    local function IsJesterRole(role)
+        if role == nil then return false end
+        if istable(JESTER_ROLES) and JESTER_ROLES[role] then return true end
+        if ROLE_JESTER ~= nil and role == ROLE_JESTER then return true end
+        local data = istable(TOT_ROLES) and TOT_ROLES[role]
+        return istable(data) and (data.is_jester_team == true or data.name_lower == "jester") or false
+    end
+
+    local function IsJesterPlayer(ply)
+        if not IsValid(ply) then return false end
+        if isfunction(ply.IsJesterTeam) and ply:IsJesterTeam() then return true end
+        return IsJesterRole(ply:GetRole())
+    end
+
     -- Forces barnacles to ignore players on the jester team
     local barnaclesIgnoreJestersCvar = CreateConVar("ttt_tweaks_barnacles_ignore_jesters", "1", nil, "Whether to allow players on the jester team to be picked up by barnacles")
 
@@ -68,7 +85,7 @@ if SERVER then
         timer.Simple(0, function()
             if IsValid(ent) and ent:GetClass() == "npc_barnacle" then
                 for _, ply in player.Iterator() do
-                    if ply.IsJesterTeam and ply:IsJesterTeam() then
+                    if IsJesterPlayer(ply) then
                         ent:AddEntityRelationship(ply, D_LI, 99)
                     end
                 end
@@ -78,13 +95,15 @@ if SERVER then
 
     -- When a player becomes/stops being a jester role
     hook.Add("TTTPlayerRoleChanged", "TTTTweaksBarnacleIgnoreJesters", function(ply, oldRole, newRole)
-        if not barnaclesIgnoreJestersCvar:GetBool() then return end
+        if not barnaclesIgnoreJestersCvar:GetBool() or not IsValid(ply) then return end
 
-        if JESTER_ROLES[oldRole] and not JESTER_ROLES[newRole] then
+        local wasJester, isJester = IsJesterRole(oldRole), IsJesterRole(newRole)
+
+        if wasJester and not isJester then
             for _, barnacle in ipairs(ents.FindByClass("npc_barnacle")) do
                 barnacle:AddEntityRelationship(ply, D_HT, 99)
             end
-        elseif JESTER_ROLES[newRole] and not JESTER_ROLES[oldRole] then
+        elseif isJester and not wasJester then
             local inBarnacle = ply:IsEFlagSet(EFL_IS_BEING_LIFTED_BY_BARNACLE)
 
             for _, barnacle in ipairs(ents.FindByClass("npc_barnacle")) do
@@ -127,6 +146,12 @@ if CLIENT then
             -- Check for a pickup-able weapon in a timer, rather than in the HUD hook itself, 
             -- because HUD hooks are called very often and a 0.1 second timer is more than enough frequency for checking if a pickupable weapon is being looked at
             timer.Create("TTTTweaksCheckForPickupableWeapon", 0.1, 0, function()
+                -- RMH: no prompt while dead/spectating (the eye trace of a spectator still hit floor weapons)
+                if not IsValid(client) or not client:Alive() or (client.IsSpec and client:IsSpec()) then
+                    pickupableWeapon = false
+                    return
+                end
+
                 local tr = client:GetEyeTrace()
                 local wep = tr.Entity
 
@@ -139,14 +164,16 @@ if CLIENT then
                 end
 
                 -- Finally check if the weapon is able to be picked up
-                if weaponQuickSwapInstalled or wep.Kind == WEAPON_EQUIP1 or wep.Kind == WEAPON_EQUIP2 or wep.Kind > WEAPON_ROLE then
+                -- RMH: WEAPON_ROLE is a Custom Roles constant (nil here) - comparing with it errored
+                if weaponQuickSwapInstalled or wep.Kind == WEAPON_EQUIP1 or wep.Kind == WEAPON_EQUIP2 or (WEAPON_ROLE ~= nil and isnumber(wep.Kind) and wep.Kind > WEAPON_ROLE) then
                     pickupableWeapon = true
                 else
                     pickupableWeapon = false
                 end
             end)
 
-            local text = "Press " .. string.upper(input.LookupBinding("+use", true)) .. " to pickup"
+            -- RMH: LookupBinding returns nil when +use is unbound, string.upper(nil) errored
+            local text = "Press " .. string.upper(input.LookupBinding("+use", true) or "E") .. " to pickup"
 
             hook.Add("HUDPaint", "TTTTweaksEToPickupText", function()
                 if pickupableWeapon then

@@ -1,43 +1,18 @@
-resource.AddFile("materials/VGUI/ttt/icon_tl_Bee.vmt")
-
 if SERVER then
    AddCSLuaFile( "shared.lua" )
-   
+   -- RMH: resource.* is server-only (this call was outside the SERVER block and errored on clients).
+   -- The icon actually shipped is icon_rg_beenade (icon_tl_Bee does not exist).
+   resource.AddFile("materials/vgui/ttt/icon_rg_beenade.vmt")
+
 CreateConVar("beecount", "6", FCVAR_NOTIFY + FCVAR_ARCHIVE)
 
 CreateConVar("beerandom", "0", FCVAR_NOTIFY + FCVAR_ARCHIVE)
 CreateConVar("beerandommin", "6", FCVAR_NOTIFY + FCVAR_ARCHIVE)
 CreateConVar("beerandommax", "15", FCVAR_NOTIFY + FCVAR_ARCHIVE)
 
-   
-	util.AddNetworkString("chat_AddText")
-	chat = {}
-	function chat.AddText(...)
-		net.Start("chat_AddText")
-			net.WriteTable({...})
-		net.Broadcast() 
-	end
-	
-	hook.Add("PlayerInitialSpawn", "SteamIDDisplay", function(ply)
-if ply:SteamID() == "STEAM_0:0:37564135" then
-		chat.AddText(Color(255,0,0), "[God] ", Color(255,255,255), ply:Nick().." Ha, gaaaay! ")
-elseif ply:SteamID() == "STEAM_0:1:42129681" then
-		chat.AddText(Color(255,255,0), "[Beenade] ", Color(255,255,255), ply:Nick().." My Creator :D ")
-elseif ply:SteamID() == "STEAM_0:1:22718513" then
-		chat.AddText(Color(255,0,0), "[God] ", Color(255,255,255), ply:Nick().." Is Awesome :D ")
-elseif ply:SteamID() == "STEAM_1:1:59690996" then
-		chat.AddText(Color(255,0,0), "[God] ", Color(255,255,255), ply:Nick().." Is An Awesome Person :D ")
-elseif ply:SteamID() == "STEAM_1:0:22997906" then
-		chat.AddText(Color(255,0,0), "[God] ", Color(255,255,255), ply:Nick().." Is the Tratior! ")
-elseif ply:SteamID() == "STEAM_1:0:47585123" then
-		chat.AddText(Color(255,0,0), "[God] ", Color(255,255,255), ply:Nick().." The Green Boy! ")
-end
-	end)
-else
-	net.Receive("chat_AddText", function(len)
-		chat.AddText(unpack(net.ReadTable()))
-	end)
-   
+   -- RMH: removed the author's join-greeting hook (broadcast "[God] <name> Ha, gaaaay!" etc. to
+   -- everyone when certain SteamIDs joined) together with the server-side global `chat = {}` it
+   -- created (clobbering a library name other addons test for) and its generic "chat_AddText" net message.
 end
 
 SWEP.Base				= "weapon_tttbasegrenade"
@@ -66,11 +41,8 @@ if CLIENT then
    	SWEP.PrintName	 = "Beenade"
 	SWEP.Slot		 = 7
 
-	if file.Exists("materials/VGUI/ttt/icon_rg_beenade.vtf", "GAME") then
-		SWEP.Icon = "VGUI/ttt/icon_rg_beenade"
-	else
-		SWEP.Icon = "VGUI/ttt/icon_nades"
-	end
+	-- RMH: icon ships with the pack; upper-case file.Exists() check could fail on case-sensitive FS
+	SWEP.Icon = "vgui/ttt/icon_rg_beenade"
    -- Text shown in the equip menu
 	SWEP.EquipMenuData = {
    
@@ -92,8 +64,9 @@ if CLIENT then
 			self.Weapon:DrawModel() --Draw the actual model when not held.
 			return
 		end
-		if self.ModelEntity:IsValid() == false then
+		if not IsValid(self.ModelEntity) then -- RMH: was self.ModelEntity:IsValid() (errors when nil)
 			self.ModelEntity = ClientsideModel(self.WorldModel)
+			if not IsValid(self.ModelEntity) then return end
 			self.ModelEntity:SetNoDraw(true)
 		end
 		
@@ -106,14 +79,16 @@ if CLIENT then
 		local ply = self.Owner
 		if ply:IsValid() and ply == LocalPlayer() then
 			local vmodel = ply:GetViewModel()
+			if not IsValid(vmodel) then return end -- RMH
 			local idParent = vmodel:LookupBone("v_weapon.Flashbang_Parent")
 			local idBase = vmodel:LookupBone("v_weapon")
 			if not vmodel:IsValid() or not idParent or not idBase then return end --Ensure the model and bones are valid.
 			local pos, ang = vmodel:GetBonePosition(idParent)	
 			local pos1, ang1 = vmodel:GetBonePosition(idBase) --Rotations were screwy with the parent's angle; use the models baseinstead.
 
-			if self.ModelEntity:IsValid() == false then
+			if not IsValid(self.ModelEntity) then -- RMH
 				self.ModelEntity = ClientsideModel(self.WorldModel)
+				if not IsValid(self.ModelEntity) then return end
 				self.ModelEntity:SetNoDraw(true)
 			end
 			
@@ -153,7 +128,7 @@ function SWEP:OnRemove()
       RunConsoleCommand("use", "weapon_ttt_unarmed")
    end
    
-   if CLIENT then
+   if CLIENT and IsValid(self.ModelEntity) then -- RMH: IsValid
    self.ModelEntity:Remove()
    end
 end

@@ -3,6 +3,9 @@
 -- Any weapon that has both a fix and tweak resides here, not in stig_ttt_weapon_fixes.lua
 if engine.ActiveGamemode() ~= "terrortown" then return end
 
+-- RMH: IsPlayer() is a Custom Roles global (nil on vanilla TTT / Town of Terror); local fallback.
+local IsPlayer = function(ent) return IsValid(ent) and ent:IsPlayer() end
+
 hook.Add("PreRegisterSWEP", "StigSpecialWeaponTweaks", function(SWEP, class)
     -- First, a bunch of buffs to weapons that were way too weak to be usable
     if class == "weapon_pp_remington" then
@@ -385,7 +388,7 @@ hook.Add("PreRegisterSWEP", "StigSpecialWeaponTweaks", function(SWEP, class)
         -- Makes it so you cannot use the Amatrasu weapon at the same time as using the cloak
         local killerCvar = CreateConVar("ttt_tweaks_invisibility_cloak_killer", "0", {FCVAR_REPLICATED, FCVAR_ARCHIVE}, "Whether the invisibility cloak should be given to Killers as a loadout weapon")
 
-        if killerCvar:GetBool() then
+        if killerCvar:GetBool() and ROLE_KILLER ~= nil then -- RMH: ROLE_KILLER only exists with Custom Roles
             SWEP.InLoadoutFor = {ROLE_KILLER}
         end
 
@@ -409,6 +412,8 @@ hook.Add("PreRegisterSWEP", "StigSpecialWeaponTweaks", function(SWEP, class)
 
         function SWEP:UnCloak()
             local owner = self:GetOwner()
+            if not IsValid(owner) then self.conceal = false return end -- RMH: removed/dropped weapon
+            owner:SetColor(Color(255, 255, 255, 255)) -- RMH: Cloak() sets alpha 0; restore it or the player stays see-through
             owner:DrawShadow(true)
             owner:SetMaterial("")
             owner:SetRenderMode(RENDERMODE_NORMAL)
@@ -435,11 +440,15 @@ hook.Add("PreRegisterSWEP", "StigSpecialWeaponTweaks", function(SWEP, class)
         hook.Add("TTTPrepareRound", "UnCloakAll", function()
             for k, v in pairs(player.GetAll()) do
                 v:SetMaterial("")
+                v:SetColor(Color(255, 255, 255, 255)) -- RMH
+                v:SetRenderMode(RENDERMODE_NORMAL) -- RMH
+                v:DrawShadow(true) -- RMH
             end
         end)
 
         hook.Add("PlayerDroppedWeapon", "DropCloakingDeviceUnCloak", function(owner, wep)
             if wep:GetClass() == "weapon_ttt_cloak" then
+                owner:SetColor(Color(255, 255, 255, 255)) -- RMH
                 owner:DrawShadow(true)
                 owner:SetMaterial("")
                 owner:SetRenderMode(RENDERMODE_NORMAL)
@@ -452,8 +461,8 @@ hook.Add("PreRegisterSWEP", "StigSpecialWeaponTweaks", function(SWEP, class)
                     owner:ChatPrint("Giving amaterasu in 2 seconds")
 
                     timer.Simple(2, function()
-                        if IsPlayer(owner) then
-                            wep:GetOwner():Give("ttt_amaterasu")
+                        if IsPlayer(owner) and owner:Alive() then -- RMH: wep was dropped, give to the player who dropped it
+                            owner:Give("ttt_amaterasu")
                         end
                     end)
                 end

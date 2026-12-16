@@ -1,6 +1,6 @@
 AddCSLuaFile()
 
-resource.AddFile("materials/vgui/ttt/paper_plane_icon.vmt")
+if SERVER then resource.AddFile("materials/vgui/ttt/paper_plane_icon.vmt") end -- RMH: resource.* is server-only
 
 local shouldBeLimitedStock = CreateConVar( "ttt_paper_plane_limited_stock", 1 , {FCVAR_SERVER_CAN_EXECUTE, FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_LUA_SERVER}, "Should it be limited stock in the shop?" )
 

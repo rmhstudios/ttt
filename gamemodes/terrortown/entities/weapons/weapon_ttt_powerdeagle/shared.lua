@@ -87,7 +87,8 @@ SWEP.Kind = WEAPON_EQUIP1
 SWEP.AutoSpawnable = false
 
 -- The AmmoEnt is the ammo entity that can be picked up when carrying this gun.
-SWEP.AmmoEnt = "none"
+-- RMH: "none" made TTT call ents.Create("none"); nil = no ammo entity
+SWEP.AmmoEnt = nil
 
 -- CanBuy is a table of ROLE_* entries like ROLE_TRAITOR and ROLE_DETECTIVE. If
 -- a role is in this table, those players can buy this.
@@ -124,7 +125,16 @@ local function IsTraitorRole(role)
 		or (ROLE_KILLER and role == ROLE_KILLER)
 end
 
+-- RMH: Town of Terror custom roles (ids > 2): Survivalist/Phoenix are innocent team, Jester/Serial Killer/
+-- Infected are their own teams. The lists above only know other role packs, so use the RMH role helpers.
+local function RMHTeam(ply)
+	if (not TTT2 and RMHTTT and RMHTTT.RoleTeam and IsValid(ply)) then
+		return RMHTTT.RoleTeam(ply:GetRole())
+	end
+end
+
 local function IsInTraitorTeam(ply)
+	if (RMHTeam(ply)) then return RMHTeam(ply) == "traitor" end
 	if (TTT2) then -- support for TTT2
 		return ply:GetTeam() == TEAM_TRAITOR
 	else
@@ -133,6 +143,7 @@ local function IsInTraitorTeam(ply)
 end
 
 local function IsInInnocentTeam(ply)
+	if (RMHTeam(ply)) then return RMHTeam(ply) == "innocent" end
 	if (TTT2) then  -- support for TTT2
 		return ply:GetTeam() == TEAM_INNOCENT
 	else
@@ -141,6 +152,7 @@ local function IsInInnocentTeam(ply)
 end
 
 local function AreTeamMates(ply1, ply2)
+	if (RMHTeam(ply1) and RMHTeam(ply2)) then return RMHTeam(ply1) == RMHTeam(ply2) end
 	if (TTT2) then -- support for TTT2
 		return ply1:IsInTeam(ply2)
 	else
@@ -192,7 +204,10 @@ function SWEP:PrimaryAttack()
 			local title = "HandleGoldenDeagle" .. self:EntIndex() .. self.shotsFired
 
 			hook.Add("EntityTakeDamage", title, function(ent, dmginfo)
-				if (IsValid(ent) and ent:IsPlayer() and dmginfo:IsBulletDamage() and dmginfo:GetAttacker():GetActiveWeapon() == self) then
+				-- RMH: the attacker of bullet damage can be a non-player (NPC turret, world, ...) which has no
+				-- GetActiveWeapon -> Lua error for every such hit during the 1 s window; owner may have left.
+				local attacker = dmginfo:GetAttacker()
+				if (IsValid(ent) and ent:IsPlayer() and dmginfo:IsBulletDamage() and IsValid(attacker) and attacker:IsPlayer() and attacker:GetActiveWeapon() == self and IsValid(owner)) then
 					local killMode = GetConVar("ttt_golden_deagle_kill_mode"):GetInt()
 					local suicideMode = GetConVar("ttt_golden_deagle_suicide_mode"):GetInt()
 
@@ -204,7 +219,9 @@ function SWEP:PrimaryAttack()
 							owner:RemoveEquipmentItem("item_ttt_golden_bullet")
 						end
 
-						return false -- one hit the traitor
+						-- RMH: no "return false" here: any non-nil return stops hook.Call, which skipped TTT's own
+						-- GM:EntityTakeDamage (damage log, karma hurt tracking) for the golden shot. Damage still applies.
+						return -- one hit the traitor
 					elseif ((suicideMode == 0 and IsInInnocentTeam(ent)) or (suicideMode == 1 and AreTeamMates(owner, ent)) or suicideMode == 2) then
 						local newdmg = DamageInfo()
 						newdmg:SetDamage(9990)

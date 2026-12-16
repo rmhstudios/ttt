@@ -8,7 +8,7 @@ AddCSLuaFile( 'cl_init.lua' )
 AddCSLuaFile( 'shared.lua' )
 include('shared.lua')
 
-tgt = plr
+-- RMH: removed stray global assignment "tgt = plr"
 
 local COOLDOWN_TIME = 1
 local THINK_DELAY = 0.2
@@ -112,11 +112,18 @@ local CREEPY_SOUNDS =
 local sndDrawKnife = Sound( "" )
 local sndStab = Sound( "silentangel.mp3" )
 
+-- RMH: the author made the angel silent by pointing every sound at a file that does not exist
+-- ("silentangel.mp3" / ""), which spams "Failed to load sound" on every client. Skip those instead.
+local function AngelSound( ent, snd, lvl, pitch )
+    if not snd or snd == "" or snd == "silentangel.mp3" then return end
+    ent:EmitSound( snd, lvl, pitch )
+end
+
 
 function ENT:Initialize()
 
 
-    self:SetModel( "models/The_Sniper_9/DoctorWho/Extras/Angels/angelidle.mdl " )
+    self:SetModel( "models/The_Sniper_9/DoctorWho/Extras/Angels/angelidle.mdl" ) -- RMH: removed trailing space from model path
 
 
 
@@ -151,6 +158,30 @@ function ENT:SetVictim( plr )
 
 end
 
+-- RMH: who gets credit for the angel's kill (set by the weapon). SetDamageOwner is TTT's own
+-- attribution mechanism (GM:PlayerTakeDamage), so it also works if another addon replaces StabbyLunge.
+function ENT:SetAngelAttacker( ply )
+
+    self.AngelAttacker = ply
+    if self.SetDamageOwner then self:SetDamageOwner( ply ) end
+
+end
+
+-- RMH: make the hidden knife invisible, non-solid/unpickable (it could block players and traces and be
+-- grabbed with the magneto-stick) and carry the kill credit. Called from BeCreepy right after
+-- DrawKnife so it also applies when lua/autorun/stig_ttt_weapon_fixes.lua replaces DrawKnife.
+function ENT:RMH_PrepareKnife()
+
+    local knife = self.Knife
+    if not IsValid( knife ) then return end
+    knife:SetRenderMode( RENDERMODE_TRANSALPHA )
+    knife:SetColor( Color( 0, 0, 0, 0 ) )
+    knife:SetCollisionGroup( COLLISION_GROUP_DEBRIS )
+    knife:SetSolid( SOLID_NONE )
+    if IsValid( self.AngelAttacker ) and knife.SetDamageOwner then knife:SetDamageOwner( self.AngelAttacker ) end
+
+end
+
 
 function ENT:HasVictimLOS()
 
@@ -158,7 +189,7 @@ function ENT:HasVictimLOS()
         {
             start     = self:GetPos(),
         endpos     = self.Victim:LocalToWorld( self.Victim:OBBCenter() ),
-            filter     = { self, self.Kinfe },
+            filter     = { self, self.Knife }, -- RMH: was misspelt self.Kinfe (nil)
             mask     = CONTENTS_SOLID, CONTENTS_OPAQUE, CONTENTS_MOVEABLE
         } )
 
@@ -203,16 +234,17 @@ function ENT:DrawKnife( vec )
     self.Knife:SetModel( "models/weapons/w_knife_t.mdl" )
     self.Knife:SetAngles( vec:Angle() )
     self.Knife:Spawn()
-    self.Knife:SetColor(0, 0 ,0 ,0)
+    -- RMH: SetColor(0,0,0,0) is a Lua error in current GMod (expects a Color); rest is in RMH_PrepareKnife
+    self.Knife:SetColor( Color( 0, 0, 0, 0 ) )
     self.Knife:SetParent( self )
 
-    self:EmitSound( sndDrawKnife, 300, 100 )
+    AngelSound( self, sndDrawKnife, 300, 100 )
 
 end
 
 
 function ENT:TeleportToPos( pos )
-    self:SetModel( "models/The_Sniper_9/DoctorWho/Extras/Angels/angelidle.mdl " )
+    self:SetModel( "models/The_Sniper_9/DoctorWho/Extras/Angels/angelidle.mdl" ) -- RMH: removed trailing space from model path
 
 
     for i=1, TELEPORT_MAX_TRIES do
@@ -221,19 +253,20 @@ function ENT:TeleportToPos( pos )
             {
                 start     = pos,
             endpos     = pos - Vector( 0, 0, 64),
-                filter     = { self, self.Kinfe },
+                filter     = { self, self.Knife }, -- RMH: was self.Kinfe
                 mask     = MASK_NPCSOLID
             } )
 
         local spawnpos = tr.HitPos + Vector( 0, 0, self.Width + 8 )
 
-        if util.PointContents( spawnpos ) then
+        -- RMH: util.PointContents returns a number, which is always truthy; check for solid contents
+        if bit.band( util.PointContents( spawnpos ), MASK_SOLID ) == 0 then
 
             self:SetPos( spawnpos )
 
             -- Jostle it a bit in case it's stuck
             local phys = self:GetPhysicsObject()
-            phys:ApplyForceCenter( VectorRand() * 2 )
+            if IsValid( phys ) then phys:ApplyForceCenter( VectorRand() * 2 ) end
             break
 
         end
@@ -259,7 +292,7 @@ function ENT:TeleportBehindVictim()
         {
             start     = plrpos - plraim * TELEPORT_MIN_DIST_FROM_PLR,
         endpos     = plrpos - plraim * TELEPORT_MAX_DIST_FROM_PLR,
-            filter     = { self, self.Kinfe, self.Victim },
+            filter     = { self, self.Knife, self.Victim }, -- RMH: was self.Kinfe
             mask     = MASK_NPCSOLID
         } )
 
@@ -288,7 +321,7 @@ function ENT:EmitCreepySounds()
 
     local tSnd = CREEPY_SOUNDS[ math.random( 1, #CREEPY_SOUNDS ) ]
 
-    self:EmitSound( tSnd.Snd, 500, 100 )
+    AngelSound( self, tSnd.Snd, 500, 100 )
     self.CurSound = tSnd.Snd
 
     self.NextEmit = CurTime() + EMITSOUND_COOLDOWN + tSnd.Dur
@@ -302,14 +335,20 @@ function ENT:StabbyLunge( vec )
 
     local phys = self:GetPhysicsObject()
     local stabvec = vec * STAB_FORCE + Vector( 0, 0, 0.4 * STAB_FORCE )
-    phys:ApplyForceCenter( stabvec )
+    if IsValid( phys ) then phys:ApplyForceCenter( stabvec ) end
 
-    local vicpos = self.Victim:GetShootPos()
+    -- RMH: credit the kill to the traitor who fired the Weeping Angel gun (was the angel entity itself,
+    -- so the kill counted as a world kill: no karma/credit/score attribution, no killer on the corpse).
+    local attacker = IsValid( self.AngelAttacker ) and self.AngelAttacker or self
+    local dmg = DamageInfo()
+    dmg:SetDamage( STAB_DAMAGE )
+    dmg:SetAttacker( attacker )
+    dmg:SetInflictor( self )
+    dmg:SetDamageType( DMG_SLASH )
+    dmg:SetDamagePosition( self.Victim:GetShootPos() )
+    self.Victim:TakeDamageInfo( dmg )
 
-
-    self.Victim:TakeDamage( STAB_DAMAGE, self, self.Knife )
-
-    self:EmitSound( sndStab, 500, 100 )
+    AngelSound( self, sndStab, 500, 100 )
 
     self.NextStab = CurTime() + STAB_COOLDOWN
 
@@ -318,21 +357,23 @@ end
 
 function ENT:KillSounds()
 
-    self:StopSound( self.CurSound )
+    -- RMH: don't StopSound the placeholder/nonexistent "silent" sounds
+    if self.CurSound and self.CurSound ~= "" and self.CurSound ~= "silentangel.mp3" then
+        self:StopSound( self.CurSound )
+    end
 
 end
 
 
 function ENT:FaceVictim()
 
-    local x = self:GetPos().x - self.Victim:GetPos().x
-    local y = self:GetPos().y - self.Victim:GetPos().y
-    local fullAng = (90/(math.abs(x)+math.abs(y)))*x
-    if y > 0 then
-        fullAng = -(fullAng) -180
-    end
+    -- RMH: the old approximation divided by |x|+|y| (NaN angles when standing on the victim's x/y);
+    -- this is the exact yaw towards the victim, which is what it approximated.
+    local diff = self.Victim:GetPos() - self:GetPos()
+    diff.z = 0
+    if diff:LengthSqr() < 1 then return end
 
-    self:SetAngles(Angle(0,fullAng+90,0) )
+    self:SetAngles( Angle( 0, diff:Angle().y, 0 ) )
 
 end
 
@@ -353,7 +394,7 @@ function ENT:PlayDead()
     self:KillSounds()
 
     -- Hide your knife!
-    if self.Knife:IsValid() then self.Knife:Remove() end
+    if IsValid( self.Knife ) then self.Knife:Remove() end
 
     -- Reset everything since we stopped doing them
     self.NextTeleport = 0
@@ -406,8 +447,9 @@ function ENT:BeCreepy()
 
     else -- We're close enough to attack! mwahahahaha!
 
-        if not self.Knife:IsValid() then
+        if not IsValid( self.Knife ) then
             self:DrawKnife( Vec )
+            self:RMH_PrepareKnife()
         end
 
         if EMITSOUND_PROB > randnum then
@@ -430,12 +472,20 @@ end
 
 function ENT:Think()
 
-    if not self.Victim:Alive() then
-      self.Victim:PrintMessage(HUD_PRINTTALK,"You blinked")
+    -- RMH: was calling self.Victim:Alive() before the IsValid check (error every tick once the
+    -- victim disconnected). Also stop haunting once the round is no longer active.
+    if not IsValid( self.Victim ) then
       self:Remove()
+      return
     end
 
-    if not IsValid( self.Victim ) or not self.Victim:Alive() then return end
+    if not self.Victim:Alive() or self.Victim:IsSpec() or ( GetRoundState and GetRoundState() ~= ROUND_ACTIVE ) then
+      if self.Victim:Alive() == false then
+        self.Victim:PrintMessage(HUD_PRINTTALK,"You blinked")
+      end
+      self:Remove()
+      return
+    end
 
     -- OHSHI.. he sees us!
     if self:CanVictimSeeUs() then
@@ -459,6 +509,8 @@ end
 function ENT:OnRemove()
 
     self:KillSounds()
+    -- RMH: the knife is parented, but remove it explicitly so it never lingers
+    if IsValid( self.Knife ) then self.Knife:Remove() end
 
 end
 

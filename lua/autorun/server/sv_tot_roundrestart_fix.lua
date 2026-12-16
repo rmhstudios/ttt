@@ -14,6 +14,14 @@ local function ForceRoundRestartFixed(ply, command, args)
 	timer.Stop("end2prep")
 	timer.Stop("winchecker")
 
+	-- RMH: Misc TTT tweaks' round-end slow motion: a pending slowmo EndRound would otherwise fire during the 0.7s
+	-- rebuild below and re-arm end2prep (double PrepareRound), and the timescale could stay at 0.25
+	timer.Remove("ttt_roundend_slowmo_endround")
+	if timer.Exists("ttt_roundend_slowmo_timer") then
+		timer.Remove("ttt_roundend_slowmo_timer")
+		game.SetTimeScale(1)
+	end
+
 	if not ents.TTT then
 		ErrorNoHalt("[TOT] ERROR: ents.TTT is nil! Cannot spawn weapons.\n")
 		return

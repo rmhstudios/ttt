@@ -35,7 +35,8 @@ function ENT:Initialize()
 		self:SetCollisionGroup( COLLISION_GROUP_WEAPON )
 		self:SetMoveType( MOVETYPE_NONE )
 		self:PhysicsInit( SOLID_VPHYSICS )
-		self:DrawHalo()
+		-- RMH: removed self:DrawHalo() -- no such method existed (DrawHalo was a global client
+		-- halo function), so spawning this entity threw "attempt to call method 'DrawHalo'".
 		local phys = self:GetPhysicsObject()
 		if (phys:IsValid()) then
 		--	phys:Wake()
@@ -44,24 +45,15 @@ function ENT:Initialize()
 	end
 end
 
-function DrawHalo()
-	local ent = "dummy_haloweapons"
-	if !ENT then return end
-	local Fluxor = math.tan(CurTime()*5)
-	if Fluxor > 2 then Fluxor = 0 end
-	local Flux = .5*Fluxor
-	Flux = math.max(0.1, math.Clamp((Flux*.9)+.1, 0, 1))
-	halo.Add( {ENT}, Color( 0, 0, 0, 255 ), 10, 10, 1, false, false )
-	halo.Add( {ENT}, Color( 0, 255, 96, 255 ), 10*Flux, 10*Flux, 1, true, false )
-end
-hook.Add( "PreDrawHalos", "AddHalos", DrawHalo )
-
-function PupPickup( ply, ent )
-	if ent:GetClass():lower() == "con_pup_galil" then
+-- RMH: the original registered GLOBAL functions DrawHalo/PupPickup under the generic hook
+-- names "AddHalos" (PreDrawHalos) and "AllowPhysgun" (PhysgunPickup). Those names would silently
+-- replace any other addon's hook of the same name, and the halo hook did nothing (it referenced the
+-- load-time-only ENT table, which is nil at runtime). Replaced with a local, uniquely named hook.
+hook.Add( "PhysgunPickup", "RMH_dummy_haloweapons_NoPhysgun", function( ply, ent )
+	if IsValid( ent ) and ent:GetClass() == "dummy_haloweapons" then
 		return false
 	end
-end
-hook.Add( "PhysgunPickup", "AllowPhysgun", PupPickup )
+end )
 
 function ENT:Use( activator, caller )
 	if ( activator:IsPlayer() ) then

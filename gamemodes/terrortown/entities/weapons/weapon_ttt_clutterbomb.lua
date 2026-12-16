@@ -3,14 +3,15 @@ AddCSLuaFile()
 SWEP.CSMuzzleX = true
 
 --CONVARS
+-- RMH: FCVAR_NOTFIY typo (nil) fixed to FCVAR_NOTIFY
 
-CreateConVar("ttt_clutterbomb_maxjunk", "8", {FCVAR_ARCHIVE, FCVAR_NOTFIY, FCVAR_REPLICATED}, "Changes how many junk props will spawn if the event gets triggered.")
+CreateConVar("ttt_clutterbomb_maxjunk", "8", {FCVAR_ARCHIVE, FCVAR_NOTIFY, FCVAR_REPLICATED}, "Changes how many junk props will spawn if the event gets triggered.")
 
-CreateConVar("ttt_clutterbomb_maxbarrels", "4", {FCVAR_ARCHIVE, FCVAR_NOTFIY, FCVAR_REPLICATED}, "Changes how many barrels and cones will spawn if the event gets triggered.")
+CreateConVar("ttt_clutterbomb_maxbarrels", "4", {FCVAR_ARCHIVE, FCVAR_NOTIFY, FCVAR_REPLICATED}, "Changes how many barrels and cones will spawn if the event gets triggered.")
 
 CreateConVar("ttt_clutterbomb_rareevents", "0", {FCVAR_NOTIFY, FCVAR_ARCHIVE, FCVAR_REPLICATED}, "Enable to turn on unlikely Clutterbomb spawns such as special shop items and silly props.")
 
-CreateConVar("ttt_clutterbomb_rareevents_numofitemstospawn", "1", {FCVAR_ARCHIVE, FCVAR_NOTFIY, FCVAR_REPLICATED}, "Controls how many weapons should spawn when the secret condition is rolled.")
+CreateConVar("ttt_clutterbomb_rareevents_numofitemstospawn", "1", {FCVAR_ARCHIVE, FCVAR_NOTIFY, FCVAR_REPLICATED}, "Controls how many weapons should spawn when the secret condition is rolled.")
 
 
 

@@ -1,6 +1,7 @@
 AddCSLuaFile()
 
 ENT.Type = "anim"
+ENT.Base = "base_anim" -- RMH: explicit base
 
 ENT.NextUse = 0
 function ENT:Initialize()
@@ -23,18 +24,24 @@ function ENT:Initialize()
 end
 
 
+-- RMH: colours cached instead of allocated every frame
+local RMH_BoxCol = Color(10, 90, 140, 100)
+local RMH_TextCol = Color(255, 255, 255, 255)
+
 function ENT:Draw() 
 	if IsValid(self) then
 	self:DrawModel()
+	local lp = LocalPlayer()
+	if not IsValid(lp) then return end
 	local pos = self:GetPos() + Vector(0, 0, 20)
-	local ang = Angle(0, LocalPlayer():GetAngles().y - 90, 90)
+	local ang = Angle(0, lp:GetAngles().y - 90, 90)
 	surface.SetFont("Default")
 	local width = surface.GetTextSize("What could be in here?") + 120
 	
 	cam.Start3D2D(pos, ang, 0.3)
 	
-	draw.RoundedBox( 5, -width / 2 , -5, width, 15, Color(10, 90, 140, 100) )
-	draw.SimpleText("Press [E] to receive your Item!", "ChatFont", 0, -5, Color(255,255,255,255), TEXT_ALIGN_CENTER)
+	draw.RoundedBox( 5, -width / 2 , -5, width, 15, RMH_BoxCol )
+	draw.SimpleText("Press [E] to receive your Item!", "ChatFont", 0, -5, RMH_TextCol, TEXT_ALIGN_CENTER)
 	cam.End3D2D()
 end
 end
@@ -50,12 +57,14 @@ function ENT:Use(ply)
 	
 		for _, v in pairs( weapons.GetList() ) do
   
-			if table.HasValue( v.CanBuy, ROLE_TRAITOR ) then
+			-- RMH: most weapons have no CanBuy table (table.HasValue(nil) errored on every use)
+			if istable( v.CanBuy ) and table.HasValue( v.CanBuy, ROLE_TRAITOR ) then
 				table.insert( t_weapons, v.ClassName )
 				value = value + 1
 			end
 		end
-		weapon = math.random(1,value)
+		if value == 0 then return end
+		local weapon = math.random(1,value) -- RMH: was a global
 
 
 
@@ -81,6 +90,7 @@ function ENT:SpawnWeapon(wp)
 	if SERVER then
 		local ply = self.Owner
 		local suitcase = ents.Create(wp)
+		if not IsValid(suitcase) then return end -- RMH
 			
 				
 				suitcase:SetPos(self:GetPos())

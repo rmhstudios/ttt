@@ -46,7 +46,7 @@ if CLIENT then
 	Piss it off too much and it explodes!]]
     };
 
-SWEP.Icon = "VGUI/ttt/icon_chicken.png"
+SWEP.Icon = "vgui/ttt/icon_chicken.png" -- RMH: lower-case path (case-sensitive filesystems)
 
 end
 
@@ -94,6 +94,9 @@ end
 
 
 function SWEP:PrimaryAttack()
+
+	if not IsValid(self.Owner) then return end -- RMH
+	if self:Clip1() <= 0 then return end -- RMH: Delay 0 + automatic fire could throw on an empty clip before the strip arrived
 
 	self.Attacking = false
 	
@@ -147,7 +150,7 @@ end
 
 function SWEP:Think()
 
-	if self.Attacking and self.Owner:KeyReleased( IN_ATTACK ) then
+	if self.Attacking and IsValid(self.Owner) and self.Owner:KeyReleased( IN_ATTACK ) then -- RMH: IsValid
 	
 		if self:Ammo1() > 0 then 
 			self:SendWeaponAnim( ACT_VM_DRAW )

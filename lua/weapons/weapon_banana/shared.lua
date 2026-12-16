@@ -5,7 +5,8 @@
 //----------------------------------
 
 
-function round(num, numDecimalPlaces)
+-- RMH: was a global function named `round` (generic name, clobbers/gets clobbered by other addons)
+local function round(num, numDecimalPlaces)
   local mult = 10^(numDecimalPlaces or 0)
   return math.floor(num * mult + 0.5) / mult
 end
@@ -54,7 +55,9 @@ if CLIENT then
 	//set some stuff
 	SWEP.PrintName			= "Banana Bomb";
 	SWEP.Author				= "GHXX";
-	SWEP.Slot				= 3
+	-- RMH: was Slot 3 (the grenade row) while the effective Kind is WEAPON_EQUIP1 (another addon then
+	-- "fixed" it to slot 2, the heavy-weapon row); use the equipment row that matches the Kind.
+	SWEP.Slot				= 6
 	SWEP.SlotPos			= 1
 	SWEP.Purpose			= "BOOOOM";
 	SWEP.Instructions		= "Left Click: Throw Banana, Right Click: awesome Sound + Change Fuse Time";
@@ -141,6 +144,10 @@ util.AddNetworkString( "smod_Banana_setFuseOnThrow" )
 
 net.Receive("smod_Banana_setFuseOnThrow", function(len,ply)
 	local fuseLength = net.ReadFloat();
+	-- RMH: client-trusted value; clamp to what the client UI can produce (0.125 .. baseFuseTime) so a
+	-- modified client can't send 0/negative/NaN/huge fuses
+	if not IsValid(ply) or fuseLength ~= fuseLength then return end
+	fuseLength = math.Clamp(fuseLength, 0.1, baseFuseTime);
 	fuseTime[ply:SteamID64()] = fuseLength;
 	--print("player "..ply:Nick().." ID: "..ply:SteamID64().." send me a new fuseValue: "..fuseLength);
 end)
@@ -177,9 +184,17 @@ function SWEP:PrimaryAttack()
 	
 	
 	if SERVER then
+		if not IsValid(self.Owner) then return false end -- RMH
 		
 		self.Owner.BananaList = self.Owner.BananaList or {};
-		self.Owner.SpawnedBananas = self.Owner.SpawnedBananas or 0;
+		-- RMH: the counter was never decremented (that code is commented out below), so after 30 throws
+		-- in a map session the weapon silently stripped itself without throwing. Count live bananas only.
+		local alive = {}
+		for _, b in ipairs(self.Owner.BananaList) do
+			if IsValid(b) then alive[#alive + 1] = b end
+		end
+		self.Owner.BananaList = alive;
+		self.Owner.SpawnedBananas = #alive;
 		
 		if self.Owner.SpawnedBananas < self.BananaLimit:GetInt() then
 		
@@ -216,8 +231,11 @@ function SWEP:PrimaryAttack()
 					
 					timer.Simple(0.1,C);
 					--print("calculated a delay of: "..warnflashtime*(1/warnflashcount));
-					timer.Simple((fuseTime[self.Owner:SteamID64()] or baseFuseTime)-warnflashtime,function() timer.Create("smod_Banana_Flash",warnflashtime*(1/warnflashcount),warnflashcount,function() if Banana:IsValid() then Banana:SetColor(HSVToColor( CurTime()*360 %360,1,1)); end  end); end);
-					timer.Simple(fuseTime[self.Owner:SteamID64()] or baseFuseTime,function() Banana:DoBananas(); end);   --replaced 3 with fuseTime
+					-- RMH: per-banana flash timer name (was one global name shared by every banana) and
+					-- IsValid guard on the detonation (round restart removed the banana -> Lua error)
+					local flashName = "smod_Banana_Flash_" .. Banana:EntIndex()
+					timer.Simple((fuseTime[self.Owner:SteamID64()] or baseFuseTime)-warnflashtime,function() timer.Create(flashName,warnflashtime*(1/warnflashcount),warnflashcount,function() if Banana:IsValid() then Banana:SetColor(HSVToColor( CurTime()*360 %360,1,1)); end  end); end);
+					timer.Simple(fuseTime[self.Owner:SteamID64()] or baseFuseTime,function() if IsValid(Banana) then Banana:DoBananas(); end end);   --replaced 3 with fuseTime
 					--print("SERVER: Calculated a fusevalue of: "..(fuseTime[self.Owner:SteamID64()] or baseFuseTime));
 					fuseTime[self.Owner:SteamID64()]=baseFuseTime; --resetFuseTime for player
 					table.insert(self.Owner.BananaList,Banana);
@@ -276,6 +294,7 @@ function SWEP:SecondaryAttack()
 
 --			end
 			
+			if not IsValid(self) or not IsValid(self.Owner) then return end -- RMH: weapon/owner may be gone
 			self.Owner:EmitSound(self.Sounds["Squeeze"..math.random(1,3)]);
 			self.Weapon:SendWeaponAnim(ACT_VM_SECONDARYATTACK);
 

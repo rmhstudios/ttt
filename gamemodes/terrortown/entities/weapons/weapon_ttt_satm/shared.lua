@@ -15,7 +15,7 @@ SWEP.Kind = !detectiveEnabled:GetBool() && !traitorEnabled:GetBool() && WEAPON_N
 --Serverside\\
 if SERVER then
 	AddCSLuaFile("shared.lua")
-	resource.AddFile("materials/VGUI/ttt/icon_satm.vmt")
+	resource.AddFile("materials/vgui/ttt/icon_satm.vmt") -- RMH: lowercase (case-sensitive lookup on Linux servers)
 	resource.AddFile("sound/weapons/satm/sm_enter.wav")
 	resource.AddFile("sound/weapons/satm/sm_exit.wav")
 	resource.AddWorkshop("671603913")
@@ -30,7 +30,7 @@ if CLIENT then
 	SWEP.Slot = 7
 	SWEP.ViewModelFOV = 70
 	SWEP.ViewModelFlip = false
-	SWEP.Icon = "VGUI/ttt/icon_satm"
+	SWEP.Icon = "vgui/ttt/icon_satm" -- RMH: lowercase path
 
 	SWEP.EquipMenuData = {
 		type = "weapon",
@@ -74,6 +74,7 @@ SWEP.WorldModel = ""
 SWEP.Weight = 5
 
 function SWEP:Initialize()
+	if SERVER then self.fingerprints = {} end -- RMH: per-weapon table (tttbase Initialize is not called)
 	self.satmmode = 1
 	self.timescale = 1.5
 	self:SetHoldType("normal")
@@ -137,7 +138,8 @@ function SWEP:PrimaryAttack()
 			local aliveplayers = {}
 
 			for k, v in pairs(player.GetAll()) do
-				if v:IsTerror() and v != owner and !v:Crouching() then
+				-- RMH: also require Alive() (dead terrorists could be picked: swap with a spectator's position)
+				if v:IsTerror() and v:Alive() and v != owner and !v:Crouching() then
 					table.insert(aliveplayers, v)
 				end
 			end
@@ -176,6 +178,8 @@ end
 
 function SWEP:SecondaryAttack()
 	self:DoSATMAnimation(false)
+	-- RMH: the mode is not networked; client re-prediction advanced it several times per click
+	if not IsFirstTimePredicted() then return end
 	self.satmmode = self.satmmode + 1
 
 	if self.satmmode >= 5 then

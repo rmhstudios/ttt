@@ -11,7 +11,7 @@ SWEP.Kind = WEAPON_EQUIP1
 //Serverside\\
 if SERVER then
 	AddCSLuaFile( "shared.lua" )
-	resource.AddFile("materials/VGUI/ttt/icon_peacekeeper.vmt")
+	resource.AddFile("materials/vgui/ttt/icon_peacekeeper.vmt") -- RMH: lower-case path
 	resource.AddWorkshop("788891000")
 	util.AddNetworkString( "HNHighNoonSound" )
 	util.AddNetworkString( "HNDrawSound" )
@@ -25,7 +25,7 @@ if CLIENT then
 	SWEP.Slot = 6
 	SWEP.ViewModelFOV = 54
 	SWEP.ViewModelFlip = false
-	SWEP.Icon = "VGUI/ttt/icon_peacekeeper"
+	SWEP.Icon = "vgui/ttt/icon_peacekeeper" -- RMH: lower-case path (case-sensitive filesystems)
 
 	SWEP.EquipMenuData = {
 		type = "weapon",
@@ -67,6 +67,16 @@ SWEP.Primary.Sound = Sound( "weapons/peacekeeper/fire.wav" )
 function SWEP:OnRemove()
 	if CLIENT and IsValid(self.Owner) and self.Owner == LocalPlayer() and self.Owner:Alive() then
 		RunConsoleCommand("lastinv")
+	end
+	-- RMH: removed mid-High-Noon (stripped / round restart) -> owner stayed frozen with 0 jump power
+	if SERVER then
+		local owner = self.Owner
+		if IsValid(owner) and owner.HighNoonTempJump then
+			owner:Freeze(false)
+			owner:SetJumpPower(owner.HighNoonTempJump)
+			owner.HighNoonTempJump = nil
+		end
+		if self.ResetPlayers then self:ResetPlayers() end
 	end
 end
 
@@ -132,8 +142,23 @@ end
 
 if SERVER then
 
+	-- RMH: who may be locked on to. The original condition called TTT2-only methods (IsSidekick,
+	-- GetSubRole, ROLE_JACKAL...), which raised a Lua error every 0.06 s whenever a traitor's High Noon
+	-- swept over a fellow traitor (or any custom-role owner used it). Same intent for vanilla TTT/ToT:
+	-- non-traitors target everyone (as before), traitor-side owners target everyone not on their side.
+	local function IsTraitorSide(ply)
+		if RMHTTT and RMHTTT.IsTraitorTeam then return RMHTTT.IsTraitorTeam(ply) end
+		return ply:IsTraitor()
+	end
+
+	local function IsHighNoonTarget(owner, ply)
+		if not IsTraitorSide(owner) then return true end
+		return not IsTraitorSide(ply)
+	end
 
 	function SWEP:PrimaryAttack()
+		if not IsValid(self.Owner) then return end -- RMH
+		self.Owner.highnoontargets = self.Owner.highnoontargets or {} -- RMH: only set in Deploy
 		if self:GetHighNoon() == "charging" and #self.Owner.highnoontargets > 0 then
 			self:FireHighNoon()
 		elseif (self:GetHighNoon() == "none" or !self:GetHighNoon()) and self:CanPrimaryAttack() then
@@ -152,6 +177,8 @@ if SERVER then
 
 	function SWEP:Think()
 		local owner = self.Owner
+		if not IsValid(owner) then return self.BaseClass.Think(self) end -- RMH
+		owner.highnoontargets = owner.highnoontargets or {} -- RMH
 		if self:GetHighNoon() == "starting" and self.HighNoonStart <= CurTime() then
 			self.HighNoonEnd = CurTime() + 7
 			self:SetHighNoon("charging")
@@ -162,7 +189,13 @@ if SERVER then
 			self:EndHighNoon()
 		end
 		if self:GetHighNoon() == "firing" and self.NextFire <= CurTime() then
-			if #owner.highnoontargets > 0 or self:Clip1() == 0 then
+			-- RMH: drop targets that left/died meanwhile; with none left FireHighNoonBullet did
+			-- math.random(1, 0) (Lua error) when the old "or self:Clip1() == 0" branch was taken
+			for i = #owner.highnoontargets, 1, -1 do
+				local t = owner.highnoontargets[i]
+				if not IsValid(t) or not t:Alive() then table.remove(owner.highnoontargets, i) end
+			end
+			if #owner.highnoontargets > 0 then
 				self.NextFire = CurTime() + 0.2
 				self:FireHighNoonBullet()
 			else
@@ -188,13 +221,7 @@ if SERVER then
 						continue
 					end
 					if !wasinfov and IsInFOV(owner, ply) then
-						if (owner:GetRole() == ROLE_INNOCENT or owner:GetRole() == ROLE_DETECTIVE or (owner.GetGood and owner:GetGood())) 
-							or (owner:IsTraitor() and !ply:IsTraitor() and ((ply.IsEvil and !ply:IsEvil()) or !ply.IsEvil))
-							or (owner:IsSidekick() and !ply:IsSidekick() and ply:GetSubRole() != ROLE_JESTER)
-							or (owner:IsSidekick() and !ply:IsSidekick() and ply:GetRole() != ROLE_JACKAL)
-							or ((owner:GetSubRole() == ROLE_JESTER or owner:GetRole() == ROLE_JACKAL) and !ply:IsSidekick())
-							or (owner.IsEvil and owner:IsEvil() and !ply:IsEvil())
-							or (owner.IsNeutral and owner:IsNeutral() and !ply:IsNeutral()) then
+						if IsHighNoonTarget(owner, ply) then -- RMH: see IsHighNoonTarget
 								table.insert(owner.highnoontargets, ply)
 								ply:SetNWBool("HighNoonFOV" .. self:EntIndex(), true)
 						end
@@ -237,6 +264,7 @@ if SERVER then
 
 
 		local ply = owner.highnoontargets[math.random(1,#owner.highnoontargets)]
+		if not IsValid(ply) then return end -- RMH
 		local targetPos = ply:Crouching() and ply:GetPos() + Vector(0,0,25) or ply:GetPos() + Vector(0,0,50)
 		local dir = (targetPos - owner:GetShootPos() ):GetNormalized()
 
@@ -271,7 +299,7 @@ if SERVER then
 			ply:TakeDamageInfo(dmg)
 		end
 
-		ply.DelayedDamge = false
+		ply.DelayedDamage = false -- RMH: was misspelt "DelayedDamge", so the flag stuck and later High Noons dealt damage twice
 
 		timer.Simple(0.08, function() if IsValid(self) then self:SendWeaponAnim(ACT_VM_IDLE_4) end end)
 
@@ -284,7 +312,7 @@ if SERVER then
 		self:SetHighNoon("none")
 		if IsValid(owner) then
 			owner:Freeze(false)
-			owner:SetJumpPower(owner.HighNoonTempJump)
+			if owner.HighNoonTempJump then owner:SetJumpPower(owner.HighNoonTempJump) end -- RMH: nil when ended twice
 			owner.HighNoonTempJump = nil
 		end
 		self:ResetPlayers()
@@ -302,7 +330,7 @@ if SERVER then
 	function SWEP:Deploy()
 		self:ResetPlayers()
 		self:SetHighNoon("none")
-		self.Owner.highnoontargets = {}
+		if IsValid(self.Owner) then self.Owner.highnoontargets = {} end -- RMH
 		return self.BaseClass.Deploy(self)
 	end
 
@@ -338,6 +366,7 @@ if SERVER then
 		for k,v in pairs(player.GetAll()) do
 			if v.HighNoonTempJump then
 				v.HighNoonTempJump = nil
+				v:Freeze(false) -- RMH: could still be frozen from an interrupted High Noon
 				v:SetJumpPower(160)
 			end
 		end
@@ -352,7 +381,7 @@ elseif CLIENT then
 	function SWEP:SecondaryAttack() end
 	function SWEP:Reload() end
 
-	local Deadeyeicon = Material( "materials/VGUI/ttt/deadeye.png" )
+	local Deadeyeicon = Material( "vgui/ttt/deadeye.png" ) -- RMH: paths are relative to materials/ (and lower-case)
 	local function HighNoonHUD()
 		local wep = LocalPlayer():GetActiveWeapon()
 		if IsValid(wep) and wep:GetClass() == "weapon_ttt_peacekeeper" and wep:GetHighNoon() == "charging" then

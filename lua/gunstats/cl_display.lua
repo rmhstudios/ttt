@@ -25,7 +25,7 @@ hook.Add( "PostDrawTranslucentRenderables", "GS_Panels", function()
 
 			local pos = ent:LocalToWorld( ent:OBBCenter() ) +Vector( 0, 0, panel.offset ) +ang:Up()
 
-			x, y = -panel.width/2, math.sin( ( CurTime() *2 ) ) *50
+			local x, y = -panel.width/2, math.sin( ( CurTime() *2 ) ) *50 -- RMH: were leaked globals, written every frame
 
 			cam.Start3D2D( pos, Angle( 0, ang.y, 90 ), GS.Scale )
 				render.PushFilterMag( TEXFILTER.ANISOTROPIC )

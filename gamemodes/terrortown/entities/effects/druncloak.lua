@@ -16,6 +16,7 @@ function EFFECT:Init( data )
   for i=1,math.random(15,25) do
 
     local particle = emitter:Add( "particles/smokey", Pos + Vector(0,0,math.random(0,100)))
+    if not particle then continue end -- RMH: Add can return nil when the particle limit is hit
 
     particle:SetVelocity(Vector(math.random(-30,30),math.random(-30,30), math.random(-5, 50)))
     particle:SetDieTime(math.Rand( 2.5, 5 ))
@@ -31,7 +32,8 @@ function EFFECT:Init( data )
 end
 
 function EFFECT:Think( )
-  return true
+  -- RMH: was 'return true', which kept every uncloak effect entity alive forever
+  return false
 end
 
 -- Draw the effect

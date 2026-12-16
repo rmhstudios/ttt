@@ -361,24 +361,19 @@ if SERVER then
 		local rag_ent = victim.server_ragdoll or victim:GetRagdollEntity()
 
 		-- vanilla's PlayerDeath minus SetTeam(TEAM_SPEC), so conversion doesn't flicker the win check
-		util.StopBleeding(victim)
-		GAMEMODE:PlayerSilentDeath(victim)
-		victim:Freeze(false)
-		victim:SetRagdollSpec(true)
-		victim:Flashlight(false)
-		victim:Extinguish()
-
-		if HasteMode() and GetRoundState() == ROUND_ACTIVE then
-			IncRoundEnd(GetConVar("ttt_haste_minutes_per_death"):GetFloat() * 60)
-		end
+		-- RMH: shared helper; it flags the victim so the wrapped GM:PlayerDeath skips vanilla instead of this
+		-- hook returning true (which silenced every other PlayerDeath hook for this death)
+		RMHTTT.Roles.FakeDeath(victim, OBS_MODE_CHASE)
 
 		victim:SetInfectedConverting(true)
 		victim:Spectate(OBS_MODE_CHASE)
 		victim:SpectateEntity(rag_ent)
 
+		local round_id = RMHTTT.Roles.RoundID()
 		timer.Simple(1, function()
 			if not IsValid(victim) then return end
-			if GetRoundState() ~= ROUND_ACTIVE then victim:SetInfectedConverting(false) return end
+			-- RMH: a restart inside this second must not convert someone in the next round
+			if GetRoundState() ~= ROUND_ACTIVE or RMHTTT.Roles.RoundID() ~= round_id then victim:SetInfectedConverting(false) return end
 			if victim:Alive() then victim:SetInfectedConverting(false) return end
 
 			victim:SpawnForRound(true)
@@ -413,8 +408,6 @@ if SERVER then
 
 			timer.Simple(0.5, SendInfectedTeamList)
 		end)
-
-		return true
 	end
 
 	-- keeps the black claws material in sync with whether claws are the active weapon
@@ -437,16 +430,15 @@ if SERVER then
 end
 
 -- Speed boost while claws are the active weapon
+-- RMH: return nil when it doesn't apply (returning 1 blocked every other TTTPlayerSpeedModifier hook)
 ROLE.TTTPlayerSpeedModifier = function(ply, slowed, mv)
-	if not IsValid(ply) or ply:GetRole() ~= ROLE.id then return 1 end
+	if not IsValid(ply) or ply:GetRole() ~= ROLE.id then return end
 
 	local wep = ply:GetActiveWeapon()
 	if IsValid(wep) and (wep:GetClass() == "weapon_inf_claw" or wep:GetClass() == "weapon_inf_primeclaw") then
 		local cv = GetConVar("ttt_infected_Speed")
 		return cv and cv:GetFloat() or ROLE.convars.Speed.default
 	end
-
-	return 1
 end
 
 RegisterTOTRole(ROLE)

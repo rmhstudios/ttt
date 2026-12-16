@@ -14,7 +14,7 @@ ENT.RenderGroup = RENDERGROUP_NORMAL
 local collided = false
 local ent = self
 
-entityCount = 0
+entityCount = entityCount or 0 -- RMH: keep the counter on Lua refresh (global kept for compatibility)
 
 local fortnite_lowRes = CreateConVar("fortnite_low_res_textures", 0, {FCVAR_SERVER_CAN_EXECUTE, FCVAR_ARCHIVE, FCVAR_REPLICATED}, "Should low resolution textures be used for a better performance")
 
@@ -59,13 +59,14 @@ function ENT:Initialize()
 	
 	self.HealthGlowModelSet = false
 	
-	test = self:PhysicsInit( SOLID_VPHYSICS )
+	self:PhysicsInit( SOLID_VPHYSICS ) -- RMH: result went into the global 'test'
 	local phys = self:GetPhysicsObject()
+	-- RMH: phys can be invalid (notably clientside) -> "Tried to use a NULL physics object"
 	if ( IsValid( phys ) ) then 
-		self:GetPhysicsObject():SetMass( 0.5 ) 
+		phys:SetMass( 0.5 ) 
+		phys:EnableGravity(false)
+		phys:EnableMotion(false)
 	end
-	phys:EnableGravity(false)
-	phys:EnableMotion(false)
 	
 	self:SetMoveType(MOVETYPE_VPHYSICS)
 	self:SetSolid(SOLID_VPHYSICS)
@@ -296,11 +297,15 @@ function ENT:OnTakeDamage(damage)
 		-- end
 	-- end
 	--print(self.EntityCount)
+	-- RMH: the CTakeDamageInfo object must not be used after this callback returns (the engine reuses it);
+	-- capture the attacker now so collapse damage is credited to whoever broke the structure.
+	local attacker = damage:GetAttacker()
+	neighbours = neighbours or {}
 	timer.Create("Fortnite_Destroy_Timer" .. tostring(selfEntityCount), 0.08, 4, function()
 		--print(entityCount)
 		for k, v in pairs(neighbours) do
 			if(IsValid(v) && !v:ConnectedToGround()) then
-				v:TakeDamage(v:GetMaxHealth() / 4, damage:GetAttacker(), nil)
+				v:TakeDamage(v:GetMaxHealth() / 4, IsValid(attacker) and attacker or game.GetWorld(), nil)
 			end
 		end
 	end)

@@ -235,6 +235,9 @@ function ENT:Draw()
 	self:DrawModel()
 	self:SetColor(Color(255,255,255,0))
 end
+-- RMH: cached overlay materials for DrawPortal
+local BlueNoDrawMat = Material("sprites/blueNoDraw.png", "unlitgeneric")
+local OrangeNoDrawMat = Material("sprites/orangeNoDraw.png", "unlitgeneric")
 function ENT:DrawPortal()
 	local viewent = GetViewEntity()
 	local pos = ( IsValid( viewent ) and viewent != LocalPlayer() ) and GetViewEntity():GetPos() or EyePos()
@@ -271,10 +274,8 @@ function ENT:DrawPortal()
 				end
 				
 				--Draw colored overlay.
-				local color = Material("sprites/blueNoDraw.png", "unlitgeneric")
-				if portaltype == TYPE_ORANGE then
-					color = Material("sprites/orangeNoDraw.png", "unlitgeneric")
-				end
+				-- RMH: cached (was two Material() lookups per portal per frame)
+				local color = portaltype == TYPE_ORANGE and OrangeNoDrawMat or BlueNoDrawMat
 				local other = self:GetNWEntity("Potal:Other")
 				if other and other:IsValid() and other.openpercent then
 					if renderportals:GetBool() then
@@ -443,11 +444,15 @@ hook.Add( "PostProcessPermitted", "Portal.PostProcessPermitted", function( eleme
         end
 end )
 
+-- RMH: entities currently inside a portal (replaces an ents.GetAll() loop every frame)
+local InPortalEnts = {}
+
 usermessage.Hook( "Portal:ObjectInPortal", function(umsg)
         local portal = umsg:ReadEntity()
         local ent = umsg:ReadEntity()
         if IsValid( ent ) and IsValid( portal ) then
 			ent.InPortal = portal
+			InPortalEnts[ ent ] = true
 			
 			ent:SetRenderClipPlaneEnabled( true )
 			ent:SetGroundEntity( portal )
@@ -463,8 +468,11 @@ usermessage.Hook( "Portal:ObjectLeftPortal", function(umsg)
 end )
 
 hook.Add( "RenderScreenspaceEffects", "Portal.RenderScreenspaceEffects", function()
-        for k,v in pairs( ents.GetAll() ) do
-                if IsValid( v.InPortal ) then
+        for v in pairs( InPortalEnts ) do
+                if not IsValid( v ) or not IsValid( v.InPortal ) then
+                        InPortalEnts[ v ] = nil
+                        if IsValid( v ) then v:SetRenderClipPlaneEnabled( false ) end
+                elseif IsValid( v.InPortal ) then
                         --local plane = Plane(v.InPortal:GetForward(),v.InPortal:GetPos())
                        
                         local normal = v.InPortal:GetForward()
@@ -528,6 +536,9 @@ usermessage.Hook("DebugOverlay_Cross", function(umsg)
 end)
 
 hook.Add("Think", "Reset Camera Roll", function()
+	-- RMH: LocalPlayer() is NULL for the first frames after joining -> error every tick.
+	local lp = LocalPlayer()
+	if not IsValid( lp ) then return end
 	if not LocalPlayer():InVehicle() then
 		local a = LocalPlayer():EyeAngles()
 		if a.r != 0 then

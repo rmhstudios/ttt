@@ -24,7 +24,7 @@ SWEP.ShowViewModel = true
 SWEP.ShowWorldModel = true
 SWEP.Spawnable	= true
 SWEP.AutoSpawnable      = true
-SWEP.AmmoEnt = "none"
+SWEP.AmmoEnt = nil -- RMH: was "none" (TTT would ents.Create("none"))
 SWEP.Kind = WEAPON_NADE
 SWEP.NoSights = true
 
@@ -183,12 +183,9 @@ SWEP.LastBeep = 0
 function SWEP:Think()
     if CLIENT then		
 		local maxRange = 1024
-        local anoms = {}
-        for k, v in pairs(ents.GetAll()) do
-            if v:IsValid() and v:GetClass() == "prop_ragdoll" then
-                table.insert(anoms, v)
-            end
-        end
+        -- RMH: owner guard; FindByClass instead of scanning ents.GetAll() every frame
+        if not IsValid(self.Owner) then return end
+        local anoms = ents.FindByClass("prop_ragdoll")
         local dist = maxRange + 1
         local ent = nil
         for k, v in pairs(anoms) do
@@ -307,6 +304,8 @@ if SERVER then
 
     function SWEP:Think()
         if self:GetState() == DEADTECTOR_BUSY then
+            -- RMH: dropped/ownerless while scanning, or target removed
+            if not IsValid(self:GetOwner()) or not IsValid(self.Target) then self:Reset() return end
             if self:GetBegin() + self:GetChargeTime() <= CurTime() then
                 self:ScanComplete()
             elseif not self:GetOwner():KeyDown(IN_ATTACK) or self:GetOwner():GetEyeTrace(MASK_SHOT_HULL).Entity ~= self.Target then
@@ -343,6 +342,19 @@ end
 
 if CLIENT then
 
+    -- RMH: CRHUD only exists with Custom Roles; fall back to a simple bar under vanilla/ToT
+    local function PaintBar(x, y, w, col, msg, progress)
+        if CRHUD and CRHUD.PaintProgressBar then
+            return CRHUD:PaintProgressBar(x, y, w, col, msg, progress)
+        end
+        local h = 20
+        local bx = x - w / 2
+        surface.SetDrawColor(0, 0, 0, 180)
+        surface.DrawRect(bx, y - h / 2, w, h)
+        surface.SetDrawColor(col.r, col.g, col.b, col.a)
+        surface.DrawRect(bx + 2, y - h / 2 + 2, (w - 4) * math.Clamp(progress, 0, 1), h - 4)
+        draw.SimpleText(msg or "", "TabLarge", x, y - h, COLOR_WHITE, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
+    end
 
     function SWEP:DrawHUD()
         local state = self:GetState()
@@ -363,9 +375,9 @@ if CLIENT then
         if state == DEADTECTOR_BUSY then
             if time < 0 then return end
             local progress = math.min(1, 1 - ((time - CurTime()) / charge))
-            CRHUD:PaintProgressBar(x, y, w, Color(0, 255, 0, 155), self:GetMessage(), progress)
+            PaintBar(x, y, w, Color(0, 255, 0, 155), self:GetMessage(), progress)
         elseif state == DEADTECTOR_ERROR then
-            CRHUD:PaintProgressBar(x, y, w, Color(200 + math.sin(CurTime() * 32) * 50, 0, 0, 155), self:GetMessage(), 1)
+            PaintBar(x, y, w, Color(200 + math.sin(CurTime() * 32) * 50, 0, 0, 155), self:GetMessage(), 1)
         end
     end
 

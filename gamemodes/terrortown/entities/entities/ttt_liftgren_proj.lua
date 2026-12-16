@@ -301,7 +301,7 @@ if CLIENT then
         local clientPos = client:GetPos()
         local now = CurTime()
 
-        for _, ply in ipairs(player.GetAll()) do
+        for _, ply in player.Iterator() do -- RMH: no per-frame table allocation
             local active =
                 ply ~= client and
                 ply:Alive() and

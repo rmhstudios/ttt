@@ -16,10 +16,13 @@ hook.Add("PostPlayerDeath", "ttt_deathcam_PostPlayerDeath", function(ply)
 end)
 
 function GAMEMODE:PlayerDeathThink(ply)
+	-- RMH: protect the first second of a forced chase cam regardless of who forced it. Stig's
+	-- ttt_tweaks_deathcam_thirdperson (default on) also switches to chase on death, and with this client
+	-- convar at its default the guard was skipped, so a player still holding attack when killed was
+	-- thrown straight out of the ragdoll view into free roam.
 	if ply:GetRagdollSpec()
 		and ply:GetObserverMode() == OBS_MODE_CHASE
-		and CurTime() - ply.spec_ragdoll_start < 1
-		and ply:GetInfoNum("ttt_deathcam_firstperson", 1) == 0
+		and CurTime() - (ply.spec_ragdoll_start or 0) < 1
 		and IsValid(ply.server_ragdoll)
 	then
 		return
@@ -29,7 +32,7 @@ function GAMEMODE:PlayerDeathThink(ply)
 		and (
 			ply:GetObserverMode() == OBS_MODE_CHASE
 			and ply:KeyPressed(IN_ATTACK)
-			or CurTime() - ply.spec_ragdoll_start > 8
+			or CurTime() - (ply.spec_ragdoll_start or 0) > 8
 		)
 		and not ply:Alive()
 		and ply:GetInfoNum("ttt_deathcam_gotospecspawn", 0) == 0

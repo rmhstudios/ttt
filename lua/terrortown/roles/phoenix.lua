@@ -66,7 +66,8 @@ if SERVER then
 			ply:SetPhoenixRespawning(false)
 			ply:SetPhoenixCorpse(nil)
 			ply:SetNWBool("PhoenixBlinded", false)
-			if ply:GetObserverMode() ~= OBS_MODE_NONE then
+			-- RMH: only living terrorists left in a spectate camera; this used to UnSpectate real spectators too
+			if ply:GetObserverMode() ~= OBS_MODE_NONE and ply:Alive() and ply:IsTerror() then
 				ply:UnSpectate()
 			end
 		end
@@ -77,11 +78,14 @@ if SERVER then
 		if not IsValid(victim) then return end
 		if victim:GetRole() ~= ROLE.id then return end
 		if victim:GetPhoenixDeath() then return end -- already used their one respawn
+		if GetRoundState() ~= ROUND_ACTIVE then return end -- RMH: matches PlayerDeath above
 
 		victim:SetPhoenixRespawning(true)
 
+		local round_id = RMHTTT.Roles.RoundID()
 		timer.Simple(0.1, function()
 			if not IsValid(victim) then return end
+			if RMHTTT.Roles.RoundID() ~= round_id then return end -- RMH
 
 			local corpse_ent = nil
 			local victim_sid64 = victim:SteamID64()
@@ -119,7 +123,11 @@ if SERVER then
 					victim:SetPhoenixRespawning(false)
 					return
 				end
-				if GetRoundState() ~= ROUND_ACTIVE then return end
+				if GetRoundState() ~= ROUND_ACTIVE or RMHTTT.Roles.RoundID() ~= round_id then return end
+				if victim:Alive() and victim:Team() == TEAM_TERROR then -- RMH: already brought back by something else
+					victim:SetPhoenixRespawning(false)
+					return
+				end
 
 				local corpse = victim:GetPhoenixCorpse()
 				local corpse_pos = IsValid(corpse) and corpse:GetPos() or nil
@@ -159,26 +167,46 @@ if SERVER then
 		end)
 	end
 
-	-- vanilla's PlayerDeath minus SetTeam(TEAM_SPEC), then return true skips vanilla's own copy
+	-- vanilla's PlayerDeath minus SetTeam(TEAM_SPEC)
+	-- RMH: RMHTTT.Roles.FakeDeath flags the victim and the wrapped GM:PlayerDeath skips vanilla; this hook
+	-- used to return true, which also skipped every other addon's PlayerDeath hook for the Phoenix
 	ROLE.PlayerDeath = function(victim, inflictor, attacker)
 		if not IsValid(victim) then return end
 		if victim:GetRole() ~= ROLE.id then return end
 		if victim:GetPhoenixDeath() then return end -- already used their one respawn, let vanilla handle this death normally
+		if GetRoundState() ~= ROUND_ACTIVE then return end -- RMH: no respawn outside a round, die normally
 
-		util.StopBleeding(victim)
-		GAMEMODE:PlayerSilentDeath(victim)
-		victim:Freeze(false)
-		victim:SetRagdollSpec(true)
-		victim:Spectate(OBS_MODE_IN_EYE)
-		victim:SpectateEntity(victim.server_ragdoll or victim:GetRagdollEntity())
-		victim:Flashlight(false)
-		victim:Extinguish()
+		RMHTTT.Roles.FakeDeath(victim, OBS_MODE_IN_EYE)
+	end
 
-		if HasteMode() and GetRoundState() == ROUND_ACTIVE then
-			IncRoundEnd(GetConVar("ttt_haste_minutes_per_death"):GetFloat() * 60)
+	-- RMH: per-player respawn timers outlived the round (a Phoenix again next round could be respawned
+	-- while alive by last round's timer) and the player who owned them
+	local function CancelRespawn(ply)
+		if not IsValid(ply) then return end
+		timer.Remove("PhoenixRespawn_" .. ply:SteamID64())
+		ply:SetPhoenixRespawning(false)
+		ply:SetNWBool("PhoenixBlinded", false)
+	end
+
+	ROLE.TTTPrepareRound = function()
+		for _, ply in player.Iterator() do
+			CancelRespawn(ply)
+			ply:SetPhoenixDeath(false)
+			ply:SetPhoenixCorpse(nil)
 		end
+	end
 
-		return true
+	ROLE.TTTEndRound = function()
+		for _, ply in player.Iterator() do CancelRespawn(ply) end
+	end
+
+	ROLE.PlayerDisconnected = function(ply)
+		if IsValid(ply) then timer.Remove("PhoenixRespawn_" .. ply:SteamID64()) end
+	end
+
+	-- RMH: role taken away while waiting (Hypnotist revive, Jester swap, force command): stop waiting
+	ROLE.TTTPlayerRoleChanged = function(ply, old_role, new_role)
+		if old_role == ROLE.id and new_role ~= ROLE.id then CancelRespawn(ply) end
 	end
 
 	-- flashlight toggle is also the spectate-mode-cycle key, block it while waiting to respawn
@@ -230,7 +258,8 @@ if CLIENT then
 
 	ROLE.HUDPaint = function()
 		if LocalPlayer():GetNWBool("PhoenixBlinded") then
-			draw.RoundedBox(0, 0, 0, ScrW(), ScrH(), Color(0, 0, 0, 255))
+			surface.SetDrawColor(0, 0, 0, 255) -- RMH: no per-frame Color allocation
+			surface.DrawRect(0, 0, ScrW(), ScrH())
 		end
 	end
 end

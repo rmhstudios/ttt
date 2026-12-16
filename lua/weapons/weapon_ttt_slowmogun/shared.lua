@@ -27,6 +27,7 @@ local slowmogun_mblur = false --Motion blur effect.
 
 local LoadedSounds = {}
 local slowmogun_playingsong = false
+local slowmogun_sound -- RMH: was an accidental global
 local ironsight_time = 0.25
 
 if (GAMEMODE_NAME == "terrortown") then
@@ -73,6 +74,8 @@ sound.Add({
 })
 
 hook.Add("TTTEndRound", "StopSlowmogunSong", function()
+	-- RMH: don't let the post-round run in slow motion if the round ended during the effect
+	if SERVER and game.GetTimeScale() ~= 1 then game.SetTimeScale(1) end
 	if slowmogun_sound == nil then return end
 	if CLIENT then
 		if slowmogun_mblur == true then
@@ -122,7 +125,7 @@ function SWEP:TurnOFFEffects(t)
 				RunConsoleCommand("pp_motionblur", "0")
 			end
 		end
-		slowmogun_sound:Stop()
+		if slowmogun_sound then slowmogun_sound:Stop() end -- RMH: CreateSound can fail (nil)
 		slowmogun_playingsong = false
 	end)
 end
@@ -132,7 +135,7 @@ function SWEP:PrimaryAttack()
 	self:EmitSound("slowshot")
 	slowmogun_playingsong = true
 	slowmogun_sound = ReadSound("weapons/kuma96/slowmogun/slowsong.mp3")
-	slowmogun_sound:Play()
+	if slowmogun_sound then slowmogun_sound:Play() end -- RMH: guard
 	if (SERVER) then
 		game.SetTimeScale(slowmogun_timescale)
 		AdjustTimeScale(slowmogun_duration, 1)
@@ -198,7 +201,7 @@ if (GAMEMODE_NAME != "terrortown") then
 	function SWEP:SecondaryAttack()
 		if (!self.IronSightsPos) then return end
 		if (self.NextSecondaryAttack > CurTime()) then return end
-		bIronsights = !self.Weapon:GetNetworkedBool("Ironsights")
+		local bIronsights = !self.Weapon:GetNetworkedBool("Ironsights") -- RMH: was a global
 		self:SetIronsights(bIronsights)
 		if SERVER then
 			if (not self.DrawCrosshairOnSec) then

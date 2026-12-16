@@ -1,4 +1,6 @@
-if SERVER then local function KarmaHurt(ply, victim, penalty) if not IsValid(ply) or not IsValid(victim) then return end if ply == victim then return end if not ply:IsPlayer() or not victim:IsPlayer() then return end if ply:GetTraitor() == victim:GetTraitor() then
+-- RMH: same-team test via the ToT/RMH traitor-team helper when present (GetTraitor misses ToT traitor roles)
+local function ChipTraitorSide(p) if RMHTTT and RMHTTT.IsTraitorTeam then return RMHTTT.IsTraitorTeam(p) and true or false end return p:GetTraitor() end
+if SERVER then local function KarmaHurt(ply, victim, penalty) if not IsValid(ply) or not IsValid(victim) then return end if ply == victim then return end if not ply:IsPlayer() or not victim:IsPlayer() then return end if ChipTraitorSide(ply) == ChipTraitorSide(victim) then
 			KARMA.GivePenalty(ply, penalty, victim)
 
 			ply:SetCleanRound(false)
@@ -71,6 +73,7 @@ end
 			if IsValid( ragdoll ) then
 				
 				timer.Simple( FrameTime() * 6, function()
+					if not IsValid( ragdoll ) then return end -- RMH
 				
 					umsg.Start( "traitorchip_receive" )
 					umsg.Bool( true )
@@ -110,6 +113,7 @@ end
 				if IsValid( controller ) then
 				
 					timer.Simple( FrameTime(), function()
+						if not IsValid( attacker ) or not IsValid( controller ) or not IsValid( pl ) or not pl:IsPlayer() then return end -- RMH
 						
 						DamageLog( string.format( "CHIP CONTROLLED:\t %s [%s] was controlled by %s [%s] to shoot at %s [%s]", attacker:Nick(), attacker:GetRoleString(), controller:Nick(), controller:GetRoleString(), pl:Nick(), pl:GetRoleString() ) )
 					

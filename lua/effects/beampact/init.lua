@@ -11,6 +11,7 @@ function EFFECT:Init(data)
 	local emitter = ParticleEmitter(self.Position)	
 //Trail	
 		local particle = emitter:Add("effect_texture/beampact", self.Position)
+		if not particle then emitter:Finish() return end -- RMH: Add can return nil
 		particle:SetVelocity(Vector (0,0,40))
 		particle:SetDieTime(0.2)
 		particle:SetStartAlpha(100)

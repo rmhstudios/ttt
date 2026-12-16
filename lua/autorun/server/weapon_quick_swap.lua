@@ -37,6 +37,13 @@ local ACT_GMOD_GESTURE_ITEM_PLACE = ACT_GMOD_GESTURE_ITEM_PLACE
 -------------------------------------------------------------------------------
 function SWEP_BASE:UseOverride( player )
 
+   // RMH: only living terrorists can swap, and only TTT-style weapons (with a Kind). A non-TTT weapon
+   // has Kind == nil, and nil == nil matched an arbitrary carried non-TTT weapon for dropping.
+   if !IsValid( player ) || !player:IsPlayer() || !player:Alive() || ( player.IsTerror && !player:IsTerror() ) || self.Kind == nil
+   then
+      return
+   end
+
    // Add a couple seconds of cooldown to limit spam-clicking
    local curTime = CurTime()
 
@@ -55,7 +62,7 @@ function SWEP_BASE:UseOverride( player )
    then
       for _, weapon in ipairs( player:GetWeapons() )
       do
-         if IsValid( weapon ) && self.Kind == weapon.Kind
+         if IsValid( weapon ) && weapon.Kind != nil && self.Kind == weapon.Kind
          then
             dropWeapon = weapon // found it
             break
@@ -110,10 +117,19 @@ function SWEP_BASE:UseOverride( player )
    if IsValid( dropWeapon )
    then
       // Give back the ammo, while minimizing the amount that is removed from the game
-      if dropWeapon.StoredAmmo > 0 && dropWeapon.Primary.Ammo != "none" && dropWeapon.Primary.Ammo == self.Primary.Ammo
+      // RMH: non-TTT-base weapons have no StoredAmmo / Primary.ClipMax (nil arithmetic errors)
+      local dropPrimary, selfPrimary = dropWeapon.Primary, self.Primary
+      if ( dropWeapon.StoredAmmo || 0 ) > 0 && istable( dropPrimary ) && istable( selfPrimary )
+         && dropPrimary.Ammo != "none" && dropPrimary.Ammo == selfPrimary.Ammo
       then
-         self.StoredAmmo = self.StoredAmmo + dropWeapon.StoredAmmo
-         dropWeapon.StoredAmmo = math_Max( self.StoredAmmo - self.Primary.ClipMax, 0 ) // store surplus ammo here, instead of losing it
+         self.StoredAmmo = ( self.StoredAmmo || 0 ) + dropWeapon.StoredAmmo
+         local clipMax = tonumber( selfPrimary.ClipMax ) || -1
+         if clipMax >= 0
+         then
+            dropWeapon.StoredAmmo = math_Max( self.StoredAmmo - clipMax, 0 ) // store surplus ammo here, instead of losing it
+         else
+            dropWeapon.StoredAmmo = 0
+         end
       end
 
       dropWeapon.IsDropped = true

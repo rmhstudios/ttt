@@ -91,6 +91,7 @@ local vectors = {-1, 1}
 local function DropSpecialWeapon(wep, source_pos)
     local pos = source_pos + Vector(0, 0, 25)
     local ent = ents.Create(wep)
+    if not IsValid(ent) then return end -- RMH: invalid class guard
     ent:SetPos(pos)
     ent:Spawn()
 
@@ -124,7 +125,10 @@ function ENT:Explode( tr )
 		local maxjunk = GetConVar("ttt_clutterbomb_maxjunk"):GetInt()
 		local maxexplo = GetConVar("ttt_clutterbomb_maxbarrels"):GetInt()
 		
-		local rareevents = GetConVar("ttt_clutterbomb_rareevents"):GetBool()
+		-- RMH: GetBool() was compared with '== 1' below (never true), so rare events could never happen
+		local rareevents = GetConVar("ttt_clutterbomb_rareevents"):GetBool() and 1 or 0
+		-- RMH: was declared only inside the 51-58 branch; the 59-60 fallback used it as nil ('for' limit error)
+		local numofcones = math.random(2, 4)
 		
 		
 		local chance = math.random(1, 60)
@@ -143,9 +147,11 @@ function ENT:Explode( tr )
 				prop:Spawn()
 				
 				local phys = prop:GetPhysicsObject()
-				if not IsValid(phys) then return end
+				-- RMH: skip instead of aborting Explode (a 'return' here left the grenade unremoved)
+				if IsValid(phys) then
 				phys:AddAngleVelocity(VectorRand() * phys:GetMass() * 0.5)
 				phys:ApplyForceCenter(( Vector( table.Random(vectors), table.Random(vectors), 0) * 0.5) * phys:GetMass() * 0.5)
+				end
 				
 			end
 		end
@@ -174,9 +180,10 @@ function ENT:Explode( tr )
 					prop:Spawn()
 				
 					local phys = prop:GetPhysicsObject()
-					if not IsValid(phys) then return end
+					if IsValid(phys) then -- RMH: skip instead of aborting Explode
 					phys:AddAngleVelocity(VectorRand() * phys:GetMass() * 0.5)
-					phys:ApplyForceCenter(( Vector( table.Random(vectors), table.Random(vectors), 0) * 0.5) * phys:GetMass() * 0.5)	
+					phys:ApplyForceCenter(( Vector( table.Random(vectors), table.Random(vectors), 0) * 0.5) * phys:GetMass() * 0.5)
+					end	
 				end
 			end
 		 end
@@ -190,7 +197,6 @@ function ENT:Explode( tr )
 			self.Entity:EmitSound( "ambient/alarms/klaxon1.wav", SNDLVL_180dB, 100, 2 ) 
 			self.Entity:EmitSound(Sound("physics/wood/wood_furniture_break"..soundNumber..".wav"), SNDLVL_150dB)
 			
-			local numofcones = math.random(2, 4) -- how many cones to spawn too
 			
 			for i=1, maxexplo do
 				
@@ -200,9 +206,11 @@ function ENT:Explode( tr )
 				prop:Spawn()
 				
 				local phys = prop:GetPhysicsObject()
-				if not IsValid(phys) then return end
+				-- RMH: skip instead of aborting Explode (a 'return' here left the grenade unremoved)
+				if IsValid(phys) then
 				phys:AddAngleVelocity(VectorRand() * phys:GetMass() * 0.5)
 				phys:ApplyForceCenter(( Vector( table.Random(vectors), table.Random(vectors), 0) * 0.5) * phys:GetMass() * 0.5)
+				end
 			end			
 			
 			for i=1, numofcones do
@@ -213,9 +221,11 @@ function ENT:Explode( tr )
 				prop:Spawn()
 				
 				local phys = prop:GetPhysicsObject()
-				if not IsValid(phys) then return end
+				-- RMH: skip instead of aborting Explode (a 'return' here left the grenade unremoved)
+				if IsValid(phys) then
 				phys:AddAngleVelocity(VectorRand() * phys:GetMass() * 0.5)
 				phys:ApplyForceCenter(( Vector( table.Random(vectors), table.Random(vectors), 0) * 0.5) * phys:GetMass() * 0.5)
+				end
 			end	
 			
 		end
@@ -238,23 +248,24 @@ function ENT:Explode( tr )
 				
 				local maxweapons = GetConVar("ttt_clutterbomb_rareevents_numofitemstospawn"):GetInt()
 				
-				for i=1, maxweapons do
-					local clutterbombSpecialWeaponTable = {}
-					timer.Create("LootGoblinWeaponDrop", 0.05, maxweapons, function()
-						if #clutterbombSpecialWeaponTable == 0 then -- Rebuild the loot table if we run out
-							for _, v in ipairs(weapons.GetList()) do
-								if v and not v.AutoSpawnable and v.CanBuy and #v.CanBuy > 0 and v.AllowDrop then
-									table.insert(clutterbombSpecialWeaponTable, WEPS.GetClass(v))
-								end
+				-- RMH: one uniquely named timer per grenade (was a shared global name created
+				-- maxweapons times, so concurrent clutterbombs cancelled each other); empty loot table guarded
+				local clutterbombSpecialWeaponTable = {}
+				timer.Create("RMH_ClutterbombDrop_" .. self:EntIndex() .. "_" .. CurTime(), 0.05, maxweapons, function()
+					if #clutterbombSpecialWeaponTable == 0 then -- Rebuild the loot table if we run out
+						for _, v in ipairs(weapons.GetList()) do
+							if v and not v.AutoSpawnable and v.CanBuy and #v.CanBuy > 0 and v.AllowDrop then
+								table.insert(clutterbombSpecialWeaponTable, WEPS.GetClass(v))
 							end
 						end
-						local idx = math.random(1, #clutterbombSpecialWeaponTable)
-						local wep = clutterbombSpecialWeaponTable[idx]
-						table.remove(clutterbombSpecialWeaponTable, idx)
+					end
+					if #clutterbombSpecialWeaponTable == 0 then return end
+					local idx = math.random(1, #clutterbombSpecialWeaponTable)
+					local wep = clutterbombSpecialWeaponTable[idx]
+					table.remove(clutterbombSpecialWeaponTable, idx)
 
-						DropSpecialWeapon(wep, pos)
-					end)
-				end
+					DropSpecialWeapon(wep, pos)
+				end)
 			else	----if rare events is turned off, spawn barrels
 				for i=1, maxexplo do
 				
@@ -264,9 +275,10 @@ function ENT:Explode( tr )
 					prop:Spawn()
 					
 					local phys = prop:GetPhysicsObject()
-					if not IsValid(phys) then return end
+					if IsValid(phys) then -- RMH: skip instead of aborting Explode
 					phys:AddAngleVelocity(VectorRand() * phys:GetMass() * 0.5)
 					phys:ApplyForceCenter(( Vector( table.Random(vectors), table.Random(vectors), 0) * 0.5) * phys:GetMass() * 0.5)
+					end
 				end			
 			
 				for i=1, numofcones do
@@ -277,9 +289,10 @@ function ENT:Explode( tr )
 					prop:Spawn()
 					
 					local phys = prop:GetPhysicsObject()
-					if not IsValid(phys) then return end
+					if IsValid(phys) then -- RMH: skip instead of aborting Explode
 					phys:AddAngleVelocity(VectorRand() * phys:GetMass() * 0.5)
 					phys:ApplyForceCenter(( Vector( table.Random(vectors), table.Random(vectors), 0) * 0.5) * phys:GetMass() * 0.5)
+					end
 				end	
 			end	
 		end

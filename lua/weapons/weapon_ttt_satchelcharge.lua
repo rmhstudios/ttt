@@ -150,6 +150,36 @@ function SWEP:SecondaryAttack()
 	return false
 end
 
+-- RMH: this weapon is not based on weapon_tttbase, so its reserve ammo stayed with the dropper and a
+-- dropped/death-dropped satchel gave 0 ammo (Think then stripped it at once). Carry the ammo along.
+function SWEP:PreDrop(death_drop)
+	local own = self.Owner
+	if SERVER and IsValid(own) then
+		local ammo = own:GetAmmoCount(self.Primary.Ammo)
+		if ammo > 0 then
+			own:RemoveAmmo(ammo, self.Primary.Ammo)
+			self.RMH_StoredAmmo = (self.RMH_StoredAmmo or 0) + ammo
+		end
+	end
+end
+
+-- RMH: TTT's GM:DoPlayerDeath calls wep:DampenDrop() on every weapon; weapon_base has none, so dying
+-- with a satchel errored there (copied from weapon_tttbase)
+function SWEP:DampenDrop()
+	local phys = self:GetPhysicsObject()
+	if IsValid(phys) then
+		phys:SetVelocityInstantaneous(Vector(0, 0, -75) + phys:GetVelocity() * 0.001)
+		phys:AddAngleVelocity(phys:GetAngleVelocity() * -0.99)
+	end
+end
+
+function SWEP:Equip(newowner)
+	if SERVER and IsValid(newowner) and (self.RMH_StoredAmmo or 0) > 0 then
+		newowner:GiveAmmo(self.RMH_StoredAmmo, self.Primary.Ammo, true)
+		self.RMH_StoredAmmo = 0
+	end
+end
+
 
 function SWEP:Reload()
 	return false
@@ -159,6 +189,7 @@ end
 function SWEP:Think()
 
 	local own = self.Owner
+	if not IsValid(own) then return end -- RMH
 
 	local h = self.SCPullPin
 	
@@ -214,6 +245,8 @@ function SWEP:Think()
 				g:GetPhysicsObject():AddGameFlag( FVPHYSICS_NO_PLAYER_PICKUP )
 				g:SetPhysicsAttacker( own )
 				g:CallOnRemove( "SatchelChargeGetExplode", function( g )
+					-- RMH: no explosion when removed by the round's map cleanup
+					if g.RMH_NoExplode then return end
 				
 					local explo = ents.Create( "env_explosion" )
 					explo:SetPos( g:GetPos() )
@@ -408,14 +441,19 @@ end
 
 if CLIENT then
 
-	local WorldModel = ClientsideModel( "models/weapons/grenades/w_tnt_nowick.mdl" )
-
-	WorldModel:SetSkin( 1 )
-	WorldModel:SetNoDraw( true )
+	-- RMH: created lazily (ClientsideModel at file load can fail / be cleaned up, then every draw errored)
+	local WorldModel
 
 	function SWEP:DrawWorldModel()
 	
 		local own = self.Owner
+
+		if not IsValid( WorldModel ) then
+			WorldModel = ClientsideModel( "models/weapons/grenades/w_tnt_nowick.mdl" )
+			if not IsValid( WorldModel ) then self:DrawModel() return end
+			WorldModel:SetSkin( 1 )
+			WorldModel:SetNoDraw( true )
+		end
 		
 		if ( self.FixWorldModel ) then
 		

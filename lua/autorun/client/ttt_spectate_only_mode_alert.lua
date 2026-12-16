@@ -14,7 +14,8 @@ if contextBinding then
 end
 
 hook.Add("PlayerBindPress", "TTTSpectateOnlyModeAlert", function(ply, bind, _, button)
-    if IsValid(ply) and ply:IsSpec() and GetConVar("ttt_spectator_mode"):GetBool() then
+    local cv = GetConVar("ttt_spectator_mode")
+    if IsValid(ply) and cv and ply:IsSpec() and cv:GetBool() then
         if bind == "impulse 201" or (not sprayBinding and button == KEY_T) then
             RunConsoleCommand("ttt_spectator_mode", "0")
             chat.AddText("Spectate-only mode off, you may respawn next round")
@@ -27,6 +28,8 @@ end)
 
 local client
 local spectateCvar
+-- RMH: built once instead of concatenated every frame; spectateCvar nil-guarded (cvar is created by TTT's cl_init)
+local alertText = "Spectate-only mode enabled\nPress '" .. sprayKeyName .. "' to enable respawning, press '" .. contextKeyName .. "' to dismiss"
 local height, margin = 50, 20
 local width = 530
 
@@ -39,8 +42,10 @@ hook.Add("HUDPaint", "TTTSpectateOnlyModeAlert", function()
         spectateCvar = GetConVar("ttt_spectator_mode")
     end
 
+    if not spectateCvar or not IsValid(client) then return end
+
     if client:IsSpec() and spectateCvar:GetBool() then
         draw.RoundedBox(8, ScrW() / 2 - width / 2, ScrH() - (margin / 2 + height), width, height, COLOR_WHITE)
-        draw.DrawText("Spectate-only mode enabled\nPress '" .. sprayKeyName .. "' to enable respawning, press '" .. contextKeyName .. "' to dismiss", "HealthAmmo", ScrW() / 2, ScrH() - (margin / 2 + height), COLOR_BLACK, TEXT_ALIGN_CENTER)
+        draw.DrawText(alertText, "HealthAmmo", ScrW() / 2, ScrH() - (margin / 2 + height), COLOR_BLACK, TEXT_ALIGN_CENTER)
     end
 end)

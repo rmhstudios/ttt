@@ -138,7 +138,7 @@ concommand.Add("totconfig", function()
 
 	for role_id, role_data in pairs( TOT_ROLES ) do
 		if type( role_id ) == "number" then
-			CreateConfigTabButton( "vgui/ttt/icon_" .. (role_data.icon or string.sub( role_data.name_lower, 1, 3 )), nil, function()
+			CreateConfigTabButton( TOT_RoleIconMat and TOT_RoleIconMat( role_data ) or ("vgui/ttt/icon_" .. (role_data.icon or string.sub( role_data.name_lower, 1, 3 ))), nil, function()
 				PopulateRoleSettings( role_data )
 			end )
 		end

@@ -124,6 +124,13 @@ hook.Add("TTTEndRound", "TOTRandomShopEnd", function()
 end)
 
 hook.Add("PlayerInitialSpawn", "TOTRandomShopSendState", NetworkRolls)
+-- RMH: PlayerInitialSpawn runs while the client is still on "Starting Lua", so this message could be lost (late joiners
+-- then saw a shop the server would refuse). Also (re)sent on player_activate, when the client can receive net messages.
+gameevent.Listen("player_activate")
+hook.Add("player_activate", "RMH_TOTRandomShopSendState", function(data)
+	local ply = Player(data.userid)
+	if IsValid(ply) then NetworkRolls(ply) end -- never call with nil: that would broadcast
+end)
 
 function TOT_IsRandomShopAllowed(ply, cls)
 	if not GetConVar("weaponsrandom"):GetBool() then return true end

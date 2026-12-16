@@ -1,6 +1,6 @@
 if SERVER then
    AddCSLuaFile( "shared.lua" )
-   resource.AddFile("materials/VGUI/ttt/lykrast/icon_minifier.vmt")
+   resource.AddFile("materials/vgui/ttt/lykrast/icon_minifier.vmt") -- RMH: lower-case path
 end
 
 if( CLIENT ) then
@@ -8,7 +8,7 @@ if( CLIENT ) then
     SWEP.Slot = 7;
     SWEP.DrawAmmo = false;
     SWEP.DrawCrosshair = false;
-    SWEP.Icon = "VGUI/ttt/lykrast/icon_minifier";
+    SWEP.Icon = "vgui/ttt/lykrast/icon_minifier"; -- RMH: lower-case path (case-sensitive filesystems)
  
    SWEP.EquipMenuData = {
       type = "item_weapon",
@@ -47,6 +47,8 @@ SWEP.Primary.Ammo         = "none"
 SWEP.NoSights = true
 
 function SWEP:Minify()
+    if not IsValid(self.Owner) then return end -- RMH
+    self.Owner.RMH_Minified = true -- RMH: lets the round reset restore max health
     self.Owner:SetModelScale( 0.5, 1 )
     if SERVER then self.Owner:SetMaxHealth( 50 ) end --beevis said so
     self.Owner:SetHealth( self.Owner:Health( ) * 0.5 )
@@ -55,6 +57,8 @@ function SWEP:Minify()
 end
 
 function SWEP:UnMinify()
+    if not IsValid(self.Owner) then self.minified = false return end -- RMH
+    self.Owner.RMH_Minified = nil
     self.Owner:SetModelScale( 1, 1 )
     if SERVER then self.Owner:SetMaxHealth( 100 ) end --beevis said so
     self.Owner:SetHealth( self.Owner:Health( ) * 2 )
@@ -65,6 +69,9 @@ end
 function SWEP:PrimaryAttack()
 
 self:SetNextPrimaryFire( CurTime() + self.Primary.Delay )
+
+-- RMH: toggling in re-run (not first-time) prediction flipped the client's state back and forth
+if not IsFirstTimePredicted() then return end
 
 if ( self.minified ) then
     self:UnMinify()
@@ -82,11 +89,23 @@ end
  
 end
 
+-- RMH: removed without being dropped (stripped, round restart) -> the player stayed tiny with 50 max HP
+function SWEP:OnRemove()
+    if self.minified and IsValid(self:GetOwner()) then
+        self:UnMinify()
+    end
+end
+
 hook.Add("TTTPrepareRound", "UnMinifyAll",function()
     for k, v in pairs(player.GetAll()) do
         v:SetModelScale( 1, 1 )
         v:SetGravity( 1 )
 	v.minified = false
+	-- RMH: max health was never restored (TTT does not reset it on spawn)
+	if SERVER and v.RMH_Minified then
+		v:SetMaxHealth( 100 )
+		v.RMH_Minified = nil
+	end
     end
 end
 )

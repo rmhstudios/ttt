@@ -16,8 +16,27 @@ local function TOTShopPopup()
 
 	if eqframe and IsValid(eqframe) then eqframe:Close() end
 
+	-- RMH: a skin that errors (or a broken item inside it) used to leave the player with no shop at all for
+	-- the rest of the round; report the error and fall back to the default skin instead
 	local build = TOT_ActiveShopSkin()
-	if build then eqframe = build(ply) end
+	if not build then return end
+
+	local ok, frame = xpcall(build, debug.traceback, ply)
+	if ok then
+		eqframe = frame
+		return
+	end
+
+	ErrorNoHalt("[Town of Terror] shop skin failed, falling back to the default shop: " .. tostring(frame) .. "\n")
+	local fallback = TOT_SHOP_SKINS and TOT_SHOP_SKINS.default
+	if fallback and fallback ~= build then
+		local ok2, frame2 = xpcall(fallback, debug.traceback, ply)
+		if ok2 then
+			eqframe = frame2
+		else
+			ErrorNoHalt("[Town of Terror] default shop failed too: " .. tostring(frame2) .. "\n")
+		end
+	end
 end
 concommand.Add("tot_shop", TOTShopPopup)
 

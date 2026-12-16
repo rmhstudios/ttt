@@ -5,13 +5,16 @@ AddCSLuaFile()
 local _m = {}
 
 -- Resources
-resource.AddSingleFile( "materials/vgui/ttt/icon_minty_blink.vtf" )
-resource.AddSingleFile( "materials/vgui/ttt/icon_minty_blink.vmt" )
+-- RMH: resource.* only exists on the server; this shared file called it unguarded on clients too.
+if SERVER then
+    resource.AddSingleFile( "materials/vgui/ttt/icon_minty_blink.vtf" )
+    resource.AddSingleFile( "materials/vgui/ttt/icon_minty_blink.vmt" )
 
-resource.AddSingleFile( "sound/minty_blink/aim1.mp3" )
-resource.AddSingleFile( "sound/minty_blink/aim2.mp3" )
-resource.AddSingleFile( "sound/minty_blink/teleport1.mp3" )
-resource.AddSingleFile( "sound/minty_blink/teleport2.mp3" )
+    resource.AddSingleFile( "sound/minty_blink/aim1.mp3" )
+    resource.AddSingleFile( "sound/minty_blink/aim2.mp3" )
+    resource.AddSingleFile( "sound/minty_blink/teleport1.mp3" )
+    resource.AddSingleFile( "sound/minty_blink/teleport2.mp3" )
+end
 
 --  Pre-cache
 _m.sound        = {
