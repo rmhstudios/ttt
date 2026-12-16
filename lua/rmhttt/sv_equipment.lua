@@ -16,7 +16,10 @@ local R = RMHTTT
 
 local cv_autoswitch = R.CVar("rmh_buy_autoswitch", 0, "Server default: switch to a weapon right after buying it (players can override with rmh_cl_buy_autoswitch)", 0, 1)
 
-local bitsRequired = util.BitsRequired
+-- util.BitsRequired comes from TTT's util.lua, which loads after this file: look it up when used
+local function EquipBits()
+	return util.BitsRequired(math.log(EQUIP_MAX) / math.log(2))
+end
 
 local function PendingTimer(ply) return "give_equipment" .. tostring(ply:SteamID64()) end
 local function HasPendingOrder(ply) return timer.Exists(PendingTimer(ply)) end
@@ -193,12 +196,14 @@ local function OrderEquipment(ply, cmd, args)
 
 	timer.Simple(0.5, function()
 		if not IsValid(ply) then return end
+		-- compute everything before net.Start so an error can't leave a half-built message behind
+		local bits = is_item and EquipBits()
+		local exponent = is_item and math.Round(math.log(id) / math.log(2))
 		net.Start("TTT_BoughtItem")
 		net.WriteBool(is_item and true or false)
 		if is_item then
 			-- only one item is networked, so send the power-of-two exponent of the bitflag id (vanilla format)
-			local exponent = math.Round(math.log(id) / math.log(2))
-			net.WriteUInt(exponent, bitsRequired(math.log(EQUIP_MAX) / math.log(2)))
+			net.WriteUInt(exponent, bits)
 		else
 			net.WriteString(id)
 		end
