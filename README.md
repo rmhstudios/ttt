@@ -1,6 +1,6 @@
 # RMH TTT
 
-One server addon that replaces almost everything in the "TTT Mods" collection: Town of Terror roles, about 55 shop weapons and items, Randomat, MapVote, Death Panel, HUD and quality-of-life addons. Every bug we found is fixed, there are 14 new roles, the whole interface has a new look you can customise, and balance is closer to modern TTT servers.
+One Workshop addon that replaces almost everything in the "TTT Mods" collection: Town of Terror roles, about 55 shop weapons and items, Randomat, MapVote, Death Panel, HUD and quality-of-life addons. Every bug we found is fixed, there are 14 new roles, the whole interface has a new look you can customise, and balance is closer to modern TTT servers.
 
 Maps and gun packs are **not** included, so you can keep adding your own to each server.
 
@@ -10,11 +10,29 @@ Maps and gun packs are **not** included, so you can keep adding your own to each
 
 | File | What it is |
 |---|---|
-| `rmh_ttt.zip` | **The server addon, ready to install.** Unzip it into `garrysmod/addons/`. Server only; do **not** upload it (see "Licensing"). |
-| `rmh_ttt.gma` | The same addon as a GMA, for keeping or unpacking with `gmad extract`. Dedicated servers don't load loose `.gma` files from `addons/`, so use the zip to install. |
-| `rmh_ttt_icon.jpg` | Icon for RMH TTT. |
-| `rmh_ttt_content.gma` + `rmh_ttt_content_icon.jpg` | **Optional.** Only assets made for RMH TTT (the 14 role icons). You may upload this to the Workshop. |
+| `rmh_ttt.gma` | **The addon to upload to the Workshop** (as Unlisted, see below). It holds the Lua, models, materials and sounds of every merged addon plus RMH TTT's own work. |
+| `rmh_ttt_icon.jpg` | Workshop icon for RMH TTT (512 × 512). |
+| `rmh_ttt_workshop_description.txt` | Workshop description with features and full credits, ready to paste. |
+| `rmh_ttt.zip` | The same addon as a folder, for a server that installs it by hand instead of through the Workshop. |
 | `rmh_sprint.gma` | RMH Sprint on its own. Not needed with RMH TTT, which already includes it. |
+
+---
+
+## Upload to the Workshop (one item)
+
+RMH TTT is a single Workshop item. Players download only that item when they join, instead of dozens of separate ones.
+
+1. **Upload it** with `gmpublish` from your Garry's Mod `bin` folder:
+   ```bash
+   gmpublish create -addon rmh_ttt.gma -icon rmh_ttt_icon.jpg
+   ```
+   It prints the new item's id. Updates later use `gmpublish update -addon rmh_ttt.gma -id <id>`.
+2. **Set the visibility to Unlisted**, not *Friends only*. On the item's page: Owner Controls → Set Visibility.
+   - Dedicated servers download Workshop items anonymously, so a friends-only item can't be downloaded by the server.
+   - Players who aren't your Steam friends couldn't download it either, so they would see missing textures.
+   - Unlisted items don't show up in Workshop search; only people with the link (or your server) can get them.
+3. **Paste the description.** Use `rmh_ttt_workshop_description.txt` as the item's description. It credits every original addon and author.
+4. The `.gma` is about 490 MB. If Steam refuses it as too large, tell me and I'll trim unused content.
 
 ---
 
@@ -22,29 +40,25 @@ Maps and gun packs are **not** included, so you can keep adding your own to each
 
 1. **Stop the server.**
 2. **Edit your Workshop collection.** Your server mounts every item in its `host_workshop_collection`, and RMH TTT already contains most of them. If both are loaded, the old copies run alongside RMH TTT and bring the old bugs back.
-   - Remove every item under "Remove from your server collection" below. That includes Town of Terror, Randomat, the shop weapons, TTT Sprint and so on.
+   - **Add** the RMH TTT item.
+   - **Remove** every item under "Remove from your server collection" below. That includes Town of Terror, Randomat, the shop weapons, TTT Sprint and so on.
    - Keep the maps, gun packs and model packs.
-   - The easiest way is to make a new collection with only the "keep" items and point `host_workshop_collection` at it.
-3. **Install RMH TTT.** Unzip `rmh_ttt.zip` into `garrysmod/addons/`, so that you end up with `garrysmod/addons/rmh_ttt/addon.json`. Don't put `rmh_ttt.gma` itself in `addons/`: dedicated servers ignore loose `.gma` files there. If you only have the GMA, unpack it with `gmad extract -file rmh_ttt.gma -out garrysmod/addons/rmh_ttt`.
+   - The easiest way is to make a new collection with RMH TTT plus the "keep" items and point `host_workshop_collection` at it. The collection can be Unlisted too.
+3. **Remove any hand-installed copy.** If you used the zip before, delete `garrysmod/addons/rmh_ttt/` so RMH TTT isn't loaded twice.
 4. **Start the server.** On first start the console prints, among other lines:
    ```
+   [RMH TTT] players download RMH TTT from workshop item <id> (single addon)
    [RMH TTT] balance applied to 14 weapons
-   [RMH TTT] sending 44 RMH TTT content files directly (...)
    ```
-5. **Players need to do nothing.** When they join, they download:
-   - the models and sounds of the merged addons, straight from the original Workshop items (convar `rmh_workshop_downloads 1`);
-   - the RMH role icons, from the server.
-   They never run the Lua in those items; only RMH TTT's fixed Lua runs.
+   RMH TTT finds its own Workshop id by looking for a mounted addon titled "RMH TTT". If you rename the item, put `rmh_workshop_id <id>` in `server.cfg`.
+5. **Players need to do nothing.** When they join, they download the one RMH TTT item. Only the Lua the server sends runs on their side.
 
-### Optional: send the role icons through the Workshop
+### Without the Workshop (by hand)
 
-Joining is faster if the icons come from the Workshop instead of your server:
+Unzip `rmh_ttt.zip` into `garrysmod/addons/`, so that you end up with `garrysmod/addons/rmh_ttt/addon.json`. Dedicated servers ignore loose `.gma` files in `addons/`, so don't put the `.gma` there.
 
-1. Upload `rmh_ttt_content.gma` with `gmpublish`, using `rmh_ttt_content_icon.jpg` as the icon:
-   ```bash
-   gmpublish create -addon rmh_ttt_content.gma -icon rmh_ttt_content_icon.jpg
-   ```
-2. Put `rmh_content_workshop_id <the new id>` in `server.cfg`.
+- With `rmh_workshop_id` set to your uploaded item, players still download only that item.
+- With no id, RMH TTT falls back to the old behaviour: players download the merged addons' content from the 67 original Workshop items (`rmh_workshop_downloads 1`), and the server sends RMH TTT's own icons itself. The console then prints `RMH TTT workshop id unknown: ...`.
 
 ---
 
@@ -216,6 +230,7 @@ RMH TTT contains these. Players still download their models and sounds automatic
   - **Interface** page: theme preset (midnight, slate, crimson, forest, paper), accent colour (follows your role colour by default), scale, opacity, corner radius, blur and font.
   - **Shop** page: card size, close after buying, double-click to buy, Simplified Shop Icons, sorting, and whether buying a weapon switches to it.
   - **Sprint** page: RMH Sprint key, HUD and theme options.
+  - **Credits** page: every original addon and its author, with links.
 - **Shop** (context menu key, C by default):
   - The window is resizable and always lists every item.
   - Search, categories, favourites (right-click) and sorting.
@@ -279,8 +294,8 @@ With 8 players that works out to about 3–4 special roles per round, and plain 
 | `rmh_balance` | 1 | Applies the balance table below (0 = original values) |
 | `rmh_spartankick_uses` | 3 | Kicks per Spartan Kick (0 = unlimited) |
 | `rmh_katana_speed` | 1.3 | Move speed with Genji's katana (was 1.75) |
-| `rmh_workshop_downloads` | 1 | Players download the original Workshop items' models and sounds |
-| `rmh_content_workshop_id` | (empty) | Workshop id of your uploaded RMH TTT Content |
+| `rmh_workshop_id` | (empty) | Workshop id of the RMH TTT item. Empty = found automatically from the mounted addons |
+| `rmh_workshop_downloads` | 1 | Only when no RMH TTT id is known: players download the original Workshop items' content |
 | `tot_hud`, `tot_shop_skin`, ... `tot_default_skin` | rmh | Skin per UI part (`rmh` or `default`); also in `!rmh` → Skins (admins) |
 
 **Admins** (superadmin, or the CAMI privilege `RMHTTT.Configure`) can change server convars from the `!rmh` menu and the Health Regen menu. Only convars starting with `rmh_ ttt_ tot_ randomat_ ttt2_ healthregen_` can be changed this way.
@@ -385,12 +400,14 @@ Randomat 2.0 was written for Custom Roles. RMH TTT adds a compatibility layer, s
 
 ---
 
-## Licensing: why RMH TTT is not on the Workshop
+## Credits
 
-RMH TTT contains code from about 80 other Workshop authors. Uploading it would re-upload their work without permission; Steam removes such items, and the authors can file claims. That's why:
-- **RMH TTT stays on your server only.**
-- Players get every merged addon's models and sounds from the **original** Workshop items, so the authors keep their downloads.
-- `rmh_ttt_content.gma` and RMH Sprint contain only work made for you, so you can upload those.
+RMH TTT is built from 93 Workshop addons by 54 authors. The original code, models, materials and sounds belong to them; RMH TTT adds the fixes, balance changes, 14 new roles and the new interface.
+- In game: `!rmh` → **Credits** lists every addon and author, with buttons that open the Workshop page and the author's profile.
+- On the Workshop: `rmh_ttt_workshop_description.txt` lists them all.
+- Keep the item **Unlisted**. If an author asks you to take their work out, tell me and I'll remove it from the pack.
+
+The 14 role icons and RMH Sprint are original work.
 
 ---
 

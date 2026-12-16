@@ -1,6 +1,17 @@
 {
 	"title": "RMH TTT",
 	"type": "ServerContent",
-	"tags": ["fun", "roleplay"],
-	"ignore": ["*.md", "*.gma", ".git/*", ".gitignore", "tests/*", "tools/*"]
+	"tags": [
+		"fun",
+		"roleplay"
+	],
+	"ignore": [
+		"*.md",
+		"*.gma",
+		".git/*",
+		".gitignore",
+		"tests/*",
+		"tools/*"
+	],
+	"description": "RMH TTT: Town of Terror roles, TTT items, Randomat and UI addons merged, fixed and rebalanced, with 14 new roles and a new interface. Credits for all original addons: !rmh > Credits in game, and the Workshop description."
 }

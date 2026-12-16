@@ -1,16 +1,22 @@
 -- RMH TTT - client downloads.
--- RMH TTT itself is a server-side addon. Players get the models/materials/sounds of the merged addons
--- from the ORIGINAL workshop items (so nothing is re-uploaded and players who already have them download
--- nothing). Only items that actually contain client assets are listed. Players never run the Lua inside
--- those items: clients only execute Lua the server sends, and the server runs RMH TTT's merged copy.
 --
--- rmh_content_workshop_id: set this to the workshop id of the "RMH TTT Content" addon (role icons and other
--- assets made for RMH TTT) once it is uploaded.
+-- Single-addon mode (recommended): RMH TTT is uploaded to the workshop as ONE item (unlisted) that holds
+-- the merged addons' models/materials/sounds plus RMH TTT's own icons. Players then download only that item.
+-- The id is taken from rmh_workshop_id, or found automatically when the server mounts a workshop addon
+-- titled "RMH TTT" (host_workshop_collection / +host_workshop_item).
+--
+-- Fallback (no RMH TTT workshop id known, e.g. the extracted folder is installed by hand): players get the
+-- assets from the ORIGINAL workshop items listed below (rmh_workshop_downloads) and RMH TTT's own files are
+-- sent directly by the server / sv_downloadurl.
+--
+-- Players never run Lua from workshop items: clients only execute Lua the server sends.
 
 local R = RMHTTT
 
 local cv_dl = R.CVar("rmh_workshop_downloads", 1, "Make clients download the content of the merged addons from the workshop", 0, 1)
-local cv_content = R.CVar("rmh_content_workshop_id", "", "Workshop id of the RMH TTT Content addon (role icons etc.)")
+local cv_wsid = R.CVar("rmh_workshop_id", "", "Workshop id of the RMH TTT item; blank = detect it from the mounted addons")
+-- kept for servers that still use the old separate "RMH TTT Content" item
+local cv_content = R.CVar("rmh_content_workshop_id", "", "Legacy: workshop id of a separate RMH TTT Content addon")
 
 R.WorkshopContent = {
 	"802015788", -- Blink for TTT/TTT2 (6 files)
@@ -82,17 +88,8 @@ R.WorkshopContent = {
 	"1517464837", -- ttt_cigarette (22 files)
 }
 
--- InitPostEntity: server.cfg has been executed by then, so rmh_workshop_downloads 0 there is honoured
-hook.Add("InitPostEntity", "RMHTTT_WorkshopDownloads", function()
-	if not cv_dl:GetBool() then return end
-	for _, id in ipairs(R.WorkshopContent) do
-		resource.AddWorkshop(id)
-	end
-end)
-
--- RMH TTT's own assets (role icons, UI art, sounds). With rmh_content_workshop_id set they come from that
--- workshop item; without it they are sent straight from the server (or your sv_downloadurl FastDL), so the
--- new roles never show missing-texture icons. This runs regardless of rmh_workshop_downloads.
+-- RMH TTT's own assets (role icons, UI art, sounds); sent directly in fallback mode so the new roles never
+-- show missing-texture icons.
 R.OwnContentGlobs = {
 	"materials/vgui/ttt/icon_rmh_*",
 	"materials/vgui/ttt/rmh/*",
@@ -111,13 +108,38 @@ function R.OwnContentFiles()
 	return out
 end
 
-hook.Add("InitPostEntity", "RMHTTT_OwnContent", function()
-	local own = string.Trim(cv_content:GetString())
-	if own ~= "" and tonumber(own) then
-		resource.AddWorkshop(own)
+-- workshop id of RMH TTT itself: the convar, else a mounted workshop addon titled "RMH TTT"
+function R.WorkshopID()
+	local id = string.Trim(cv_wsid:GetString())
+	if id ~= "" and tonumber(id) then return id end
+	for _, a in ipairs(engine.GetAddons() or {}) do
+		if a.wsid and a.mounted ~= false and string.lower(string.Trim(a.title or "")) == "rmh ttt" then
+			return tostring(a.wsid)
+		end
+	end
+	return nil
+end
+
+-- InitPostEntity: server.cfg has been executed by then, so the convars set there are honoured
+hook.Add("InitPostEntity", "RMHTTT_Downloads", function()
+	local wsid = R.WorkshopID()
+	if wsid then
+		resource.AddWorkshop(wsid)
+		R.Log("players download RMH TTT from workshop item %s (single addon)", wsid)
+		return
+	end
+
+	if cv_dl:GetBool() then
+		for _, id in ipairs(R.WorkshopContent) do resource.AddWorkshop(id) end
+	end
+
+	local legacy = string.Trim(cv_content:GetString())
+	if legacy ~= "" and tonumber(legacy) then
+		resource.AddWorkshop(legacy)
 		return
 	end
 	local files = R.OwnContentFiles()
 	for _, f in ipairs(files) do resource.AddSingleFile(f) end
-	R.Log("sending %d RMH TTT content files directly (set rmh_content_workshop_id to use the workshop instead)", #files)
+	R.Log("RMH TTT workshop id unknown: using the %d original workshop items and sending %d own files directly (set rmh_workshop_id)",
+		cv_dl:GetBool() and #R.WorkshopContent or 0, #files)
 end)
