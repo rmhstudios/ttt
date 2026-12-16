@@ -63,7 +63,7 @@ SWEP.SightsAng = Vector(0, 0, 0)
 SWEP.RunSightsPos = Vector(11.475, -7.705, -2.787)
 SWEP.RunSightsAng = Vector(0.574, 51.638, 5.737)
 -- Other than code cleanup, the only changes are these lines, so the double barrel can exist with just Custom Roles installed
-SWEP.Primary.Sound = "weapons/ttt/dbsingle.wav"
+SWEP.Primary.Sound = "Weapon_Shotgun.Single" -- RMH: "weapons/ttt/dbsingle.wav" isn't shipped (the gun fired silently)
 SWEP.ViewModel = "models/weapons/v_old_doublebarrel.mdl"
 SWEP.WorldModel = "models/weapons/w_old_doublebarrel.mdl"
 
@@ -72,11 +72,16 @@ function SWEP:SecondaryAttack()
         self:PrimaryAttack()
         self:SetNextPrimaryFire(CurTime() + .05)
 
-        timer.Simple(0.05, function()
-            if IsValid(self) then
-                self:PrimaryAttack()
-            end
-        end)
+        -- RMH: the second barrel ran from a timer in both realms: the client's copy (one more per
+        -- re-prediction) plus the server's (sent to everyone, the shooter included) played the shot 2+ times
+        -- for the shooter. The server alone fires it now.
+        if SERVER then
+            timer.Simple(0.05, function()
+                if IsValid(self) and IsValid(self:GetOwner()) then
+                    self:PrimaryAttack()
+                end
+            end)
+        end
     elseif self:Clip1() == 1 then
         self:PrimaryAttack()
     elseif self:Clip1() == 0 then

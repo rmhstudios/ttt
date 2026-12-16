@@ -86,7 +86,9 @@ function SWEP:PrimaryAttack()
     local hit_ent = tr.Entity
 
     if IsValid(hit_ent) then
-        self:SendWeaponAnim(ACT_VM_SECONDARYATTACK)
+        -- RMH: with a 0.5 s swing rate the 1.3 s stab / 1.5 s stab-miss animations were cut off every swing;
+        -- use c_knife_t's short slash (ACT_VM_PRIMARYATTACK) for hits and misses instead
+        self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
 
         local edata = EffectData()
         edata:SetStart(spos)
@@ -98,7 +100,7 @@ function SWEP:PrimaryAttack()
             util.Effect("BloodImpact", edata)
         end
     else
-        self:SendWeaponAnim(ACT_VM_MISSCENTER)
+        self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
     end
 
     if SERVER then

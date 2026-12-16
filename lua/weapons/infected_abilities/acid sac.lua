@@ -20,7 +20,7 @@ function ABILITY.SecondaryAttack(self)
 	ent:SetAngles(owner:EyeAngles())
 	ent:Spawn()
 
-	owner:EmitSound("alien/acid_hit.wav", 200, 100)
+	owner:EmitSound("alien/acid_hit.wav", 100, 100) -- RMH: level 200 = map-wide
 
 	local phys = ent:GetPhysicsObject()
 	if IsValid(phys) then

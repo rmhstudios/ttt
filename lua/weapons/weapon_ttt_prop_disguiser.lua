@@ -101,7 +101,7 @@ end
 
 function SWEP:PropDisguise()
 	local ply = self.Owner
-	local time = GetGlobalInt("ttt_prop_disguiser_time", 10)
+	local time = GetGlobalInt("ttt_prop_disguiser_time", 20) -- RMH: fallback matches the new default
 	if self:GetNWBool("PD_WepDisguised") then print("HOW DID YOU GET THIS FAR??") return end -- Cant be too careful!
 	--self.Disguised = true
 	self:SetNWBool("PD_TimeOut", false)
@@ -157,7 +157,7 @@ end
 function SWEP:PropUnDisguise()
 	local ply = self.Owner
 	local prop = self.Prop
-	local cd = GetGlobalInt("ttt_prop_disguiser_cooldown", 30)
+	local cd = GetGlobalInt("ttt_prop_disguiser_cooldown", 20) -- RMH: fallback matches the new default
 	
 	if IsValid(self.Prop) and IsValid(self.Owner) and self:GetNWBool("PD_WepDisguised") then
 		local creditsSave 	= ply:GetCredits()
@@ -275,7 +275,7 @@ function SWEP:DrawHUD()
 	local ply = self.Owner
 	local propped = ply:GetNWBool("PD_Disguised")
 	local disguised = self:GetNWBool("PD_WepDisguised")
-	local time = GetGlobalInt("ttt_prop_disguiser_time", 10)
+	local time = GetGlobalInt("ttt_prop_disguiser_time", 20) -- RMH: fallback matches the new default
 	
 	--print(disguised, propped)
 	if disguised and propped then

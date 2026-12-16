@@ -451,6 +451,11 @@ end
 					self:SetRenderAngles( ang )
 					self:DrawModel()
 					
+				else
+					-- RMH: owner's model has no ValveBiped hand bone -> was invisible
+					self:SetRenderOrigin( nil )
+					self:SetRenderAngles( nil )
+					self:DrawModel()
 				end
 				
 			else

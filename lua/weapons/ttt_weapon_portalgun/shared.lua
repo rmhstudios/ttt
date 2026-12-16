@@ -300,7 +300,7 @@ function SWEP:Think()
 					if entsize > 45 then return end
 					if !IsValid( self.HoldenProp ) and tr.Entity:GetMoveType() != 2 then
 						if !self:PickupProp( tr.Entity ) then
-							self:EmitSound( 'player/object_use_failure_01.wav' )
+							self:EmitSound( 'weapons/physcannon/physcannon_dryfire.wav' ) -- RMH: Portal 2 sound isn't shipped
 							self:SendWeaponAnim( ACT_VM_DRYFIRE )
 						end
 					end
@@ -355,7 +355,8 @@ function SWEP:PickupProp( ent )
 		--Pick it up.
 		self.Owner:PickupObject(ent)
 
-		self:SendWeaponAnim( ACT_VM_DEPLOY )
+		-- RMH: v_portalgun has no ACT_VM_DEPLOY; its pick-up animation is ACT_VM_PICKUP (released with ACT_VM_RELEASE)
+		self:SendWeaponAnim( ACT_VM_PICKUP )
 
 		if SERVER then
 			net.Start( 'PORTALGUN_PICKUP_PROP' )
@@ -721,8 +722,9 @@ end
 
 function SWEP:Deploy()
 
-		self:SetDeploySpeed( self.Weapon:SequenceDuration() )
-        self.Weapon:SendWeaponAnim( ACT_VM_DEPLOY )
+		-- RMH: removed SetDeploySpeed( self.Weapon:SequenceDuration() ) - that used a world-model sequence length as a
+		-- playback-rate multiplier (Initialize already sets 1). v_portalgun has no ACT_VM_DEPLOY, its draw is ACT_VM_DRAW.
+        self.Weapon:SendWeaponAnim( ACT_VM_DRAW )
 		self:CheckExisting()
 		self:IdleStuff()
         return true
@@ -730,7 +732,7 @@ function SWEP:Deploy()
 end
 
 function SWEP:OnRestore()
-	self.Weapon:SendWeaponAnim( ACT_VM_DEPLOY )
+	self.Weapon:SendWeaponAnim( ACT_VM_DRAW ) -- RMH: was ACT_VM_DEPLOY (not in v_portalgun)
 end
 
 /*---------------------------------------------------------
@@ -739,7 +741,9 @@ end
 ---------------------------------------------------------*/
 function SWEP:IdleStuff()
 	if self.EnableIdle then return end
-	self.idledelay = CurTime() +self:SequenceDuration()
+	-- RMH: time the idle from the viewmodel's sequence, not the weapon entity's (world model) sequence
+	local vm = IsValid(self.Owner) and self.Owner:GetViewModel()
+	self.idledelay = CurTime() + (IsValid(vm) and vm:SequenceDuration() or self:SequenceDuration())
 end
 
 function SWEP:CheckExisting()

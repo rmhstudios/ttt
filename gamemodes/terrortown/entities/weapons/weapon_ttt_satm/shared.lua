@@ -54,7 +54,7 @@ SWEP.InLoadoutFor = nil
 SWEP.AllowDrop = true
 SWEP.IsSilent = false
 SWEP.NoSights = true
-SWEP.UseHands = false
+SWEP.UseHands = true -- RMH: v_buddyfinder is rigged for player hands (no arm mesh); with false the device floated handless
 SWEP.CanBuy = {}
 SWEP.TPClipSize = satmteleportcharges:GetInt()
 --SWEP.TPDefaultClip = 1
@@ -208,7 +208,10 @@ function SWEP:DoSATMAnimation(bool)
 	self:SetNextSecondaryFire(CurTime() + 0.5)
 	self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
 
-	timer.Simple(0.3, function()
+	-- RMH: return to idle when the dial animation has finished (was a fixed 0.3 s, cutting it off)
+	local vm = IsValid(self.Owner) and self.Owner:GetViewModel()
+	local animtime = IsValid(vm) and vm:SequenceDuration() or 0.3
+	timer.Simple(math.Clamp(animtime, 0.3, 1), function()
 		if IsValid(self) then
 			self:SendWeaponAnim(ACT_VM_IDLE)
 			if switchweapon && CLIENT && IsValid(self.Owner) && self.Owner == LocalPlayer() && self.Owner:Alive() then

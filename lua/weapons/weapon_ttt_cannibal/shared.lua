@@ -8,16 +8,21 @@ if CLIENT then
 SWEP.PrintName = "Cannibalism"
 SWEP.Slot      = 7 -- add 1 to get the slot number key
 
-SWEP.ViewModelFOV  = 72
-SWEP.ViewModelFlip = true
+-- RMH: c_ model (right-handed, player hands) -> no flip, vanilla TTT's FOV for it
+SWEP.ViewModelFOV  = 54
+SWEP.ViewModelFlip = false
 end
+
+-- RMH balance: eating a body healed 30 HP (6 x 5) for 1 credit and 3 s frozen in plain sight; now 50 by default
+local RMH_CVar = (RMHTTT and RMHTTT.CVar) or function(n, d, h, mn, mx) return CreateConVar(n, tostring(d), {FCVAR_ARCHIVE, FCVAR_REPLICATED}, h, mn, mx) end
+local cv_heal = RMH_CVar("rmh_cannibal_heal", 50, "HP healed by eating a body with Cannibalism, over 3 s (original 30; can go above max HP)", 0, 200)
 
 -- Always derive from weapon_tttbase.
 SWEP.Base				= "weapon_tttbase"
 
 --- Standard GMod values
 
-SWEP.HoldType			= "melee"
+SWEP.HoldType			= "knife" -- RMH: was "melee" (crowbar pose) for a knife
 
 SWEP.Primary.Delay       = 10
 SWEP.Primary.Recoil      = 0
@@ -32,7 +37,10 @@ SWEP.Primary.DefaultClip = 1
 SWEP.IronSightsPos = Vector( 6.05, -5, 2.4 )
 SWEP.IronSightsAng = Vector( 2.2, -0.1, 0 )
 
-SWEP.ViewModel  = "models/weapons/v_knife_t.mdl"
+-- RMH: hands-rigged c_knife_t; it also has the ACT_VM_PRIMARYATTACK slash this weapon plays
+-- (the CS:S v_knife_t only has HITCENTER/MISSCENTER, so the attack never animated)
+SWEP.ViewModel  = "models/weapons/cstrike/c_knife_t.mdl"
+SWEP.UseHands   = true
 SWEP.WorldModel = "models/weapons/w_knife_t.mdl"
 
 function SWEP:ShouldDropOnDie()
@@ -73,7 +81,13 @@ function SWEP:PrimaryAttack()
 		end)
           self.Weapon:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
 					
-          timer.Create("GivePlyHealth_"..ply:EntIndex(),0.5,6,function() if IsValid(ply) and ply:Alive() then ply:SetHealth(ply:Health()+5) end end)
+          -- RMH: total heal from rmh_cannibal_heal, spread over the same 6 ticks (was a fixed +5 per tick)
+          local total, tick = cv_heal:GetInt(), 0
+          timer.Create("GivePlyHealth_"..ply:EntIndex(),0.5,6,function()
+            tick = tick + 1
+            local amount = math.floor(total * tick / 6) - math.floor(total * (tick - 1) / 6)
+            if IsValid(ply) and ply:Alive() then ply:SetHealth(ply:Health()+amount) end
+          end)
 					
 					timer.Simple(3.1, function() 
 					if IsValid(ply) then
@@ -88,6 +102,7 @@ function SWEP:PrimaryAttack()
 				end
 		end
 					self.Weapon:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
+					self.Owner:SetAnimation(PLAYER_ATTACK1) -- RMH: third-person attack
 				
 end
 

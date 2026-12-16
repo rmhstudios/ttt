@@ -162,7 +162,7 @@ function ENT:Explode( tr )
 		 if chance == 50 then
 			if rareevents == 1 then --spawns silly prop
 				util.Effect("cball_explode", effect, true, true )
-				self.Entity:EmitSound("bwomp.wav", 150) 
+				self.Entity:EmitSound("bwomp.wav", 100) -- RMH: was 150 (map-wide)
 				local sillyprop = ents.Create("prop_physics")       
 					sillyprop:SetModel(table.Random(proplistsilly))
 					sillyprop:SetPos( self:LocalToWorld(self:OBBCenter()) )
@@ -194,7 +194,7 @@ function ENT:Explode( tr )
 			util.Effect("HunterDamage", effect, true, true )
 			util.ScreenShake( pos, 40, 70, 0.5, 250 )
 			 
-			self.Entity:EmitSound( "ambient/alarms/klaxon1.wav", SNDLVL_180dB, 100, 2 ) 
+			self.Entity:EmitSound( "ambient/alarms/klaxon1.wav", SNDLVL_180dB, 100, 1 ) -- RMH: volume is 0-1
 			self.Entity:EmitSound(Sound("physics/wood/wood_furniture_break"..soundNumber..".wav"), SNDLVL_150dB)
 			
 			
@@ -237,7 +237,7 @@ function ENT:Explode( tr )
 				util.Effect("GunshipImpact", effect, true, true )
 				util.Effect("ThumperDust", effect, true, true )
 				util.Effect("HunterDamage", effect, true, true )
-				self.Entity:EmitSound("yaaay.wav", 150) 
+				self.Entity:EmitSound("yaaay.wav", 100) -- RMH: was 150 (map-wide)
 				--Again, code from the jester, but this time it actually does something
 				--Thanks to Spanospy for helping me out with this, really appreciate it
 				

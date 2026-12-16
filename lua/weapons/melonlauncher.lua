@@ -1,7 +1,9 @@
 AddCSLuaFile()
 
 --------------------Models--------------------
-SWEP.ViewModel = "models/weapons/v_rpg.mdl"
+-- RMH: hands-rigged c_rpg (same animations as v_rpg) so the viewmodel shows the player's own hands
+SWEP.ViewModel = "models/weapons/c_rpg.mdl"
+SWEP.UseHands = true
 SWEP.WorldModel = "models/weapons/w_rocket_launcher.mdl"
 --------------------END Models--------------------
 
@@ -67,7 +69,8 @@ function SWEP:PrimaryAttack()
 		self:TakePrimaryAmmo(1)
 		self.Weapon:SetNextPrimaryFire( CurTime() + 0)	
 		self:SendWeaponAnim( ACT_VM_PRIMARYATTACK )
-		
+		if IsValid(self.Owner) then self.Owner:SetAnimation( PLAYER_ATTACK1 ) end -- RMH: third-person fire animation
+
 		if (SERVER) and IsValid(self.Owner) then -- RMH: owner guard
 			self:EmitSound("weapons/melon_launcher/launch.wav")
 			local ang = self.Owner:EyeAngles() 

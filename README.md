@@ -321,6 +321,7 @@ RMH TTT contains these. Players still download their models and sounds automatic
   - **Interface** page: theme preset (midnight, slate, crimson, forest, paper), accent colour (follows your role colour by default), scale, opacity, corner radius, blur and font.
   - **Shop** page: card size, close after buying, double-click to buy, Simplified Shop Icons, sorting, and whether buying a weapon switches to it.
   - **Sprint** page: RMH Sprint key, HUD and theme options.
+  - **Sound** page: music volume and the optional sound cues below.
   - **Credits** page: every original addon and its author, with links.
 - **Shop** (context menu key, C by default):
   - The window is resizable and always lists every item.
@@ -328,6 +329,15 @@ RMH TTT contains these. Players still download their models and sounds automatic
   - Each item shows its price and whether you own it, can't afford it, have no free slot, or it's out of stock.
 - **Bought weapons no longer pull themselves out.** If you want the old behaviour, set `rmh_cl_buy_autoswitch 1`. `-1` (the default) follows the server.
 - **Veteran:** `bind <key> rmh_veteran_alert` triggers an alert without switching weapons.
+- **Sound.** Every sound follows the game's Volume slider. Music and jingles (weapon songs, the Randomat jingle, Randomat event music) also follow the game's Music volume slider (`snd_musicvolume`). Client settings (Sound page):
+
+| Convar | Default | What it does |
+|---|---|---|
+| `rmh_snd_music_volume` | 1 | Extra multiplier (0 to 1) for RMH TTT music and jingles, on top of the game's Music volume |
+| `rmh_snd_randomat_jingle` | 1 | Jingle when a Randomat event starts |
+| `rmh_snd_event_music` | 1 | Randomat event music (laugh track outro) |
+| `rmh_snd_weapon_music` | 1 | Weapon songs (SlowMotion Gun, Boogie Bomb dance) |
+| `rmh_snd_roundalert` | 1 | Beep and taskbar flash when a round starts while the game is minimized |
 
 ---
 
@@ -385,6 +395,14 @@ With 8 players that works out to about 3–4 special roles per round, and plain 
 | `rmh_balance` | 1 | Applies the balance table below (0 = original values) |
 | `rmh_spartankick_uses` | 3 | Kicks per Spartan Kick (0 = unlimited) |
 | `rmh_katana_speed` | 1.3 | Move speed with Genji's katana (was 1.75) |
+| `rmh_rpg_spare_rockets` | 1 | Spare rockets with a bought RPG, on top of the loaded one (was 2) |
+| `rmh_stungun_paralyze` / `rmh_stungun_mute` | 6 / 8 | Taser paralysis / mute seconds (was 10 / 12) |
+| `rmh_superdiscomb_force` | 650 | Super Discombobulator push (was 3000) |
+| `rmh_gravnade_time` | 6 | Seconds the Grav Nade keeps people floating (was 10) |
+| `rmh_melon_damage` / `rmh_melon_radius` | 150 / 250 | Melon launcher blast (was 120 / 150) |
+| `rmh_cannibal_heal` | 50 | HP from eating a body (was 30) |
+| `rmh_minifier_health` | 0.75 | Share of health kept while minified (was 0.5) |
+| `rmh_mimic_min` / `rmh_mimic_max` | 12 / 30 | Mimics per Mimic Spawner (was 1–60) |
 | `rmh_workshop_id` | (empty) | Workshop id of the RMH TTT item. Empty = found automatically from the mounted addons |
 | `rmh_workshop_downloads` | 1 | Only when no RMH TTT id is known: players download the original Workshop items' content |
 | `tot_hud`, `tot_shop_skin`, ... `tot_default_skin` | rmh | Skin per UI part (`rmh` or `default`); also in `!rmh` → Skins (admins) |
@@ -401,16 +419,31 @@ With 8 players that works out to about 3–4 special roles per round, and plain 
 
 ## Balance changes
 
+Prices follow modern TTT2 servers: about one credit per guaranteed kill, and items that can decide a round
+are one per round. **[BALANCE.md](BALANCE.md)** lists every weapon with its numbers, time-to-kill, verdict
+(weak / fine / overpowered), its use, and how to tune it. Summary:
+
 | Item | Change | Why |
 |---|---|---|
-| Peacekeeper, Slow-Mo Gun, Kamehameha, Weeping Angel | 2 credits | Can kill several players, or anyone, in one use |
-| M2 Flamethrower | 2 credits, one per round | Over 100 damage per second plus fire |
-| Banana Bomb | 2 credits, one per round | 15 sub-bombs × 90 blast damage for 1 credit, buyable without limit |
+| Peacekeeper, Kamehameha, Weeping Angel, Blue Firework | 2 credits | Each can kill two or more players |
+| Slow-Mo Gun | back to 1 credit | One kill, like the 1-credit AWP or knife |
+| M2 Flamethrower | 2 credits, one per round, now in slot 7 | About 150 damage per second plus fire. In the rifle slot it couldn't be bought while you carried a rifle |
+| Banana Bomb | 2 credits, one per round | 15 sub-bombs × 90 blast damage |
+| RPG | 2 rockets (was 3) | Each rocket can kill a group |
+| Taser | one per round, 6 s paralysis (was 10) | Three 10 s stuns meant three free kills |
+| Super Discombobulator | one per round, push 650 (was 3000) | Launched a whole group to a lethal fall |
+| Grav Nade | one per round, 6 s (was 10) | Groups helpless for 10 s, buyable without limit |
+| Boogie Bomb | one per round, now in slot 8 | In the grenade slot it couldn't be bought while you carried a floor grenade |
 | Spartan Kick | 3 kicks, one per round | Unlimited instant kills |
 | Chicken, Eagleflight, Headcrab Launcher, M4 SLAM | one per round | Kill items with unlimited stock |
-| RPG | 1 loaded + 2 spare rockets | Was 0 + 0 (the bug you saw) |
 | Genji's Katana | 42–70 per slash (was 60–100), 1.3× speed (was 1.75×), one per round | |
-| Taser | one per round | 10 s paralysis |
+| Melon Launcher | blast 150 dmg / 250 radius (was 120 / 150) | Weak: it only killed within about 25 units |
+| Cannibalism | heals 50 (was 30) | Weak |
+| Minifier | keeps 75 % health (was 50 %) | A downgrade: the smaller hitbox didn't make up for the lost health |
+| Prop Disguiser | 20 s disguise, 20 s cooldown (was 10 / 30) | Too short to hide |
+| Mimic Spawner | 12–30 mimics (was 1–60) | A lottery between a wasted credit and a map-wide swarm |
+
+Balanced damage, fire-rate, clip and spread values were undone when the first round started, because TTT Weapon Stats Changer wrote its own defaults back. It now applies only the `<class>_damage` and similar convars you actually change.
 
 Features that were broken and now work as their authors intended:
 - Blue Bull gives its 1.2× speed boost.
@@ -458,6 +491,13 @@ Features that were broken and now work as their authors intended:
 - Health Regen overwrote Phoenix respawn health, and its menu could not save on a dedicated server.
 - MapVote/RTV: vote spam, starting with 0 votes, and votes that couldn't be reopened.
 - Fewer per-frame allocations and full entity scans, for better FPS and server tick.
+
+**Sound**
+- Music and jingles follow the Music volume (see For players); the SlowMotion Gun song no longer plays twice for the shooter.
+- Sounds that never played (files missing from the pack) now use fitting HL2 sounds: Double Barrel shot, Genji's katana hit, Infected claw, acid sac, Portal Gun carry sounds, Invisibility Cloak, smoke grenade match.
+- Sounds heard across the whole map that shouldn't be (Blue Firework, Peacekeeper's High Noon shot, Portal Gun, RPG, Fortnite building, Clutterbomb, Randomat explosions with a squeaky 400% pitch) now carry a normal distance.
+- The Kamehameha shouts come from the shooter instead of every player's ears, and its beam no longer stacks 50 copies of the explosion sound.
+- Laugh Track Randomat played every sound 3 times at once (clipping); the Deadtector's scan hum never stopped; two clipping sound files were turned down.
 
 **Randomat:** see below.
 

@@ -121,6 +121,7 @@ function EVENT:UnRagdollPlayer(v)
 
     v:SetCredits(v.spawnInfo.credits)
     v:SetModel(v.spawnInfo.model)
+    v:SetupHands() -- RMH: v:Spawn() above built the hands for the spawn model; match the restored playermodel
     v:SetPlayerColor(v.spawnInfo.playerColor)
     v:DrawViewModel(true)
 

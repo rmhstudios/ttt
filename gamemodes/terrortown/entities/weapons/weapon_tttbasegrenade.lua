@@ -23,7 +23,8 @@ if CLIENT then
    SWEP.Instructions       = "Burn."
    SWEP.Slot               = 3
 
-   SWEP.ViewModelFlip      = true
+   SWEP.ViewModelFlip      = false -- RMH: c_ default model below (right-handed)
+   SWEP.ViewModelFOV       = 54
    SWEP.DrawCrosshair      = false
 
    SWEP.Icon               = "vgui/ttt/icon_nades"
@@ -31,7 +32,10 @@ end
 
 SWEP.Base                  = "weapon_tttbase"
 
-SWEP.ViewModel             = "models/weapons/v_eq_flashbang.mdl"
+-- RMH: default to the hands-rigged c_ flashbang (player's own hands), like vanilla TTT's grenades do.
+-- Grenades that set a v_ model with baked hands must set UseHands = false / ViewModelFlip = true themselves.
+SWEP.ViewModel             = "models/weapons/cstrike/c_eq_flashbang.mdl"
+SWEP.UseHands              = true
 SWEP.WorldModel            = "models/weapons/w_eq_flashbang.mdl"
 
 SWEP.Weight                = 5

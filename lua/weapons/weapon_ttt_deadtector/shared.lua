@@ -234,6 +234,7 @@ if SERVER then
     end
 
     function SWEP:Reset()
+        self:StopSound(hum) -- RMH: the scan hum is a looping wav; it was never stopped
         self:SetState(DEADTECTOR_IDLE)
         self:SetBegin(-1)
         self:SetMessage('')
@@ -241,6 +242,7 @@ if SERVER then
     end
 
     function SWEP:Error(msg)
+        self:StopSound(hum) -- RMH
         self:SetState(DEADTECTOR_ERROR)
         self:SetBegin(CurTime())
         self:SetMessage(msg)
@@ -337,6 +339,10 @@ if SERVER then
 		self:EmitSound(randomSwitchOffSound)
         self:Reset()
         return true
+    end
+
+    function SWEP:OnRemove()
+        self:StopSound(hum) -- RMH: removed mid-scan (scan finished, round restart)
     end
 end
 

@@ -5,7 +5,7 @@ SWEP.PrintName = "Blue Firework"
 SWEP.Instructions = [[Left-Click: for Shooting.
 Right-Click: to get a click Noise (I could remove it but I like the click Noise :D).]]
 
-SWEP.ViewModel = "models/weapons/v_crossbow.mdl"
+SWEP.ViewModel = "models/weapons/c_crossbow.mdl" -- RMH: was v_crossbow (baked HEV hands) with UseHands, so two pairs of hands showed
 SWEP.ViewModelFlip = false
 SWEP.UseHands = true
 SWEP.WorldModel = "models/weapons/w_pist_deagle.mdl"
@@ -122,15 +122,15 @@ function SWEP:PrimaryAttack()
 					local tid = "RMH_BlueFirework_" .. victim:EntIndex() .. "_"
        				timer.Create(tid .. "effect" , 0.25 , 3 , function()
 						if not IsValid(victim) then return end
-       					victim:EmitSound("launch.mp3", 511)
+       					victim:EmitSound("launch.mp3", 100) -- RMH: level 511 = heard everywhere on the map
        					effectdata:SetOrigin(victim:GetPos())
        					util.Effect( "HelicopterMegaBomb", effectdata )
        				end)
        				timer.Create(tid .. "effect2" , 1 , 1 , function()
 						if not IsValid(victim) then return end
        					util.Effect( "BlueSparks", effectdata )
-       					victim:EmitSound( "blast.mp3", 511)
-						victim:EmitSound( "twinkle.mp3", 511)
+       					victim:EmitSound( "blast.mp3", 140) -- RMH: was 511 (map-wide)
+						victim:EmitSound( "twinkle.mp3", 100) -- RMH: was 511
        				end)
 					timer.Create(tid .. "timer" , 1 , 1 , function()
 						if not IsValid(victim) then return end

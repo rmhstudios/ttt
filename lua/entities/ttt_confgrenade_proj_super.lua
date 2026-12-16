@@ -9,6 +9,12 @@ ENT.Model = Model_Scaled
 
 local ttt_allow_jump = CreateConVar("ttt_allow_discomb_jump", "0")
 
+-- RMH balance: the push was 3000 (vanilla discombobulator: 256). The upward part alone launched everyone in the
+-- 400-unit radius ~7000 units up, a guaranteed fall-damage kill for the whole group outdoors, for 1 credit.
+-- 650 throws people ~350 units up and away (~70 fall damage on flat ground, lethal off a ledge).
+local RMH_CVar = (RMHTTT and RMHTTT.CVar) or function(n, d, h, mn, mx) return CreateConVar(n, tostring(d), {FCVAR_ARCHIVE, FCVAR_REPLICATED}, h, mn, mx) end
+local cv_force = RMH_CVar("rmh_superdiscomb_force", 650, "Super Discombobulator player push speed (original 3000, vanilla discombobulator 256)", 0, 5000)
+
 
 function ENT:Initialize()
    self:SetModel(self.Model)
@@ -28,7 +34,7 @@ end
 local function PushPullRadius(pos, pusher)
    local radius = 400
    local phys_force = 1500
-   local push_force = 3000
+   local push_force = cv_force:GetFloat() -- RMH: was 3000
 
    -- pull physics objects and push players
    for k, target in pairs(ents.FindInSphere(pos, radius)) do

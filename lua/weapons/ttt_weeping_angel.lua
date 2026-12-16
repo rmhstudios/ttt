@@ -6,6 +6,11 @@ end
 if CLIENT then
 	SWEP.Icon = "vgui/ttt/icon_angel2.png"
 	SWEP.PrintName          = "Weeping Angel"
+	-- RMH: c_ (hands-rigged, right-handed) model; weapon_tttbase's flip/FOV defaults are for CS:S v_ models
+	-- and drew this one mirrored into the left hand. Same values as the vanilla TTT Five-seven (whose
+	-- iron-sight X offset this weapon already uses).
+	SWEP.ViewModelFlip      = false
+	SWEP.ViewModelFOV       = 54
 	SWEP.Slot               = 6
 	SWEP.SlotPos 						= 6
 	SWEP.EquipMenuData = {

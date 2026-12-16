@@ -130,7 +130,7 @@ function ENT:CleanMeUp()
 	
 	
 	
-	self:EmitSound("weapons/portalgun/portal_close"..math.random(1,2)..".wav",150)
+	self:EmitSound("weapons/portalgun/portal_close"..math.random(1,2)..".wav",100) -- RMH: was 150 (map-wide); same as opening
 	-- timer.Simple(5,function()
 		-- if ent and ent:IsValid() then
 			-- ent:Remove()

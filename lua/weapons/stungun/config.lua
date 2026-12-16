@@ -85,6 +85,13 @@ STUNGUN.ParalyzedTime = 10
 //How many seconds the person is mute/gagged = Unable to speak/chat.
 STUNGUN.MuteTime = 12
 
+-- RMH balance: in TTT a 10 s helpless ragdoll (x3 charges) is three free kills; modern TTT2 tasers stun for
+-- a few seconds. These convars replace the two values above when RMH TTT is loaded (read on every hit).
+if RMHTTT and RMHTTT.CVar then
+	STUNGUN.RMH_ParalyzeCV = RMHTTT.CVar("rmh_stungun_paralyze", 6, "Seconds a Stungun hit paralyzes its victim (original 10)", 1, 30)
+	STUNGUN.RMH_MuteCV = RMHTTT.CVar("rmh_stungun_mute", 8, "Seconds a Stungun victim can't talk, at least the paralysis (original 12)", 0, 60)
+end
+
 //What teams are immune to the stungun? (if any).
 local immuneteams = {
 	TEAM_MAYOR, 

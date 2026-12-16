@@ -179,6 +179,8 @@ end)
 				wm:SetRenderAngles(ang)
 				wm:DrawModel()
 				
+			else
+				self:DrawModel() -- RMH: owner's model has no ValveBiped hand bone -> was invisible
 			end
 		else
 			self:DrawModel()

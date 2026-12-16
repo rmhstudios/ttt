@@ -104,11 +104,22 @@ function SWEP:SetWeaponHoldType(t)
     self.ActivityTranslate[ACT_RANGE_ATTACK1]                  = ACT_GMOD_GESTURE_RANGE_ZOMBIE
 end
 
+-- RMH: c_arms' idles have no ACT_VM_IDLE, so nothing brought the claws back to idle after a swing or the
+-- draw (they froze on the last frame). Queue the fists idle like GMod's weapon_fists does (see Think).
+function SWEP:RMH_QueueIdle(vm)
+    if not IsValid(vm) then return end
+    self.RMH_NextIdle = CurTime() + vm:SequenceDuration() / math.max(vm:GetPlaybackRate(), 0.01)
+end
+
 function SWEP:PlayAnimation(sequence, anim)
     local owner = self:GetOwner()
+    if not IsValid(owner) then return end -- RMH
     local vm = owner:GetViewModel()
-    vm:SendViewModelMatchingSequence(vm:LookupSequence(anim))
+    if not IsValid(vm) then return end -- RMH
+    local seq = vm:LookupSequence(anim)
+    vm:SendViewModelMatchingSequence(seq)
     owner:SetAnimation(sequence)
+    if seq >= 0 then self:RMH_QueueIdle(vm) else self.RMH_NextIdle = nil end
 end
 
 --[[
@@ -139,9 +150,9 @@ function SWEP:PrimaryAttack()
 
     self:EmitSound(sound_single)
 
+    -- RMH: removed SendWeaponAnim(ACT_VM_HITCENTER/MISSCENTER) here: c_arms has no such activities (the
+    -- fists_left/right swing above is the animation)
     if IsValid(hitEnt) or tr_main.HitWorld then
-        self:SendWeaponAnim(ACT_VM_HITCENTER)
-
         if not (CLIENT and (not IsFirstTimePredicted())) then
             local edata = EffectData()
             edata:SetStart(spos)
@@ -159,8 +170,6 @@ function SWEP:PrimaryAttack()
                 util.Effect("Impact", edata)
             end
         end
-    else
-        self:SendWeaponAnim(ACT_VM_MISSCENTER)
     end
 
     -- RMH: use Randomat's team helpers (CR or the Town of Terror compatibility shim) instead of CR-only methods
@@ -216,6 +225,17 @@ function SWEP:SecondaryAttack()
 end
 
 function SWEP:Think()
+    if self.RMH_NextIdle and CurTime() > self.RMH_NextIdle then
+        local owner = self:GetOwner()
+        local vm = IsValid(owner) and owner:GetViewModel()
+        if IsValid(vm) then
+            vm:SendViewModelMatchingSequence(vm:LookupSequence("fists_idle_0" .. math.random(1, 2)))
+            self:RMH_QueueIdle(vm)
+        else
+            self.RMH_NextIdle = nil
+        end
+    end
+
     if self.ActivityTranslate[ACT_MP_JUMP] == nil then return end
 
     local owner = self:GetOwner()
@@ -252,7 +272,7 @@ function SWEP:Reload()
         self:CSShootBullet(self.Tertiary.Damage, self.Tertiary.Recoil, self.Tertiary.NumShots, self.Tertiary.Cone)
         owner:EmitSound("npc/fast_zombie/wake1.wav", 100, 100)
     end
-    self:SendWeaponAnim(ACT_VM_MISSCENTER)
+    -- RMH: removed SendWeaponAnim(ACT_VM_MISSCENTER) (not in c_arms)
 
     -- If you play a fake sequence the fists hide in a quicker and cleaner way than when using "fists_holster"
     self:PlayAnimation(PLAYER_ATTACK1, "ThisIsAFakeSequence")
@@ -262,7 +282,9 @@ function SWEP:Reload()
         if not IsValid(owner) then return end
 
         local vm = owner:GetViewModel()
+        if not IsValid(vm) then return end -- RMH
         vm:SendViewModelMatchingSequence(vm:LookupSequence("fists_draw"))
+        self:RMH_QueueIdle(vm)
     end)
 end
 
@@ -314,10 +336,13 @@ function SWEP:Deploy()
     end
 
     local vm = self:GetOwner():GetViewModel()
+    if not IsValid(vm) then return end -- RMH
     vm:SendViewModelMatchingSequence(vm:LookupSequence("fists_draw"))
+    self:RMH_QueueIdle(vm)
 end
 
 function SWEP:Holster(weap)
+    self.RMH_NextIdle = nil -- RMH
     if CLIENT and IsValid(weap) then
         local owner = weap:GetOwner()
         if not IsPlayer(owner) then return end

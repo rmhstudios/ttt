@@ -67,7 +67,12 @@ net.Receive( "BoogieBombedPlayers", function( len )
         if IsValid(ent) and ent:Alive() then -- RMH: IsValid
             ent:AnimRestartGesture(GESTURE_SLOT_CUSTOM, ACT_GMOD_TAUNT_DANCE, false)
             ent:AnimSetGestureWeight(GESTURE_SLOT_CUSTOM, 1)
-            ent:EmitSound("boogie_bomb/boogie.mp3")
+            -- RMH: dance music; through the RMH sound helper (positional, Music volume, rmh_snd_weapon_music)
+            if RMHTTT and RMHTTT.Sound and RMHTTT.Sound.PlayMusic then
+                RMHTTT.Sound.PlayMusic("boogie_bomb/boogie.mp3", {id = "boogie_" .. ent:EntIndex(), ent = ent, level = 75, toggle = "rmh_snd_weapon_music"})
+            else
+                ent:EmitSound("boogie_bomb/boogie.mp3")
+            end
                             
                             
             local timer_name = "disco"..ent:EntIndex() -- RMH: was ent:GetName() (= nick, not unique)

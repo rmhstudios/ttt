@@ -35,9 +35,11 @@ SWEP.Spawnable = false
 SWEP.AdminSpawnable = false
 SWEP.Base = "weapon_tttbasegrenade"
 
-SWEP.ViewModel			= "models/weapons/v_eq_flashbang.mdl"
+-- RMH: hands-rigged c_ flashbang (player's own hands, same pull-pin/throw activities)
+SWEP.ViewModel			= "models/weapons/cstrike/c_eq_flashbang.mdl"
 SWEP.WorldModel			= "models/weapons/w_eq_flashbang.mdl"
-SWEP.ViewModelFlip		= true
+SWEP.UseHands			= true
+SWEP.ViewModelFlip		= false
 SWEP.AutoSwitchFrom		= true
 
 SWEP.DrawCrosshair		= false

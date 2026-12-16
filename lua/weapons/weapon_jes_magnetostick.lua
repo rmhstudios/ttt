@@ -17,7 +17,9 @@ SWEP.Spawnable = true
 SWEP.AdminOnly = false
 SWEP.AutoSpawnable = false
 
-SWEP.ViewModel = Model("models/weapons/v_stunbaton.mdl")
+-- RMH: hands-rigged c_stunstick (same draw/hit/miss activities) instead of v_stunbaton's baked HL2 hands
+SWEP.ViewModel = Model("models/weapons/c_stunstick.mdl")
+SWEP.UseHands = true
 SWEP.WorldModel = Model("models/weapons/w_stunbaton.mdl")
 
 SWEP.Primary.ClipSize = -1

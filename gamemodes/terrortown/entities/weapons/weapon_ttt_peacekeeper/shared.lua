@@ -286,9 +286,10 @@ if SERVER then
 			end
 		end
 
-		self.Owner:EmitSound(self.Primary.Sound, 511, 100, 1, CHAN_AUTO)
+		self.Owner:EmitSound(self.Primary.Sound, 140, 100, 1, CHAN_AUTO) -- RMH: was level 511 (map-wide); gunfire level
 		self.Owner:FireBullets( bullet )
 		self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
+		owner:SetAnimation(PLAYER_ATTACK1) -- RMH: third-person shot (High Noon fired without any player gesture)
 
 		if ply:IsTerror() and ply.DelayedDamage then
 			local dmg = DamageInfo()
