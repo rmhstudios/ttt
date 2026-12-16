@@ -20,6 +20,33 @@ local function SelectsFromTraitors(role_data)
 	return role_data.is_traitor_team == true
 end
 
+-- RMH: per-round caps on special roles. Each role rolls its own chance, so with many roles installed almost every
+-- player became special and plain Traitors all but vanished. Caps are per side and scale with the player count.
+local capTraitor = CreateConVar("rmh_roles_traitor_special_pct", "0.5", {FCVAR_ARCHIVE, FCVAR_NOTIFY},
+	"Max share of the traitors that may get a special traitor role (rounded up, at least 1 when > 0)", 0, 1)
+local capInnocent = CreateConVar("rmh_roles_innocent_special_pct", "0.25", {FCVAR_ARCHIVE, FCVAR_NOTIFY},
+	"Max share of all players that may get a special innocent-team role (rounded down, at least 1 when > 0)", 0, 1)
+local capNeutralPct = CreateConVar("rmh_roles_neutral_pct", "0.1", {FCVAR_ARCHIVE, FCVAR_NOTIFY},
+	"Max share of all players that may get a neutral/killer role (rounded down, at least 1 when > 0)", 0, 1)
+local capNeutralMax = CreateConVar("rmh_roles_neutral_max", "2", {FCVAR_ARCHIVE, FCVAR_NOTIFY},
+	"Hard cap on neutral/killer roles per round", 0, 32)
+
+local function RoleSide(role_data)
+	if SelectsFromTraitors(role_data) then return "traitor" end
+	if role_data.is_innocent_team then return "innocent" end
+	return "neutral"
+end
+
+local function SideCaps(player_count, traitor_count)
+	local function atLeastOne(n, pct) return pct > 0 and math.max(1, n) or 0 end
+	local tp, ip, np = capTraitor:GetFloat(), capInnocent:GetFloat(), capNeutralPct:GetFloat()
+	return {
+		traitor = atLeastOne(math.ceil(traitor_count * tp), tp),
+		innocent = atLeastOne(math.floor(player_count * ip), ip),
+		neutral = math.min(capNeutralMax:GetInt(), atLeastOne(math.floor(player_count * np), np)),
+	}
+end
+
 local function TOTSelectRoles()
 	if GAMEMODE then
 		GAMEMODE.AlivePlayers = {}
@@ -79,6 +106,13 @@ local function TOTSelectRoles()
 		end
 	end
 
+	local traitor_count = 0
+	for _, ply in ipairs(plys) do
+		if ply:GetRole() == ROLE_TRAITOR then traitor_count = traitor_count + 1 end
+	end
+	local caps = SideCaps(player_count, traitor_count)
+	local used = {traitor = 0, innocent = 0, neutral = 0}
+
 	local role_ids = {}
 	for id, _ in pairs(TOT_ROLES) do
 		if type(id) == "number" then table.insert(role_ids, id) end
@@ -112,6 +146,10 @@ local function TOTSelectRoles()
 
 		if final_count <= 0 then continue end
 
+		local side = RoleSide(role_data)
+		final_count = math.min(final_count, caps[side] - used[side])
+		if final_count <= 0 then continue end
+
 		local source_role = SelectsFromTraitors(role_data) and ROLE_TRAITOR or ROLE_INNOCENT
 		local candidates = {}
 		for _, ply in ipairs(plys) do
@@ -126,6 +164,7 @@ local function TOTSelectRoles()
 			table.remove(candidates, pick)
 
 			selected:SetRole(role_id)
+			used[side] = used[side] + 1
 
 			if GAMEMODE and GAMEMODE.LastRole then
 				GAMEMODE.LastRole[selected:SteamID64()] = role_id
