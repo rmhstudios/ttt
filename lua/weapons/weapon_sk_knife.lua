@@ -65,7 +65,10 @@ function SWEP:PrimaryAttack()
 	local hitEnt = tr.Entity
 
 	if IsValid(hitEnt) then
-		self.Weapon:SendWeaponAnim(ACT_VM_HITCENTER)
+		-- RMH: c_knife_t has no ACT_VM_HITCENTER (CS:S v_knife_t name). Its slash (ACT_VM_PRIMARYATTACK, 0.8 s) matches this
+		-- knife's 0.8 s swing rate; the 1.3-1.5 s stab/stab-miss animations were restarted mid-way by every swing.
+		-- (the old HITCENTER played nothing, hence the MISSCENTER override that was here for player hits)
+		self.Weapon:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
 
 		local edata = EffectData()
 		edata:SetStart(spos)
@@ -74,12 +77,10 @@ function SWEP:PrimaryAttack()
 		edata:SetEntity(hitEnt)
 
 		if hitEnt:IsPlayer() or hitEnt:GetClass() == "prop_ragdoll" then
-			self:GetOwner():SetAnimation(PLAYER_ATTACK1)
-			self.Weapon:SendWeaponAnim(ACT_VM_MISSCENTER)
 			util.Effect("BloodImpact", edata)
 		end
 	else
-		self.Weapon:SendWeaponAnim(ACT_VM_MISSCENTER)
+		self.Weapon:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
 	end
 
 	if SERVER then

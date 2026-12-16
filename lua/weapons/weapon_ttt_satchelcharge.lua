@@ -463,24 +463,20 @@ if CLIENT then
 
 		if ( IsValid( own ) ) then
 		
+			-- RMH: fall back to the plain model when the owner's model has no right-hand bone (it drew nothing)
 			local boneid = own:LookupBone( "ValveBiped.Bip01_R_Hand" )
-			if !boneid then return end
-
-			local matrix = own:GetBoneMatrix( boneid )
-			if !matrix then return end
-
-			local att = self.Owner:GetAttachment( self.Owner:LookupAttachment( "anim_attachment_RH" ) )
+			local matrix = boneid and own:GetBoneMatrix( boneid )
+			if !matrix then self:DrawModel() return end
 
 			local offsetVec = Vector( 2, -4, 2 )
 			local offsetAng = Angle( -90, 0, 0 )
 
 			local newPos, newAng = LocalToWorld( offsetVec, offsetAng, matrix:GetTranslation(), matrix:GetAngles() )
 
-			if not att == nil then 
-				WorldModel:SetPos( att.Pos + att.Ang:Forward()*offsetVec.x + att.Ang:Right()*offsetVec.y + att.Ang:Up()*offsetVec.z )
-			end
+			-- RMH: `if not att == nil` was always false, so the position was never set; the one shared model was
+			-- also parented to whichever owner drew last. Place it on the hand bone each draw instead.
+			WorldModel:SetPos( newPos )
 			WorldModel:SetAngles( newAng )
-			WorldModel:SetParent( own, 1 )
 			WorldModel:SetupBones()
 			
 			WorldModel:DrawModel()

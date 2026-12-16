@@ -138,7 +138,8 @@ function SWEP:PrimaryAttack()
             self:Slash()
         end
     end)
-    self:SendWeaponAnim(ACT_VM_MISSCENTER)
+    -- RMH: removed SendWeaponAnim(ACT_VM_MISSCENTER) here; v_katana has no such activity, the swing is the
+    -- HITCENTER above (two variants, picked at random by the engine)
     self.Owner:SetAnimation(PLAYER_ATTACK1)
 end
 

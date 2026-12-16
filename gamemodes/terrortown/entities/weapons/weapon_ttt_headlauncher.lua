@@ -21,7 +21,11 @@ end
 SWEP.Base                      = "weapon_tttbase"
 SWEP.Spawnable                 = false
 SWEP.AdminSpawnable            = true
-SWEP.ViewModel                 = "models/weapons/v_pist_usp.mdl"
+-- RMH: hands-rigged c_pist_usp (player's own hands) instead of the CS:S v_ model with baked CS hands
+SWEP.ViewModel                 = "models/weapons/cstrike/c_pist_usp.mdl"
+SWEP.UseHands                  = true
+SWEP.ViewModelFlip             = false
+SWEP.ViewModelFOV              = 54
 SWEP.WorldModel             = "models/weapons/w_pist_usp.mdl"
  
 SWEP.NoSights = true

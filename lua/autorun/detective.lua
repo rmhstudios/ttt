@@ -15,6 +15,9 @@ local function AddPlayerModel( name, model )
 end
 
 AddPlayerModel( "Cop", "models/player/elispolice/police.mdl" )
+-- RMH: register first-person hands for the cop model. Without this player_manager falls back to the
+-- gloved citizen arms; the cop has bare (white) hands, so use the citizen arms without the glove bodygroup.
+player_manager.AddValidHands( "Cop", "models/weapons/c_arms_citizen.mdl", 0, "0000000" )
 
 if (SERVER) then
 	resource.AddFile( "models/player/elispolice/police.mdl" )
@@ -44,6 +47,7 @@ hook.Add("TTTBeginRound", "BeginRoundDetectiveSkin", function()
     for k,v in player.Iterator() do
         if v:IsActiveDetective() then
             v:SetModel("models/player/elispolice/police.mdl")
+            v:SetupHands() -- RMH: rebuild the viewmodel hands for the new playermodel (they kept the spawn model's arms)
         end
     end
 end)

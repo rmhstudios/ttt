@@ -1,6 +1,6 @@
 AddCSLuaFile()
 
-SWEP.HoldType = "pistol"
+SWEP.HoldType = "melee" -- RMH: was "pistol" (magneto-stick pose) for a melee club
 
 if CLIENT then
     SWEP.PrintName = "Club"
@@ -14,7 +14,9 @@ SWEP.Base                   = "weapon_tttbase"
 
 SWEP.AutoSpawnable          = false
 
-SWEP.ViewModel              = Model("models/weapons/v_stunbaton.mdl")
+-- RMH: hands-rigged c_stunstick (same draw/hit/miss activities) instead of v_stunbaton's baked HL2 hands
+SWEP.ViewModel              = Model("models/weapons/c_stunstick.mdl")
+SWEP.UseHands               = true
 SWEP.WorldModel             = Model("models/weapons/w_stunbaton.mdl")
 
 SWEP.Primary.Damage         = 50

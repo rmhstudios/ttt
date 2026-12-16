@@ -74,7 +74,8 @@ function SWEP:PrimaryAttack()
 
     -- effects
     if IsValid(hitEnt) then
-        self:SendWeaponAnim(ACT_VM_HITCENTER)
+        -- RMH: c_knife_t has no ACT_VM_HITCENTER (that is the CS:S v_knife_t name); its stab is ACT_VM_SECONDARYATTACK
+        self:SendWeaponAnim(ACT_VM_SECONDARYATTACK)
 
         local edata = EffectData()
         edata:SetStart(spos)

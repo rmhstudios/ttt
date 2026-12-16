@@ -3,6 +3,7 @@ if CLIENT then
     SWEP.Slot = 7
 
     SWEP.ViewModelFOV = 60
+    SWEP.ViewModelFlip = false -- RMH: c_slam is right-handed; weapon_tttbase's flip default (for CS:S v_ models) mirrored it
 end
 
 SWEP.ViewModel = "models/weapons/c_slam.mdl"

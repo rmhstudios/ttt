@@ -43,11 +43,15 @@ end
 
 SWEP.HoldType = "pistol"
 SWEP.Primary.Ammo = "none"
-SWEP.ViewModel = "models/weapons/v_pist_deagle.mdl"
+-- RMH: hands-rigged c_pist_deagle (player's own hands, right-handed) instead of the flipped CS:S v_ model;
+-- ironsight offset and FOV from vanilla TTT's deagle, which uses the same model
+SWEP.ViewModel = "models/weapons/cstrike/c_pist_deagle.mdl"
 SWEP.WorldModel	= "models/weapons/w_pist_deagle.mdl"
-SWEP.IronSightsPos = Vector(5.15, -2, 2.6)
-SWEP.ViewModelFlip = true
-SWEP.ViewModelFOV = 72
+SWEP.UseHands = true
+SWEP.IronSightsPos = Vector(-6.361, -3.701, 2.15)
+SWEP.IronSightsAng = Vector(0, 0, 0)
+SWEP.ViewModelFlip = false
+SWEP.ViewModelFOV = 54
 SWEP.NextSecondaryAttack = 0
 SWEP.Primary.Damage	= 1000
 SWEP.Primary.Force = 1000

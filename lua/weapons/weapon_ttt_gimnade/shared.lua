@@ -50,6 +50,11 @@ SWEP.MemberOnly = true
 SWEP.LimitedStock = false
 
 SWEP.ViewModel			= "models/weapons/v_eq_fraqgrenade.mdl"
+-- RMH: custom viewmodel with its own baked arms (not rigged for player hands); keep the CS-style
+-- settings it was made for now that the grenade base defaults to a c_ model
+SWEP.UseHands			= false
+SWEP.ViewModelFlip		= true
+SWEP.ViewModelFOV		= 82
 SWEP.WorldModel			= "models/weapons/w_eq_fraqgrenade.mdl"
 SWEP.Weight			= 5
 SWEP.AutoSpawnable      = false

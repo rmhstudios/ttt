@@ -553,6 +553,11 @@ function SWEP:PrimaryAttack(worldsnd)
 						    ply:UnSpectate()
 						end)
 	end*/
+
+	-- RMH: lag compensation was switched on above and never switched off again
+	if self.Owner.LagCompensation then
+		self.Owner:LagCompensation(false)
+	end
 end
 
 function SWEP:SecondaryAttack()

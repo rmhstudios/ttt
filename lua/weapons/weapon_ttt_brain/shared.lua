@@ -43,14 +43,19 @@ SWEP.AmmoEnt = "item_ammo_dart_ttt"
 
 SWEP.IsSilent = true
 
-SWEP.ViewModel			= "models/weapons/v_pist_usp.mdl"
+-- RMH: hands-rigged c_pist_usp (player's own hands) instead of the flipped CS:S v_ model with baked CS hands;
+-- ironsight offset/FOV from vanilla TTT's silenced pistol, which uses the same model
+SWEP.ViewModel			= "models/weapons/cstrike/c_pist_usp.mdl"
+SWEP.UseHands			= true
+SWEP.ViewModelFlip		= false
+SWEP.ViewModelFOV		= 54
 SWEP.WorldModel			= "models/weapons/w_pist_usp_silencer.mdl"
 
 SWEP.Primary.Sound = Sound( "weapons/usp/usp1.wav" )
 SWEP.Primary.SoundLevel = 50
 SWEP.Primary.Delay = 1
 
-SWEP.IronSightsPos = Vector( 4.48, -4.34, 2.75)
+SWEP.IronSightsPos = Vector( -5.91, -4, 2.84 )
 SWEP.IronSightsAng = Vector(-0.5, 0, 0)
 
 SWEP.PrimaryAnim = ACT_VM_PRIMARYATTACK_SILENCED
@@ -118,7 +123,10 @@ function SWEP:PrimaryAttack(worldsnd)
 	self.Weapon:SetNextPrimaryFire( CurTime() + self.Primary.Delay )
 	self:TakePrimaryAmmo(1)
    --sound.Play(self.Primary.Sound, self.Weapon:GetPos(), self.Primary.SoundLevel)
-   self.Weapon:SendWeaponAnim(ACT_VM_IDLE)
+   -- RMH: was ACT_VM_IDLE, which is the silencer-less idle on this model (the silencer vanished on every shot,
+   -- no recoil animation) and no third-person shot
+   self.Weapon:SendWeaponAnim(self.PrimaryAnim)
+   self.Owner:SetAnimation(PLAYER_ATTACK1)
 
    local cone = self.Primary.Cone or 0.1
    local num = 1

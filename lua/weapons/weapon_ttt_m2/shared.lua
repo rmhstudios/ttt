@@ -91,9 +91,11 @@ end
 
 
 function SWEP:PrimaryAttack()
+if not IsValid(self.Owner) then return end -- RMH
 if ( self:Clip1() >= 1 ) then
 		self:TakePrimaryAmmo(1)
 		self.Owner:MuzzleFlash()
+		self.Owner:SetAnimation(PLAYER_ATTACK1) -- RMH: third-person firing pose
 		self.Weapon:SetNextPrimaryFire( CurTime() + 0.08 )
 		if (SERVER) then
 			local trace = self.Owner:GetEyeTrace()
@@ -175,8 +177,9 @@ if ( self:Clip1() >= 1 ) then
 end
 
 function SWEP:Deploy()
-	self.Weapon:SendWeaponAnim(ACT_VM_DRAW)
-	if (SERVER) then
+	-- RMH: v_m2 only has an idle sequence; ACT_VM_DRAW does not exist in it and played nothing
+	self.Weapon:SendWeaponAnim(ACT_VM_IDLE)
+	if (SERVER and IsValid(self.Owner)) then
 		self.Owner:EmitSound( "ambient/machines/keyboard2_clicks.wav", 42, 100 )
 	end
 	return true

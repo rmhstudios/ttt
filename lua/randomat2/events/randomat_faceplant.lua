@@ -106,6 +106,7 @@ local function unragdollPlayer(v)
 
     v:SetCredits(v.spawnInfo.credits)
     v:SetModel(v.spawnInfo.model)
+    v:SetupHands() -- RMH: match the first-person hands to the restored playermodel
     v:SetPlayerColor(v.spawnInfo.playerColor)
 
     for i, j in pairs(v.spawnInfo.equipment) do

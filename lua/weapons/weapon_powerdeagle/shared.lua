@@ -36,7 +36,9 @@ SWEP.Secondary.DefaultClip = -1
 --- Model settings ---
 SWEP.HoldType = "pistol"
 
-SWEP.UseHands = true
+-- RMH: v_powerdeagle has the CS:S hands baked in (not rigged for player hands); UseHands added a second,
+-- floating pair. It is a left-handed CS-style model, hence the flip.
+SWEP.UseHands = false
 SWEP.ViewModelFlip = true
 SWEP.ViewModelFOV = 72
 SWEP.ViewModel = Model("models/weapons/zaratusa/powerdeagle/v_powerdeagle.mdl")

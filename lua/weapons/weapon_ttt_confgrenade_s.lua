@@ -36,10 +36,12 @@ SWEP.Spawnable = false
 
 SWEP.AutoSpawnable      = false
 
+-- RMH: was the CS:S v_eq_fraggrenade (baked CS hands) with UseHands on -> two pairs of hands.
+-- c_eq_fraggrenade is the same grenade rigged for the player's hands (right-handed, no flip).
 SWEP.UseHands			= true
-SWEP.ViewModelFlip		= true
-SWEP.ViewModelFOV		= 70
-SWEP.ViewModel			= "models/weapons/v_eq_fraggrenade.mdl"
+SWEP.ViewModelFlip		= false
+SWEP.ViewModelFOV		= 54
+SWEP.ViewModel			= "models/weapons/cstrike/c_eq_fraggrenade.mdl"
 SWEP.WorldModel			= "models/weapons/w_eq_fraggrenade.mdl"
 SWEP.ShowViewModel = true
 SWEP.ShowWorldModel = true
