@@ -155,6 +155,7 @@ function SWEP:PrimaryAttack()
 			RMHTTT.Sound.PlayMusic(SONG, {id = "slowmogun_song", toggle = "rmh_snd_weapon_music"})
 		else
 			slowmogun_sound = ReadSound(SONG)
+			if slowmogun_sound then slowmogun_sound:Play() end
 		end
 	end
 	if (SERVER) then
