@@ -11,6 +11,7 @@ Maps and gun packs are **not** included, so you can keep adding your own to each
 | File | What it is |
 |---|---|
 | `rmh_ttt.gma` | **The addon to upload to the Workshop** (as Unlisted, see below). It holds the Lua, models, materials and sounds of every merged addon plus RMH TTT's own work. |
+| `rmh_ttt_gma.zip` | `rmh_ttt.gma` compressed for download. Unzip it to get the `.gma`. |
 | `rmh_ttt_icon.jpg` | Workshop icon for RMH TTT (512 × 512). |
 | `rmh_ttt_workshop_description.txt` | Workshop description with features and full credits, ready to paste. |
 | `rmh_ttt.zip` | The same addon as a folder, for a server that installs it by hand instead of through the Workshop. |
