@@ -1,0 +1,120 @@
+[h1]RMH TTT[/h1]
+One addon that bundles our TTT server's mods: Town of Terror roles, about 55 traitor and detective items, Randomat, MapVote, Death Panel, HUD and quality-of-life addons. All of it has been bug-fixed, rebalanced and given a new interface.
+
+[b]This is an unlisted pack for our own servers.[/b] Every merged addon is credited below. The original code, models, materials and sounds belong to their authors.
+
+[h2]What's new[/h2]
+[list]
+[*][b]14 new roles[/b] inspired by Town of Salem, Among Us and the TTT2 / Custom Roles community: Hypnotist, Impostor, Vampire, Janitor, Medic, Sheriff, Veteran, Mercenary, Tracker, Glitch, Executioner, Swapper, Amnesiac and Arsonist.
+[*][b]New interface[/b] for the HUD, shop, scoreboard, round report, map vote and death panel. Themes, accent colour, scale, opacity and fonts can all be changed: type [b]!rmh[/b] in chat.
+[*][b]Shop fixes:[/b] every item is listed, the window can be resized and searched, and bought weapons no longer pull themselves out.
+[*][b]Weapon fixes:[/b] the RPG comes with ammo, Spartan Kick has limited uses, stock limits work, and Randomat events no longer break bought weapons.
+[*][b]Balance[/b] closer to modern TTT servers, adjustable by server owners.
+[*][b]RMH Sprint[/b] replaces TTT Sprint.
+[/list]
+
+Maps and gun packs are not included.
+
+[h2]Server owners[/h2]
+Add this item to your server's collection and remove the originals it replaces. Server owners can find details in the README that comes with the pack.
+
+[h2]Credits[/h2]
+RMH TTT is built from these 93 Workshop addons. Thank you to all of their authors. Workshop ids are in brackets; you can also open each page from [b]!rmh > Credits[/b] in game.
+[list]
+[*][Gamemode: TTT] Detective Portal Gun - RustyPrime (409155327)
+[*][Gamemode: TTT] Traitor Harpoon - RustyPrime (456189236)
+[*][TTT/2] Blue Bull - Hagen (653258161)
+[*][TTT/2] M4 SLAM (Tripmine + Remote C4) - Zaratusa (254177306)
+[*][TTT/2] Prop Disguiser Improved - Perwex (2127939503)
+[*][TTT/2] Traitor AWP (Unsilenced) - Zaratusa (253736514)
+[*][TTT/2] Traitor Silenced M4A1 (CS:S) - Zaratusa (253737867)
+[*][TTT/2|Sandbox] Golden Deagle V1 - Zaratusa (253737047)
+[*][TTT/Sandbox] Riotshield - JKirO (378992622)
+[*][TTT/Sandbox] SlowMotion Gun - kuma7 (761896763)
+[*][TTT/SB] Fortnite Building Tool - LeBroomer (1433010063)
+[*][TTT/TTT2] Paper Plane - Fuchsro (2150978792)
+[*][TTT] Blue Firework - Puschel (1421303070)
+[*][TTT] Clutterbomb - Corvatile (3041239513)
+[*][TTT] Deadtector - Corvatile (3528212299)
+[*][TTT] Death Panel - Custom Roles Compatible - The Stig (2609895340)
+[*][TTT] DNA Scanner Model Override - Corvatile (3002684067)
+[*][TTT] Extra Randomats for TTT Custom Roles - Corvatile (2978533262)
+[*][TTT] Floor Weapons Spawner - The Stig (2592321966)
+[*][TTT] Genji's Katana - Xopez (738815378)
+[*][TTT] Lift Grenade - Corvatile (2958417945)
+[*][TTT] M2 Flamethrower - Munkey (531557904)
+[*][TTT] Melon Launcher - Andre | Daywalker (356664308)
+[*][TTT] Painkillers - Corvatile (2990355083)
+[*][TTT] Satchel Charge - Corvatile (2953764767)
+[*][TTT] Seekgull in a Can - Corvatile (3592849639)
+[*][TTT] Slot Removal for Bought Weapons - The Stig (2451418207)
+[*][TTT] The T-Suitcase - Fuchsro (896084374)
+[*][TTT] Weapon Quick-Swap - ValsdalV (2752458427)
+[*][TTT] Weapon Spawn Ratio Mod - Corvatile (2990353959)
+[*][TTT] Weapon Stats Changer - The Stig (3007222612)
+[*][TTT] Zap Grenade - Corvatile (3014979716)
+[*]Blink for TTT/TTT2 - Minty (802015788)
+[*]Clientside Hitreg - wget (2977785840)
+[*]Crouch to Unstuck - The Stig (2617255354)
+[*]Destructible Doors for Gmod! - Exho (290961117)
+[*]Dink's TTT - Boogie Bomb - chibill (2895389104)
+[*]Fps Booster - SubZero (1169579845)
+[*]Gmod Legs 3 - Val (112806637)
+[*]Grenade  Trajectories - chibill (2849980147)
+[*]Grenade Indicators for TTT - Raf (2926866690)
+[*]Gun Stats for TTT and DarkRP - boxama (300375321)
+[*]Health Regeneration - Jordan (183701075)
+[*]Hit Numbers - ief～☆ (110871780)
+[*]Jenssons (Sandbox\TTT) Mimic Spawner (T Weapon) - Jenssons (1092624255)
+[*]Jenssons TTT BeeNade - Jenssons (913310851)
+[*]Lumiens TTT MapVote - Lumien (1891778739)
+[*]Misc TTT tweaks and fixes - wget (2797209031)
+[*]Player Bullet Damage Scale - Corvatile (3265316272)
+[*]Round Alert - garnet universe (1131903966)
+[*]Sandbox/TTT Blood Pools - Yakubian Tricknologist (2073051145)
+[*]Spectate-only Mode Alert - The Stig (2932228350)
+[*]Spectator Flashlight - The Stig (2960355909)
+[*]Super Discombobulator (TTT) - Ikkou@:) (481692085)
+[*]TF2-style damage direction indicators - wget (2792071250)
+[*]Town Of Terror - More roles for TTT (The Original Custom Roles mod for TTT) - Jenssons (1092556189)
+[*]TTT - Cloaking Device - Lykrast (278890424)
+[*]TTT - Door Locker - Exho (290945941)
+[*]TTT - Headcrab Launcher - JuicyGibs (911182038)
+[*]TTT - Minifier - Lykrast (284419411)
+[*]TTT Banana Bomb - GHXX (654570222)
+[*]TTT Base Grenade Update - Elan Sleazebaggano (2036561862)
+[*]TTT Bomb Station - BocciardoLight (712675840)
+[*]TTT Brain Parasite Gun - BocciardoLight (922918818)
+[*]TTT Cannibalism (fixed shop-icon) - KingBubz (1084813815)
+[*]TTT Cassidy (McCree) Peacekeeper (Its High Noon) - Hagen (788891000)
+[*]TTT Chicken - BocciardoLight (922334896)
+[*]TTT Dead Ringer - Hagen (810154456)
+[*]TTT DeathFaker - jayjayjay1 (236217898)
+[*]TTT Detective Model - Peter (305338718)
+[*]TTT DNA Scanner Tweaks - draught (2973711390)
+[*]TTT Eagleflight - marcel (1326870555)
+[*]TTT Explosive Corpse - BocciardoLight (922459145)
+[*]TTT Flashbang (also for Detective) - Keksgesicht (899596699)
+[*]TTT Glowing Traitors - kuma7 (690007939)
+[*]TTT Grav Nade - ForgetfulCat (422193735)
+[*]TTT Homerun Bat - Hagen (648957314)
+[*]TTT Kamehameha Weapon - Lord Hamster (1599710095)
+[*]TTT Pre-Round Sabotage Info - draught (2974754896)
+[*]TTT Randomat 2.0 for Custom Roles for TTT - Malivil (2055805086)
+[*]TTT Simplified Shop Icons - Nick (2913571096)
+[*]TTT Space and Time-Manipulator - Hagen (671603913)
+[*]TTT SpartanKick - Porter (282584080)
+[*]TTT Traitorfier - DatLycan (1341745907)
+[*]TTT Trigger Finger Chip - Koray (851715300)
+[*]TTT Tweaks and Fixes - The Stig (3101810034)
+[*]TTT WEAPON RPG-7 - PolyShark (296069621)
+[*]TTT Weeping Angel SWEP - DatLycan (1346794275)
+[*]TTT: Lootable Props - Chance for items to drop when breaking crates - Syntaxator (654149429)
+[*]ttt_broken_hand_fix - Ayu (1629273484)
+[*]ttt_cigarette - marlboro (1517464837)
+[*]ttt_Taser (For Traitors) - darthmorf (654767702)
+[*]Viewmodel Stains - Krede (1786804187)
+[/list]
+Garry's Mod and Trouble in Terrorist Town by Facepunch / Bad King Urgrain. The RMH role code, role icons and RMH Sprint are original work.
+
+If you are one of these authors and would like your work removed, please leave a comment and it will be taken out.
