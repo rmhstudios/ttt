@@ -19,7 +19,7 @@ local function CheckAndPop(ply, weap, magnitude, can_fire, ammoTbl, ammoFn)
         explode:Spawn()
         explode:SetKeyValue("iMagnitude", magnitude)
         explode:Fire("Explode", 0,0)
-        explode:EmitSound("ambient/explosions/explode_4.wav", 400, 400)
+        explode:EmitSound("ambient/explosions/explode_4.wav", 140, 100) -- RMH: was level 400 / pitch 400 (map-wide, squeaky)
     end
 end
 

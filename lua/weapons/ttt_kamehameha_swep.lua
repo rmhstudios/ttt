@@ -110,9 +110,12 @@ function SWEP:PrimaryAttack()
 	if CLIENT then return end
 
 	self.RMH_Charging = true
-	for _, v in player.Iterator() do
-		v:ConCommand( "play weapons/shoot/kamehame.wav\n" )
-	end
+	-- RMH: the shouts were played to every player as a non-positional UI sound ("play" concommand); they
+	-- now come from the shooter, loud enough to carry far. Emitted outside prediction (next tick) so the
+	-- shooter hears it too.
+	timer.Simple( 0, function()
+		if IsValid(ply) then ply:EmitSound( "weapons/shoot/kamehame.wav", 110, 100, 1, CHAN_VOICE ) end
+	end )
 
 	local idx = self:EntIndex()
 	local beamName = "RMH_KameBeam_" .. idx
@@ -129,9 +132,8 @@ function SWEP:PrimaryAttack()
 	timer.Create( chargeName, 3.4, 1, function()
 		if not IsValid(self) or not IsValid(ply) or not ply:Alive() or self.Owner ~= ply then return end
 		ply:Freeze(true)
-		for _, v in player.Iterator() do
-			v:ConCommand( "play weapons/shoot/ha.wav\n" )
-		end
+		ply:EmitSound( "weapons/shoot/ha.wav", 110, 100, 1, CHAN_VOICE ) -- RMH: see above
+		local tick = 0
 		timer.Create( beamName, 0.010, 50, function()
 			if not IsValid(self) or not IsValid(ply) or not ply:Alive() then
 				timer.Remove(beamName)
@@ -165,7 +167,10 @@ function SWEP:PrimaryAttack()
 			--
 			util.Effect( "beampact", effects )
 			util.BlastDamage(self, ply, trace.HitPos, 200, 170)
-			sound.Play("weapons/explosion/dbzexplosion.wav", trace.HitPos,180)
+			-- RMH: was a 4 s explosion at sound level 180 (map-wide) on every one of the 50 ticks (50 copies
+			-- stacked in half a second); now every 10th tick at gunfire level
+			tick = tick + 1
+			if tick % 10 == 1 then sound.Play("weapons/explosion/dbzexplosion.wav", trace.HitPos, 140) end
 		end)
 	end)
 end

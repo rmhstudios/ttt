@@ -300,7 +300,7 @@ function SWEP:Think()
 					if entsize > 45 then return end
 					if !IsValid( self.HoldenProp ) and tr.Entity:GetMoveType() != 2 then
 						if !self:PickupProp( tr.Entity ) then
-							self:EmitSound( 'player/object_use_failure_01.wav' )
+							self:EmitSound( 'weapons/physcannon/physcannon_dryfire.wav' ) -- RMH: Portal 2 sound isn't shipped
 							self:SendWeaponAnim( ACT_VM_DRYFIRE )
 						end
 					end

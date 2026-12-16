@@ -73,9 +73,20 @@ sound.Add({
 	sound = "weapons/kuma96/slowmogun/slowshot.mp3"
 })
 
+local SONG = "weapons/kuma96/slowmogun/slowsong.mp3"
+
+-- RMH: the song is music: the server asks every client to play it through the RMH sound helper (Music
+-- volume, rmh_snd_weapon_music). It used to be started by the server for everyone AND by the shooter's
+-- client, so the shooter heard it twice.
+local function StopSong()
+	if SERVER and RMHTTT and RMHTTT.Sound and RMHTTT.Sound.StopMusic then RMHTTT.Sound.StopMusic("slowmogun_song") end
+end
+
 hook.Add("TTTEndRound", "StopSlowmogunSong", function()
 	-- RMH: don't let the post-round run in slow motion if the round ended during the effect
 	if SERVER and game.GetTimeScale() ~= 1 then game.SetTimeScale(1) end
+	StopSong() -- RMH
+	slowmogun_playingsong = false -- RMH: was only reset when the old song object existed
 	if slowmogun_sound == nil then return end
 	if CLIENT then
 		if slowmogun_mblur == true then
@@ -126,6 +137,7 @@ function SWEP:TurnOFFEffects(t)
 			end
 		end
 		if slowmogun_sound then slowmogun_sound:Stop() end -- RMH: CreateSound can fail (nil)
+		StopSong() -- RMH
 		slowmogun_playingsong = false
 	end)
 end
@@ -134,8 +146,13 @@ function SWEP:PrimaryAttack()
 	if (!self:CanPrimaryAttack()) then return end
 	self:EmitSound("slowshot")
 	slowmogun_playingsong = true
-	slowmogun_sound = ReadSound("weapons/kuma96/slowmogun/slowsong.mp3")
-	if slowmogun_sound then slowmogun_sound:Play() end -- RMH: guard
+	if SERVER then -- RMH: see StopSong
+		if RMHTTT and RMHTTT.Sound and RMHTTT.Sound.PlayMusic then
+			RMHTTT.Sound.PlayMusic(SONG, {id = "slowmogun_song", toggle = "rmh_snd_weapon_music"})
+		else
+			slowmogun_sound = ReadSound(SONG)
+		end
+	end
 	if (SERVER) then
 		game.SetTimeScale(slowmogun_timescale)
 		AdjustTimeScale(slowmogun_duration, 1)

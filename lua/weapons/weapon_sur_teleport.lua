@@ -62,7 +62,7 @@ function SWEP:PrimaryAttack()
 
 	if SERVER then
 		self:TeleportRecall()
-	else
+	elseif IsFirstTimePredicted() then -- RMH: predicted code; played again on every re-prediction
 		surface.PlaySound("buttons/combine_button7.wav")
 	end
 end
@@ -72,7 +72,7 @@ function SWEP:SecondaryAttack()
 
 	if SERVER then
 		self:TeleportStore()
-	else
+	elseif IsFirstTimePredicted() then -- RMH
 		surface.PlaySound("ui/buttonrollover.wav")
 	end
 end

@@ -67,6 +67,7 @@ end
     self:AddHook("DoPlayerDeath", function(ply)
         if ply.soundPlaying then
             ply:StopSound("physics\\metal\\metal_box_scrape_rough_loop1.wav")
+            ply.soundPlaying = false -- RMH
         end
     end)
 
@@ -113,6 +114,7 @@ function EVENT:End()
     -- Stop Sound
     for i, ply in ipairs(self:GetPlayers()) do
         ply:StopSound("physics\\metal\\metal_box_scrape_rough_loop1.wav")
+        ply.soundPlaying = false -- RMH: left true, the scrape never started again the next time the event ran
     end
 
 

@@ -68,7 +68,7 @@ local function DetonatePlayer(owner, ply)
             explode:Spawn()
             explode:SetKeyValue("iMagnitude", "230")
             explode:Fire("Explode", 0, 0)
-            explode:EmitSound("ambient/explosions/explode_4.wav", 400, 400)
+            explode:EmitSound("ambient/explosions/explode_4.wav", 140, 100) -- RMH: was level 400 / pitch 400 (map-wide, squeaky)
         end
     end
 

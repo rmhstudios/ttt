@@ -111,7 +111,9 @@ net.Receive( 'PORTALGUN_PICKUP_PROP', function()
 		if self.PickupSound then
 			self.PickupSound:Stop()
 			self.PickupSound = nil
-			EmitSound( Sound( 'player/object_use_stop_01.wav' ), self:GetPos(), 1, CHAN_AUTO, 0.4, 100, 0, 100 )
+			-- RMH: the Portal 2 object_use_* sounds aren't shipped; HL2 gravity gun sounds instead. The entity
+			-- argument was 1 (= the first player), now the gun itself
+			EmitSound( Sound( 'weapons/physcannon/physcannon_drop.wav' ), self:GetPos(), self:EntIndex(), CHAN_AUTO, 0.4, 75, 0, 100 )
 		end
 		if IsValid( self.ViewModelOverride ) then
 			self.ViewModelOverride:Remove()
@@ -120,7 +122,7 @@ net.Receive( 'PORTALGUN_PICKUP_PROP', function()
 	else
 		--Pick it up.
 		if !self.PickupSound and CLIENT then
-			self.PickupSound = CreateSound( self, 'player/object_use_lp_01.wav' )
+			self.PickupSound = CreateSound( self, 'weapons/physcannon/hold_loop.wav' ) -- RMH: see above
 			self.PickupSound:Play()
 			self.PickupSound:ChangeVolume( 0.5, 0 )
 		end
@@ -650,14 +652,16 @@ function SWEP:Holster()
 	if IsValid(self.ViewModelOverride) then self.ViewModelOverride:Remove() end
 	self.ViewModelOverride = nil
 
+	-- RMH: stop the carry loop even when there is no owner/viewmodel any more (dropped, owner died)
+	if self.PickupSound then
+		self.PickupSound:Stop()
+		self.PickupSound = nil
+	end
+
 	if IsValid(self.Owner) then
 		local vm = self.Owner:GetViewModel()
 		if IsValid(vm) then
 			self:ResetBonePositions(vm)
-			if self.PickupSound then
-				self.PickupSound:Stop()
-				self.PickupSound = nil
-			end
 		end
 	end
 

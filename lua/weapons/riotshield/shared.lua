@@ -359,7 +359,7 @@ function shieldDMGReduct(target,dmginfo)
 					-- RMH: "holstered" is not a weapon class; TTT's holster is weapon_ttt_unarmed
 					target:SelectWeapon(TTT and "weapon_ttt_unarmed" or "holstered")
 					target:SetNWFloat("durability", maxdurability)
-					target:EmitSound(impactsounds[math.floor(math.Rand(8,10.99))],4,0.5)
+					target:EmitSound(impactsounds[math.floor(math.Rand(8,10.99))], 75, 100) -- RMH: was level 4 / pitch 0.5 (inaudible)
 				end
 			end
 			dmginfo:SetDamage(0)
@@ -422,7 +422,6 @@ function SWEP:Initialize()
 	util.PrecacheSound(Sound("physics/glass/glass_impact_hard1.wav"))
 	util.PrecacheSound(Sound("physics/glass/glass_impact_hard2.wav"))
 	util.PrecacheSound(Sound("physics/glass/glass_impact_hard3.wav"))
-	util.PrecacheSound(Sound("physics/glass/glass_impact_hard4.wav"))
 	util.PrecacheSound(Sound("physics/glass/glass_impact_soft1.wav"))
 	util.PrecacheSound(Sound("physics/glass/glass_impact_soft2.wav"))
 	util.PrecacheSound(Sound("physics/glass/glass_impact_soft3.wav"))

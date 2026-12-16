@@ -184,11 +184,11 @@ end
 function ENT:PlaySetSound()
 	local material = self.Material
 	if(material == FORTNITE_WOOD) then
-		self:EmitSound("physics/plaster/ceiling_tile_impact_hard1.wav",150, 100, 1.0)
+		self:EmitSound("physics/plaster/ceiling_tile_impact_hard1.wav",80, 100, 1.0) -- RMH: was level 150 (map-wide)
 	elseif(material == FORTNITE_STONE) then
-		self:EmitSound("physics/plaster/ceiling_tile_impact_hard1.wav",150, 100, 1.0)
+		self:EmitSound("physics/plaster/ceiling_tile_impact_hard1.wav",80, 100, 1.0) -- RMH: was level 150 (map-wide)
 	elseif(material == FORTNITE_METAL) then
-		self:EmitSound("physics/plaster/ceiling_tile_impact_hard1.wav",150, 100, 1.0)
+		self:EmitSound("physics/plaster/ceiling_tile_impact_hard1.wav",80, 100, 1.0) -- RMH: was level 150 (map-wide)
 	end
 end
 
