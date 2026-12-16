@@ -258,10 +258,13 @@ function STUNGUN.Electrolute( ply, pushdir )
 	ply.tazeismuted = true
 	
 	local id = ply:UserID()
-	timer.Create("Unelectrolute"..id, STUNGUN.ParalyzedTime, 1, function()
+	-- RMH balance: durations from rmh_stungun_paralyze / rmh_stungun_mute when available (see config.lua)
+	local paralyze = STUNGUN.RMH_ParalyzeCV and STUNGUN.RMH_ParalyzeCV:GetFloat() or STUNGUN.ParalyzedTime
+	local mute = STUNGUN.RMH_MuteCV and math.max(STUNGUN.RMH_MuteCV:GetFloat(), paralyze) or STUNGUN.MuteTime
+	timer.Create("Unelectrolute"..id, paralyze, 1, function()
 		if IsValid(ply) then STUNGUN.Unelectrolute( ply ) end
 	end)
-	timer.Create("tazeUngag"..id, STUNGUN.MuteTime, 1, function()
+	timer.Create("tazeUngag"..id, mute, 1, function()
 		if IsValid(ply) then STUNGUN.UnMute( ply ) end
 	end)
 	

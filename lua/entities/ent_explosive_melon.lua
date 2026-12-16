@@ -4,6 +4,12 @@ ENT.Type = "anim"
 ENT.Base = "base_anim"
 ENT.Spawnable = false
 
+-- RMH balance: blast was 120 dmg / r150 (lethal only within ~25 units of the impact), so the 1-credit,
+-- single-shot launcher rarely killed anyone. Now a reliable single kill with some splash.
+local RMH_CVar = (RMHTTT and RMHTTT.CVar) or function(n, d, h, mn, mx) return CreateConVar(n, tostring(d), {FCVAR_ARCHIVE, FCVAR_REPLICATED}, h, mn, mx) end
+local cv_dmg = RMH_CVar("rmh_melon_damage", 150, "Melon launcher blast damage at the centre (original 120)", 0, 1000)
+local cv_radius = RMH_CVar("rmh_melon_radius", 250, "Melon launcher blast radius (original 150)", 0, 1000)
+
 -- RMH: removed Material() of a .mdl path and per-frame vector/angle math whose results were unused
 function ENT:Draw()
 	self:DrawModel()
@@ -45,7 +51,7 @@ function ENT:PhysicsCollide( data, physobj )
 	ent:SetKeyValue( "iMagnitude", "0" )
 	ent:Fire( "Explode", 0, 0 )
 	
-	util.BlastDamage( self, IsValid(owner) and owner or self, self:GetPos(), 150, 120 )
+	util.BlastDamage( self, IsValid(owner) and owner or self, self:GetPos(), cv_radius:GetFloat(), cv_dmg:GetFloat() ) -- RMH: was r150 / 120
 
 	self:Remove()
 	end)

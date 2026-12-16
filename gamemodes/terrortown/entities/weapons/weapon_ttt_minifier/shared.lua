@@ -46,12 +46,18 @@ SWEP.Primary.Automatic   = false
 SWEP.Primary.Ammo         = "none"
 SWEP.NoSights = true
 
+-- RMH balance: shrinking halved your health, which cancelled out the smaller hitbox and made the item a
+-- straight downgrade. The fraction of health kept is now a convar (default 75%).
+local RMH_CVar = (RMHTTT and RMHTTT.CVar) or function(n, d, h, mn, mx) return CreateConVar(n, tostring(d), {FCVAR_ARCHIVE, FCVAR_REPLICATED}, h, mn, mx) end
+local cv_hp = RMH_CVar("rmh_minifier_health", 0.75, "Fraction of health (and max health) kept while minified (original 0.5)", 0.1, 1)
+
 function SWEP:Minify()
     if not IsValid(self.Owner) then return end -- RMH
     self.Owner.RMH_Minified = true -- RMH: lets the round reset restore max health
+    self.RMH_HPFrac = cv_hp:GetFloat() -- RMH: remembered so UnMinify undoes exactly this
     self.Owner:SetModelScale( 0.5, 1 )
-    if SERVER then self.Owner:SetMaxHealth( 50 ) end --beevis said so
-    self.Owner:SetHealth( self.Owner:Health( ) * 0.5 )
+    if SERVER then self.Owner:SetMaxHealth( math.floor(100 * self.RMH_HPFrac) ) end --beevis said so (RMH: was 50)
+    self.Owner:SetHealth( math.max(1, math.floor(self.Owner:Health( ) * self.RMH_HPFrac)) ) -- RMH: was * 0.5
     self.Owner:SetGravity( 1.5 )
     self.minified = true
 end
@@ -61,7 +67,7 @@ function SWEP:UnMinify()
     self.Owner.RMH_Minified = nil
     self.Owner:SetModelScale( 1, 1 )
     if SERVER then self.Owner:SetMaxHealth( 100 ) end --beevis said so
-    self.Owner:SetHealth( self.Owner:Health( ) * 2 )
+    self.Owner:SetHealth( math.ceil(self.Owner:Health( ) / (self.RMH_HPFrac or 0.5)) ) -- RMH: was * 2
     self.Owner:SetGravity( 1 )
     self.minified = false
 end

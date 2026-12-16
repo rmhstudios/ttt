@@ -200,11 +200,16 @@ function SWEP:Holster() -- Kills idle function timer to stop it from malfunction
 	return true
 end
 
+-- RMH balance: spare rockets given on purchase (the tube itself is loaded). The author's 3 rockets were 3
+-- possible group kills for 1 credit; the default is now 1 spare = 2 rockets.
+local RMH_CVar = (RMHTTT and RMHTTT.CVar) or function(n, d, h, mn, mx) return CreateConVar(n, tostring(d), {FCVAR_ARCHIVE, FCVAR_REPLICATED}, h, mn, mx) end
+local cv_spare = RMH_CVar("rmh_rpg_spare_rockets", 1, "Spare RPG rockets given with a bought RPG (the tube is also loaded)", 0, 10)
+
 function SWEP:WasBought(rpg_buyer) -- Adds primary ammo. Names the player who bought the weapon 'rpg_buyer'.
    if IsValid(rpg_buyer) then
-      -- RMH: the tube is now loaded on purchase (DefaultClip 1), so give 2 spare instead of 3
-      -- to keep the author's total of 3 rockets.
-      rpg_buyer:GiveAmmo( 2, "RPG_Round", false )
+      -- RMH: the tube is now loaded on purchase (DefaultClip 1); spare rockets come from rmh_rpg_spare_rockets
+      local spare = cv_spare:GetInt()
+      if spare > 0 then rpg_buyer:GiveAmmo( spare, "RPG_Round", false ) end
 	  if IsValid(self) then self:SetNextPrimaryFire(0) end -- RMH: guard (some addons call this on the stored table)
    end
 end
