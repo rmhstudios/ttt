@@ -1,0 +1,413 @@
+# RMH TTT
+
+One server addon that replaces almost everything in the "TTT Mods" collection: Town of Terror roles, about 55 shop weapons and items, Randomat, MapVote, Death Panel, HUD and quality-of-life addons. Every bug we found is fixed, there are 14 new roles, the whole interface has a new look you can customise, and balance is closer to modern TTT servers.
+
+Maps and gun packs are **not** included, so you can keep adding your own to each server.
+
+---
+
+## Files
+
+| File | What it is |
+|---|---|
+| `rmh_ttt.zip` | **The server addon, ready to install.** Unzip it into `garrysmod/addons/`. Server only; do **not** upload it (see "Licensing"). |
+| `rmh_ttt.gma` | The same addon as a GMA, for keeping or unpacking with `gmad extract`. Dedicated servers don't load loose `.gma` files from `addons/`, so use the zip to install. |
+| `rmh_ttt_icon.jpg` | Icon for RMH TTT. |
+| `rmh_ttt_content.gma` + `rmh_ttt_content_icon.jpg` | **Optional.** Only assets made for RMH TTT (the 14 role icons). You may upload this to the Workshop. |
+| `rmh_sprint.gma` | RMH Sprint on its own. Not needed with RMH TTT, which already includes it. |
+
+---
+
+## Install on a server
+
+1. **Stop the server.**
+2. **Edit your Workshop collection.** Your server mounts every item in its `host_workshop_collection`, and RMH TTT already contains most of them. If both are loaded, the old copies run alongside RMH TTT and bring the old bugs back.
+   - Remove every item under "Remove from your server collection" below. That includes Town of Terror, Randomat, the shop weapons, TTT Sprint and so on.
+   - Keep the maps, gun packs and model packs.
+   - The easiest way is to make a new collection with only the "keep" items and point `host_workshop_collection` at it.
+3. **Install RMH TTT.** Unzip `rmh_ttt.zip` into `garrysmod/addons/`, so that you end up with `garrysmod/addons/rmh_ttt/addon.json`. Don't put `rmh_ttt.gma` itself in `addons/`: dedicated servers ignore loose `.gma` files there. If you only have the GMA, unpack it with `gmad extract -file rmh_ttt.gma -out garrysmod/addons/rmh_ttt`.
+4. **Start the server.** On first start the console prints, among other lines:
+   ```
+   [RMH TTT] balance applied to 14 weapons
+   [RMH TTT] sending 44 RMH TTT content files directly (...)
+   ```
+5. **Players need to do nothing.** When they join, they download:
+   - the models and sounds of the merged addons, straight from the original Workshop items (convar `rmh_workshop_downloads 1`);
+   - the RMH role icons, from the server.
+   They never run the Lua in those items; only RMH TTT's fixed Lua runs.
+
+### Optional: send the role icons through the Workshop
+
+Joining is faster if the icons come from the Workshop instead of your server:
+
+1. Upload `rmh_ttt_content.gma` with `gmpublish`, using `rmh_ttt_content_icon.jpg` as the icon:
+   ```bash
+   gmpublish create -addon rmh_ttt_content.gma -icon rmh_ttt_content_icon.jpg
+   ```
+2. Put `rmh_content_workshop_id <the new id>` in `server.cfg`.
+
+---
+
+## Workshop collection changes
+
+### Keep in your server collection (38 items)
+
+Maps, gun packs and model packs. RMH TTT does not include these.
+
+**Maps and map content (24)**
+
+- `118937144` ?
+- `2713425690` Improved Default Cubemap
+- `1891627479` Lumiens TTT Map Icons
+- `222395174` TTT Map Pack 1
+- `222395980` TTT Map Pack 2
+- `222395984` TTT Map Pack 3
+- `1293781407` TTT_Waterworld_Remastered_2020
+- `3059137680` [TTT] 76 Map Icons
+- `2891516928` [TTT] Hellcrane
+- `2264726050` ttt_AUskeld
+- `281454209` ttt_Clue_se
+- `3415635566` ttt_diescraper
+- `145316417` ttt_fastfood_a6
+- `844465044` ttt_fearmansion
+- `147635981` ttt_forest
+- `295897079` ttt_lego
+- `159321088` ttt_minecraft_b5
+- `186842624` ttt_minecraftcity_v4
+- `1219185412` ttt_pelicantown
+- `108034193` ttt_richland
+- `534491717` ttt_rooftops_2016
+- `253328815` ttt_skyscraper
+- `2040439222` ttt_terrortown_smaller
+- `2217754806` ttt_tokyodistrict
+
+**Gun packs (12)**
+
+- `609125395` TTT A-3000 Pistol
+- `253647726` TTT M9K Assault Rifles
+- `254364811` TTT M9K Heavy Weapons
+- `257522321` TTT M9K Small Arms
+- `716631815` TTT M9K Weapons
+- `166184041` TTT Weapon - Heckler & Koch XM8
+- `194965598` TTT Weapon Collection
+- `243597513` [Gamemode: TTT] Mini Uzi
+- `2954180826` [TTT] BAR 1918
+- `3573096208` [TTT] Classic Weapons Remade
+- `2903604575` [TTT] R8 Revolver
+- `2954180391` [TTT] Tommy Gun
+
+**Model packs (2)**
+
+- `875909371` CSGO HQ c_arms V3
+- `1290527288` Fortnite - Player Structures
+
+### Remove from your server collection (93 items)
+
+RMH TTT contains these. Players still download their models and sounds automatically, because RMH TTT tells the server to send the original Workshop items (`rmh_workshop_downloads 1`), so you don't need them in the collection.
+
+- `409155327` [Gamemode: TTT] Detective Portal Gun
+- `456189236` [Gamemode: TTT] Traitor Harpoon
+- `653258161` [TTT/2] Blue Bull
+- `254177306` [TTT/2] M4 SLAM (Tripmine + Remote C4)
+- `2127939503` [TTT/2] Prop Disguiser Improved
+- `253736514` [TTT/2] Traitor AWP (Unsilenced)
+- `253737867` [TTT/2] Traitor Silenced M4A1 (CS:S)
+- `253737047` [TTT/2|Sandbox] Golden Deagle V1
+- `378992622` [TTT/Sandbox] Riotshield
+- `761896763` [TTT/Sandbox] SlowMotion Gun
+- `1433010063` [TTT/SB] Fortnite Building Tool
+- `2150978792` [TTT/TTT2] Paper Plane
+- `1421303070` [TTT] Blue Firework
+- `3041239513` [TTT] Clutterbomb
+- `3528212299` [TTT] Deadtector
+- `2609895340` [TTT] Death Panel - Custom Roles Compatible
+- `3002684067` [TTT] DNA Scanner Model Override
+- `2978533262` [TTT] Extra Randomats for TTT Custom Roles
+- `2592321966` [TTT] Floor Weapons Spawner
+- `738815378` [TTT] Genji's Katana
+- `2958417945` [TTT] Lift Grenade
+- `531557904` [TTT] M2 Flamethrower
+- `356664308` [TTT] Melon Launcher
+- `2990355083` [TTT] Painkillers
+- `2953764767` [TTT] Satchel Charge
+- `3592849639` [TTT] Seekgull in a Can
+- `2451418207` [TTT] Slot Removal for Bought Weapons
+- `896084374` [TTT] The T-Suitcase
+- `2752458427` [TTT] Weapon Quick-Swap
+- `2990353959` [TTT] Weapon Spawn Ratio Mod
+- `3007222612` [TTT] Weapon Stats Changer
+- `3014979716` [TTT] Zap Grenade
+- `802015788` Blink for TTT/TTT2
+- `2977785840` Clientside Hitreg
+- `2617255354` Crouch to Unstuck
+- `290961117` Destructible Doors for Gmod!
+- `2895389104` Dink's TTT - Boogie Bomb
+- `1169579845` Fps Booster
+- `112806637` Gmod Legs 3
+- `2849980147` Grenade  Trajectories
+- `2926866690` Grenade Indicators for TTT
+- `300375321` Gun Stats for TTT and DarkRP
+- `183701075` Health Regeneration
+- `110871780` Hit Numbers
+- `1092624255` Jenssons (Sandbox\TTT) Mimic Spawner (T Weapon)
+- `913310851` Jenssons TTT BeeNade
+- `1891778739` Lumiens TTT MapVote
+- `2797209031` Misc TTT tweaks and fixes
+- `3265316272` Player Bullet Damage Scale
+- `1131903966` Round Alert
+- `2073051145` Sandbox/TTT Blood Pools
+- `2932228350` Spectate-only Mode Alert
+- `2960355909` Spectator Flashlight
+- `481692085` Super Discombobulator (TTT)
+- `2792071250` TF2-style damage direction indicators
+- `1092556189` Town Of Terror - More roles for TTT (The Original Custom Roles mod for TTT)
+- `278890424` TTT - Cloaking Device
+- `290945941` TTT - Door Locker
+- `911182038` TTT - Headcrab Launcher
+- `284419411` TTT - Minifier
+- `654570222` TTT Banana Bomb
+- `2036561862` TTT Base Grenade Update
+- `712675840` TTT Bomb Station
+- `922918818` TTT Brain Parasite Gun
+- `1084813815` TTT Cannibalism (fixed shop-icon)
+- `788891000` TTT Cassidy (McCree) Peacekeeper (Its High Noon)
+- `922334896` TTT Chicken
+- `810154456` TTT Dead Ringer
+- `236217898` TTT DeathFaker
+- `305338718` TTT Detective Model
+- `2973711390` TTT DNA Scanner Tweaks
+- `1326870555` TTT Eagleflight
+- `922459145` TTT Explosive Corpse
+- `899596699` TTT Flashbang (also for Detective)
+- `690007939` TTT Glowing Traitors
+- `422193735` TTT Grav Nade
+- `648957314` TTT Homerun Bat
+- `1599710095` TTT Kamehameha Weapon
+- `2974754896` TTT Pre-Round Sabotage Info
+- `2055805086` TTT Randomat 2.0 for Custom Roles for TTT
+- `2913571096` TTT Simplified Shop Icons
+- `671603913` TTT Space and Time-Manipulator
+- `282584080` TTT SpartanKick
+- `1341745907` TTT Traitorfier
+- `851715300` TTT Trigger Finger Chip
+- `3101810034` TTT Tweaks and Fixes
+- `296069621` TTT WEAPON RPG-7
+- `1346794275` TTT Weeping Angel SWEP
+- `654149429` TTT: Lootable Props - Chance for items to drop when breaking crates
+- `1629273484` ttt_broken_hand_fix
+- `1517464837` ttt_cigarette
+- `654767702` ttt_Taser (For Traitors)
+- `1786804187` Viewmodel Stains
+
+### Replaced or duplicates, also remove (6 items)
+
+- `173955637` TTT Cannibalism — TTT Cannibalism - duplicate of the fixed-icon version
+- `310403737` TTT - Prop Disguiser — TTT Prop Disguiser - superseded by Prop Disguiser Improved
+- `662342819` TTT Randomat — TTT Randomat (v1) - superseded by Randomat 2.0 for Custom Roles
+- `933056549` TTT Sprint — TTT Sprint - replaced by RMH Sprint
+- `973145750` Addon Share — Addon Share - RMH TTT manages client downloads itself
+- `1406495040` TTT Randomat 2.0 — TTT Randomat 2.0 - superseded by Randomat 2.0 for Custom Roles
+
+---
+
+## For players
+
+- **`!rmh`** in chat (or `rmh_menu` in console, or the **RMH** tab in the F1 menu) opens the settings menu.
+  - **Interface** page: theme preset (midnight, slate, crimson, forest, paper), accent colour (follows your role colour by default), scale, opacity, corner radius, blur and font.
+  - **Shop** page: card size, close after buying, double-click to buy, Simplified Shop Icons, sorting, and whether buying a weapon switches to it.
+  - **Sprint** page: RMH Sprint key, HUD and theme options.
+- **Shop** (context menu key, C by default):
+  - The window is resizable and always lists every item.
+  - Search, categories, favourites (right-click) and sorting.
+  - Each item shows its price and whether you own it, can't afford it, have no free slot, or it's out of stock.
+- **Bought weapons no longer pull themselves out.** If you want the old behaviour, set `rmh_cl_buy_autoswitch 1`. `-1` (the default) follows the server.
+- **Veteran:** `bind <key> rmh_veteran_alert` triggers an alert without switching weapons.
+
+---
+
+## Roles
+
+Each role has the usual convars: `ttt_<role>_enabled`, `_min_players`, `_pct`, `_max`, `_israndom`, `_chance`, plus its own settings. Change them in the ToT config menu or in `server.cfg`.
+
+### New traitor roles (they can use traitor chat, and traitors see them as teammates)
+| Role | What it does |
+|---|---|
+| **Hypnotist** | Has a shop. Holding the Brain Brush on a body for 3 s revives that player as a Traitor. One use. |
+| **Impostor** | No shop. Silent knife that kills instantly from behind or on low-HP targets. Tablet that places vents for traitor-only teleporting. Sabotage: lights out (fog for innocents) or comms jam (blocks innocent voice chat, radio and radar). |
+| **Vampire** | Has a shop. Hold E on a body to drain it: +50 HP (max 150), takes the body's credits and removes the body. Bloodlust: starts losing HP after 2 minutes without feeding. |
+| **Janitor** | Has a shop. Hold E on a body to remove it along with its DNA. 3 charges per round. |
+
+### New innocent roles
+| Role | What it does |
+|---|---|
+| **Medic** | Medigun: heals with MOUSE1 from a pool that recharges. Holding MOUSE2 on a body revives it (once per round). |
+| **Sheriff** | One-shot revolver. Killing an evil player gives the bullet back. Shooting an innocent kills the Sheriff (configurable). |
+| **Veteran** | 2 alerts of 8 s each. While on alert all damage is blocked and sent back to the attacker. |
+| **Mercenary** | Can buy from both the traitor and detective shops (except the disguiser). |
+| **Tracker** | Sees everyone's footprints for 25 s. One dart that shows a player through walls for 20 s. |
+| **Glitch** | Looks like a traitor to the traitors. |
+
+### New neutral roles
+| Role | What it does |
+|---|---|
+| **Executioner** | Gets a random innocent as a target. Wins if someone else kills the target. If the target dies another way, the Executioner becomes a Jester or Innocent. |
+| **Swapper** | Can't deal damage. Whoever kills it swaps roles with it: the Swapper comes back with the killer's role and gear. |
+| **Amnesiac** | Takes the role of the first body it searches. |
+| **Arsonist** | Douses players with a fuel can, then sets everyone doused on fire at once. Wins alone. |
+
+The original Town of Terror roles (Survivalist, Jester, Phoenix, Serial Killer, Infected) are kept and fixed.
+
+### How many special roles per round
+Each role rolls its own chance, and on top of that there is a per-round cap for each side:
+
+| Convar | Default | Meaning |
+|---|---|---|
+| `rmh_roles_traitor_special_pct` | 0.5 | Share of traitors that can get a special traitor role |
+| `rmh_roles_innocent_special_pct` | 0.25 | Share of all players that can get a special innocent role |
+| `rmh_roles_neutral_pct` / `rmh_roles_neutral_max` | 0.1 / 2 | Neutral and killer roles |
+
+With 8 players that works out to about 3–4 special roles per round, and plain traitors and innocents still show up.
+
+---
+
+## Server settings (RMH convars)
+
+| Convar | Default | |
+|---|---|---|
+| `rmh_buy_autoswitch` | 0 | 1 = bought weapons are pulled out (old behaviour) |
+| `rmh_fix_autoswitch` | 1 | Stops TTT weapons from pulling themselves out when picked up or given |
+| `rmh_balance` | 1 | Applies the balance table below (0 = original values) |
+| `rmh_spartankick_uses` | 3 | Kicks per Spartan Kick (0 = unlimited) |
+| `rmh_katana_speed` | 1.3 | Move speed with Genji's katana (was 1.75) |
+| `rmh_workshop_downloads` | 1 | Players download the original Workshop items' models and sounds |
+| `rmh_content_workshop_id` | (empty) | Workshop id of your uploaded RMH TTT Content |
+| `tot_hud`, `tot_shop_skin`, ... `tot_default_skin` | rmh | Skin per UI part (`rmh` or `default`); also in `!rmh` → Skins (admins) |
+
+**Admins** (superadmin, or the CAMI privilege `RMHTTT.Configure`) can change server convars from the `!rmh` menu and the Health Regen menu. Only convars starting with `rmh_ ttt_ tot_ randomat_ ttt2_ healthregen_` can be changed this way.
+
+**Your own balance overrides:** create `garrysmod/data/rmhttt/balance.json`, for example:
+```json
+{ "weapon_ttt_awp": { "credits": 2, "LimitedStock": true }, "ttt_weapon_rpg": { "Primary": { "DefaultClip": 2 } } }
+```
+`rmh_balance_dump` prints the current values.
+
+---
+
+## Balance changes
+
+| Item | Change | Why |
+|---|---|---|
+| Peacekeeper, Slow-Mo Gun, Kamehameha, Weeping Angel | 2 credits | Can kill several players, or anyone, in one use |
+| M2 Flamethrower | 2 credits, one per round | Over 100 damage per second plus fire |
+| Banana Bomb | 2 credits, one per round | 15 sub-bombs × 90 blast damage for 1 credit, buyable without limit |
+| Spartan Kick | 3 kicks, one per round | Unlimited instant kills |
+| Chicken, Eagleflight, Headcrab Launcher, M4 SLAM | one per round | Kill items with unlimited stock |
+| RPG | 1 loaded + 2 spare rockets | Was 0 + 0 (the bug you saw) |
+| Genji's Katana | 42–70 per slash (was 60–100), 1.3× speed (was 1.75×), one per round | |
+| Taser | one per round | 10 s paralysis |
+
+Features that were broken and now work as their authors intended:
+- Blue Bull gives its 1.2× speed boost.
+- The Riot Shield charge works (up to 4× speed, knocks people down); convar `riotshield_chargeSpeedMultMax`.
+- Clutterbomb rare events work, when their convar is on.
+- Every player gets the cosmetic cigarette in slot 9.
+
+---
+
+## Main fixes
+
+**Shop and buying**
+- Bought items no longer pull themselves out; this came from Town of Terror's buy command.
+- The server now checks what each role can buy. Before, anyone could buy any weapon, even dead players.
+- Add-ons can react to purchases again, which fixes the RPG's ammo, Blue Bull and some Randomat events.
+- Each item charges its real credit price.
+- The Traitorfier refunded every non-traitor purchase; fixed.
+- The shop always shows every item, in a resizable window, and the Simplified Shop Icons are used.
+
+**Roles (Town of Terror)**
+- Traitor-team roles work everywhere: traitor chat, voice, C4, traitor buttons, radar, the scoreboard and win checks.
+- Body searches no longer leak roles.
+- Phoenix and Jester respawns are safe across rounds.
+- The Serial Killer and Infected no longer block other speed changes.
+
+**Security**
+- An admin could run any console command through ToT's config menu (for example, change `rcon_password`), and any player could read the map configs. Both are closed.
+- The ToT shop editor wiped a role's normal shop on the first "Add".
+
+**Weapons and items:** about 55 addons audited. Fixes include:
+- Weeping Angel and Portal entities that failed to load.
+- Blue Bull failing to load, and the Riot Shield erroring.
+- Taser leftovers carrying into the next round, and Dead Ringer bodies that never showed as found.
+- DeathFaker bodies that leaked the buyer's identity.
+- Explosive Corpse giving credit to the wrong player.
+- Kamehameha could be fired forever.
+- Global timer collisions in Spartan Kick, painkillers and others.
+- The BeeNade addon contained a join message that broadcast a slur; it is removed.
+
+**Systems**
+- Doors broke in one shot from round 2 on.
+- Floor weapon spawn points crept upward every round.
+- The round-end slow-motion could get stuck.
+- Hit numbers revealed Jesters.
+- Health Regen overwrote Phoenix respawn health, and its menu could not save on a dedicated server.
+- MapVote/RTV: vote spam, starting with 0 votes, and votes that couldn't be reopened.
+- Fewer per-frame allocations and full entity scans, for better FPS and server tick.
+
+**Randomat:** see below.
+
+---
+
+## Randomat
+
+Randomat 2.0 was written for Custom Roles. RMH TTT adds a compatibility layer, so it runs on Town of Terror without errors.
+
+- **Role mapping:**
+  - The Custom Roles role lists (traitor, innocent, jester and the rest) are worked out live from the ToT roles.
+  - Roles that ToT doesn't have read as "missing", so events that need them simply don't run.
+  - Similar roles stand in: Killer → Serial Killer, Phantom → Phoenix, Zombie → Infected.
+- **Events that need roles you don't have are switched off automatically.** For example: Clown, Drunk, Old Man, Assassin, Loot Goblin, Informant.
+- **Events adapted to RMH TTT:**
+  - Glitch and Betrayed use the new Glitch role.
+  - Upgrade uses the Mercenary.
+  - Two Eggs Scrambled uses the Swapper.
+  - Olympic Sprint and Run For Your Life use RMH Sprint.
+  - Grave and Romero use the Infected.
+- **Security fixes:** several event menus could be abused by any player sending network messages:
+  - "Choose" let anyone start any event.
+  - "Democracy" let anyone kill anyone.
+  These now only accept the right player at the right time.
+- **Admin commands:** `ttt_randomat_trigger`, `disableall` and similar now need admin (or `RMHTTT.Configure`).
+- **Reliability:**
+  - Leaking timers and hooks are cleaned up (ragdoll, faceplant, cakes and about 40 more).
+  - Delayed events no longer fire in the next round.
+  - An event that errors ends cleanly instead of breaking the round.
+- **Look:** Randomat messages and event windows use the RMH theme.
+
+---
+
+## Licensing: why RMH TTT is not on the Workshop
+
+RMH TTT contains code from about 80 other Workshop authors. Uploading it would re-upload their work without permission; Steam removes such items, and the authors can file claims. That's why:
+- **RMH TTT stays on your server only.**
+- Players get every merged addon's models and sounds from the **original** Workshop items, so the authors keep their downloads.
+- `rmh_ttt_content.gma` and RMH Sprint contain only work made for you, so you can upload those.
+
+---
+
+## Not tested in a real game client yet
+
+Everything was tested on a dedicated server with bots:
+- loading with no errors;
+- buying every item for every shop role;
+- every new role's ability;
+- role selection over 300 rounds;
+- every Randomat event triggered one after another (183 ran, 53 correctly switched off);
+- several full rounds with random roles, combat and automatic Randomat;
+- round restarts and skin migration.
+
+The UI also passed offline mock tests. Things that need a real player to check:
+- How the new HUD, shop, scoreboard, round report, map vote and death panel look and feel.
+- That the role icons render.
+- Footprint direction, Impostor fog on different maps, and knife and tablet prediction.
+
+If something looks wrong, the old interface is one command away: `tot_setskin default` (or `!rmh` → Skins).
