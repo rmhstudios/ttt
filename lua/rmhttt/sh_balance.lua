@@ -30,6 +30,18 @@ R.Balance = {
 	-- katana: slash = Damage x random(6-10); was 60-100 per 0.6 s swing at 1.75x move speed (speed is now rmh_katana_speed, 1.3)
 	genji_melee = {LimitedStock = true, Primary = {Damage = 7}},
 	stungun = {LimitedStock = true},
+	-- banana: 15 sub-bombs x 90 blast damage (r230) and buyable without limit - a room wipe for 1 credit
+	weapon_banana = {credits = 2, LimitedStock = true},
+	-- exploding chickens that also leave free eggs; once per round
+	weapon_ttt_chickennade = {LimitedStock = true},
+	-- 200/200 blast or crush kill, then you respawn at the landing; once per round
+	ttt_weapon_eagleflightgun = {LimitedStock = true},
+	-- 3 canisters of 4-6 headcrabs each; once per round
+	weapon_ttt_headlauncher = {LimitedStock = true},
+	-- instant-kill kicks are also capped at rmh_spartankick_uses (3) inside the weapon
+	weapon_ttt_spartankick = {LimitedStock = true},
+	-- SLAM: two 1000-damage tripmines
+	weapon_ttt_slam = {LimitedStock = true},
 }
 R.BalanceApplied = R.BalanceApplied or {}
 

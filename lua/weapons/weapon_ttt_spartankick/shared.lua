@@ -32,7 +32,7 @@ if CLIENT  then
 
    SWEP.EquipMenuData = {
 	type = "item_weapon",
-	desc = "Kick them out of their Life!"
+	desc = "Kick them out of their Life!\n\nLimited kicks (rmh_spartankick_uses, default 3)."
    };
 
    SWEP.Icon = "vgui/ttt/icon_sparta.png"
@@ -111,9 +111,27 @@ function SWEP:Deploy()
 	return true;
 end
 
+-- RMH balance: kicks are instant kills, so they are limited (rmh_spartankick_uses, 0 = unlimited as originally)
+local usesCvar = CreateConVar("rmh_spartankick_uses", "3", {FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY},
+	"Kicks per Spartan Kick (0 = unlimited)", 0, 100)
+
+function SWEP:SetupDataTables()
+	local base = weapons.GetStored("weapon_tttbase")
+	if base and base.SetupDataTables then base.SetupDataTables(self) end -- ironsights vars
+	self:NetworkVar("Int", 0, "RMHKicksUsed")
+end
+
+function SWEP:RMHKicksLeft()
+	local max = usesCvar:GetInt()
+	if max <= 0 then return math.huge end
+	return max - self:GetRMHKicksUsed()
+end
+
 function SWEP:PrimaryAttack()
 
 	 if( CurTime() < self.NextStrike ) then return; end
+	 if self:RMHKicksLeft() <= 0 then return end -- RMH
+	 if SERVER then self:SetRMHKicksUsed(self:GetRMHKicksUsed() + 1) end -- RMH
 	 self.Weapon:EmitSound("player/skick/sparta.mp3")
 	 self.NextStrike = ( CurTime() + 3.5 );
 	 -- RMH: timers were global ("timer1".."timer6": every kicker cancelled the others) and indexed the
