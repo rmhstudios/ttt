@@ -3,11 +3,14 @@
 
   workshop.py totp                 print the current Steam Guard code for $STEAM_SHARED_SECRET
   workshop.py vdf <gma> <out.vdf>  write the steamcmd workshop_build_item file
+  workshop.py id <vdf> <log>       print the item id steamcmd assigned (after creating an item)
 
-vdf reads: WORKSHOP_ID (required), CHANGENOTE, PREVIEW (icon path, optional),
+vdf reads: WORKSHOP_ID (required unless CREATE=1), CHANGENOTE, PREVIEW (icon path, optional),
 DESCRIPTION_FILE (optional; when set the Workshop description is replaced with that file).
+With CREATE=1 it writes a new item (publishedfileid 0) and also reads TITLE and VISIBILITY
+(0 public, 1 friends only, 2 private, 3 unlisted).
 """
-import base64, hashlib, hmac, os, struct, sys, time
+import base64, hashlib, hmac, os, re, struct, sys, time
 
 STEAM_CHARS = "23456789BCDFGHJKMNPQRTVWXY"
 
@@ -33,8 +36,9 @@ def vdf_str(s):
 
 
 def write_vdf(gma, out):
-    wsid = os.environ.get("WORKSHOP_ID", "").strip()
-    if not wsid.isdigit() or wsid == "0":
+    create = os.environ.get("CREATE", "") == "1"
+    wsid = "0" if create else os.environ.get("WORKSHOP_ID", "").strip()
+    if not create and (not wsid.isdigit() or wsid == "0"):
         sys.exit("WORKSHOP_ID must be the numeric id of an existing Workshop item")
     keys = [
         ("appid", "4000"),
@@ -43,6 +47,12 @@ def write_vdf(gma, out):
         ("contentfolder", os.path.abspath(gma)),
         ("changenote", os.environ.get("CHANGENOTE", "").strip()[:7000] or "Update"),
     ]
+    if create:
+        keys.append(("title", os.environ.get("TITLE", "").strip() or "RMH TTT"))
+        vis = os.environ.get("VISIBILITY", "3").strip()
+        if vis not in ("0", "1", "2", "3"):
+            sys.exit("VISIBILITY must be 0, 1, 2 or 3")
+        keys.append(("visibility", vis))
     preview = os.environ.get("PREVIEW", "").strip()
     if preview:
         keys.append(("previewfile", os.path.abspath(preview)))
@@ -54,7 +64,23 @@ def write_vdf(gma, out):
         for k, v in keys:
             f.write("\t%s %s\n" % (vdf_str(k), vdf_str(v)))
         f.write("}\n")
-    print("wrote %s for item %s (%s)" % (out, wsid, ", ".join(k for k, _ in keys)))
+    print("wrote %s for %s (%s)" % (out, "a new item" if create else "item " + wsid, ", ".join(k for k, _ in keys)))
+
+
+def find_id(vdf, log):
+    """The id of a newly created item: steamcmd writes it back into the VDF; else look in its output."""
+    try:
+        m = re.search(r'"publishedfileid"\s+"(\d+)"', open(vdf, encoding="utf-8", errors="replace").read(), re.I)
+        if m and m.group(1) != "0":
+            return m.group(1)
+    except OSError:
+        pass
+    text = open(log, encoding="utf-8", errors="replace").read()
+    m = re.search(r"(?:publish(?:ed)?\s*file\s*id|item\s*id|file\s*id)\D{0,6}(\d{6,})", text, re.I)
+    if m:
+        return m.group(1)
+    m = re.search(r"filedetails/\?id=(\d{6,})", text)
+    return m.group(1) if m else None
 
 
 def main(argv):
@@ -65,6 +91,11 @@ def main(argv):
         print(steam_totp(secret))
     elif len(argv) == 4 and argv[1] == "vdf":
         write_vdf(argv[2], argv[3])
+    elif len(argv) == 4 and argv[1] == "id":
+        wsid = find_id(argv[2], argv[3])
+        if not wsid:
+            sys.exit("no Workshop item id found in %s or %s" % (argv[2], argv[3]))
+        print(wsid)
     else:
         sys.exit(__doc__)
 

@@ -26,17 +26,31 @@ Maps and gun packs are **not** included, so you can keep adding your own to each
 
 RMH TTT is a single Workshop item. Players download only that item when they join, instead of dozens of separate ones.
 
-1. **Upload it** with `gmpublish` from your Garry's Mod `bin` folder:
+**Easiest: from GitHub.**
+1. Add the `STEAM_USERNAME` and `STEAM_PASSWORD` secrets (see "Secrets" below).
+2. Run **Actions** → **Create Workshop item** → **Run workflow**. Leave visibility on **unlisted**.
+3. It uploads the build as a new Unlisted item, with the icon and the description that credits every original addon. The run's summary shows the new **WORKSHOP_ID**.
+4. Add that id as the `WORKSHOP_ID` repository variable (see "Variables" below). From then on, every push to `main` updates the item.
+
+The workflow refuses to run while `WORKSHOP_ID` is set, so it can't create a duplicate by accident. To create another item anyway, tick "Create another item".
+
+**By hand instead,** with `gmpublish` from your Garry's Mod `bin` folder:
+1. Run:
    ```bash
    gmpublish create -addon rmh_ttt.gma -icon rmh_ttt_icon.jpg
    ```
-   It prints the new item's id. Updates later use `gmpublish update -addon rmh_ttt.gma -id <id>`.
+   It prints the new item's id.
 2. **Set the visibility to Unlisted**, not *Friends only*. On the item's page: Owner Controls → Set Visibility.
-   - Dedicated servers download Workshop items anonymously, so a friends-only item can't be downloaded by the server.
-   - Players who aren't your Steam friends couldn't download it either, so they would see missing textures.
-   - Unlisted items don't show up in Workshop search; only people with the link (or your server) can get them.
-3. **Paste the description.** Use `rmh_ttt_workshop_description.txt` as the item's description. It credits every original addon and author.
-4. The `.gma` is about 490 MB. If Steam refuses it as too large, tell me and I'll trim unused content.
+3. Paste `workshop/description.txt` as the description.
+
+**Why Unlisted, not Friends only:**
+- Dedicated servers download Workshop items anonymously, so they can't download a friends-only item.
+- Players who aren't your Steam friends couldn't download it either, so they would see missing textures.
+- Unlisted items don't show up in Workshop search; only people with the link, or your server, can get them.
+
+**Other notes:**
+- `gmpublish` also gives the item Garry's Mod's addon type and tags (ServerContent, fun, roleplay). steamcmd, which the workflows use, may not set them. That only affects browsing and search on the Workshop, not downloads. You can set tags on the item's page.
+- The `.gma` is about 490 MB. If Steam refuses it as too large, tell me and I'll trim unused content.
 
 ---
 
@@ -48,6 +62,7 @@ Two workflows run on every push to `main`. Pushes that only change `.md` files a
 |---|---|---|
 | **Build and release** (`build.yml`) | Builds `rmh_ttt.zip` (the server folder) and `rmh_ttt.gma` and attaches both to a new release under **Releases**. Keeps the newest 15. | None. It always runs. |
 | **Publish to Workshop** (`workshop.yml`) | Builds `rmh_ttt.gma` and updates the Workshop item. | The variable and secrets below. Without them it finishes with a "not configured" warning and uploads nothing. |
+| **Create Workshop item** (`workshop-create.yml`) | Manual only. Uploads the build as a new item and shows its id. Run it once. | The Steam secrets below. |
 
 **Status:**
 - The two badges at the top of this README show whether the latest run of each workflow passed or failed.
@@ -57,7 +72,7 @@ Two workflows run on every push to `main`. Pushes that only change `.md` files a
 
 The newest server zip is always at **Releases** → latest → `rmh_ttt.zip`.
 
-Create the Workshop item once by hand first (see above), then add:
+Create the Workshop item first (see "Upload to the Workshop" above), then add:
 
 ### Variables
 

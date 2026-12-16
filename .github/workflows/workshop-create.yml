@@ -1,0 +1,153 @@
+# Create Workshop item: run once by hand (Actions -> Create Workshop item -> Run workflow) to upload
+# RMH TTT as a NEW Workshop item. Prints the new item's id: put it in the WORKSHOP_ID repository
+# variable, and "Publish to Workshop" updates that item from then on.
+#
+# Needs the STEAM_USERNAME and STEAM_PASSWORD secrets (plus STEAM_CONFIG_VDF or STEAM_SHARED_SECRET
+# only if the account has Steam Guard). Refuses to run while WORKSHOP_ID is set, so it can't make a
+# duplicate by accident, unless "Create another item" is ticked.
+
+name: Create Workshop item
+
+on:
+  workflow_dispatch:
+    inputs:
+      visibility:
+        description: "Visibility of the new item"
+        type: choice
+        options: [unlisted, private, friends-only, public]
+        default: unlisted
+      title:
+        description: "Workshop title"
+        type: string
+        default: "RMH TTT"
+      force:
+        description: "Create another item even though WORKSHOP_ID is already set"
+        type: boolean
+        default: false
+
+concurrency:
+  group: workshop-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  create:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check setup
+        env:
+          WORKSHOP_ID: ${{ vars.WORKSHOP_ID }}
+          FORCE: ${{ inputs.force }}
+          HAS_USER: ${{ secrets.STEAM_USERNAME != '' }}
+          HAS_PASS: ${{ secrets.STEAM_PASSWORD != '' }}
+        run: |
+          missing=()
+          [ "$HAS_USER" = "true" ] || missing+=("secret STEAM_USERNAME")
+          [ "$HAS_PASS" = "true" ] || missing+=("secret STEAM_PASSWORD")
+          if [ ${#missing[@]} -gt 0 ]; then
+            list=$(printf '%s, ' "${missing[@]}"); list=${list%, }
+            echo "::error::Missing $list (Settings -> Secrets and variables -> Actions)"
+            echo "### ❌ Not configured: missing $list" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if [ -n "$WORKSHOP_ID" ] && [ "$FORCE" != "true" ]; then
+            echo "::error::WORKSHOP_ID is already set to $WORKSHOP_ID. Run 'Publish to Workshop' to update it, or tick 'Create another item'."
+            echo "### ❌ Item already exists: WORKSHOP_ID is $WORKSHOP_ID (nothing created)" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Build rmh_ttt.gma
+        run: |
+          mkdir -p build
+          python3 tools/build_gma.py . build/rmh_ttt.gma
+
+      - name: Install steamcmd
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lib32gcc-s1 > /dev/null
+          mkdir -p "$HOME/Steam"
+          curl -sSL https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz | tar -xz -C "$HOME/Steam"
+          "$HOME/Steam/steamcmd.sh" +quit < /dev/null > /dev/null || true
+
+      - name: Write workshop_build_item file
+        env:
+          CREATE: "1"
+          TITLE: ${{ inputs.title }}
+          VIS_NAME: ${{ inputs.visibility }}
+          PREVIEW: workshop/icon.jpg
+          DESCRIPTION_FILE: workshop/description.txt
+          CHANGENOTE: "Initial release"
+        run: |
+          case "$VIS_NAME" in
+            public) export VISIBILITY=0 ;;
+            friends-only) export VISIBILITY=1 ;;
+            private) export VISIBILITY=2 ;;
+            *) export VISIBILITY=3 ;;
+          esac
+          python3 tools/workshop.py vdf build/rmh_ttt.gma build/workshop.vdf
+
+      - name: Create the item
+        id: create
+        env:
+          STEAM_USERNAME: ${{ secrets.STEAM_USERNAME }}
+          STEAM_PASSWORD: ${{ secrets.STEAM_PASSWORD }}
+          STEAM_SHARED_SECRET: ${{ secrets.STEAM_SHARED_SECRET }}
+          STEAM_CONFIG_VDF: ${{ secrets.STEAM_CONFIG_VDF }}
+          VIS_NAME: ${{ inputs.visibility }}
+        run: |
+          code=""
+          if [ -n "$STEAM_SHARED_SECRET" ]; then
+            code="$(python3 tools/workshop.py totp)"
+            echo "::add-mask::$code"
+          elif [ -n "$STEAM_CONFIG_VDF" ]; then
+            mkdir -p "$HOME/Steam/config"
+            echo "$STEAM_CONFIG_VDF" | base64 -d > "$HOME/Steam/config/config.vdf"
+          fi
+          login=(+login "$STEAM_USERNAME")
+          if [ -n "$STEAM_PASSWORD" ]; then login+=("$STEAM_PASSWORD"); fi
+          if [ -n "$code" ]; then login+=("$code"); fi
+
+          set +e
+          "$HOME/Steam/steamcmd.sh" "${login[@]}" \
+            +workshop_build_item "$PWD/build/workshop.vdf" +quit < /dev/null 2>&1 | tee build/steamcmd.log
+          status=${PIPESTATUS[0]}
+          set -e
+          rm -f "$HOME/Steam/config/config.vdf"
+
+          if [ "$status" -ne 0 ] || grep -v "ILocalize::AddFile" build/steamcmd.log \
+              | grep -Eqi "error|failed|invalid password|steam guard|two-factor|rate limit"; then
+            echo "::error::steamcmd did not create the item (exit $status); see the log above"
+            exit 1
+          fi
+
+          if ! wsid="$(python3 tools/workshop.py id build/workshop.vdf build/steamcmd.log)"; then
+            echo "::error::steamcmd reported no error, but no item id was found. Check the account's Workshop files on Steam."
+            echo "### ⚠️ Upload finished but the new id wasn't found. Look under your Steam profile -> Workshop Items." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "id=$wsid" >> "$GITHUB_OUTPUT"
+          url="https://steamcommunity.com/sharedfiles/filedetails/?id=$wsid"
+          echo "::notice title=Workshop item created::WORKSHOP_ID = $wsid ($url)"
+          {
+            echo "### ✅ Workshop item created ($VIS_NAME)"
+            echo
+            echo "**WORKSHOP_ID: \`$wsid\`**"
+            echo
+            echo "$url"
+            echo
+            echo "Next: add a repository variable named \`WORKSHOP_ID\` with the value \`$wsid\`"
+            echo "(${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/settings/variables/actions). From then on"
+            echo "every push to main updates this item."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report failure
+        if: failure()
+        run: echo "### ❌ Creating the Workshop item failed. Open the failed step above for the error." >> "$GITHUB_STEP_SUMMARY"
