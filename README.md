@@ -63,6 +63,7 @@ Two workflows run on every push to `main`. Pushes that only change `.md` files a
 | **Build and release** (`build.yml`) | Builds `rmh_ttt.zip` (the server folder) and `rmh_ttt.gma` and attaches both to a new release under **Releases**. Keeps the newest 15. | None. It always runs. |
 | **Publish to Workshop** (`workshop.yml`) | Builds `rmh_ttt.gma` and updates the Workshop item. | The variable and secrets below. Without them it finishes with a "not configured" warning and uploads nothing. |
 | **Create Workshop item** (`workshop-create.yml`) | Manual only. Uploads the build as a new item and shows its id. Run it once. | The Steam secrets below. |
+| **Set up Steam authenticator** (`steam-authenticator.yml`) | Manual only. Adds a Steam Guard mobile authenticator to the account and exports it as an encrypted backup, so you can set `STEAM_SHARED_SECRET`. | `STEAM_USERNAME` and `STEAM_PASSWORD`. See below. |
 
 **Status:**
 - The two badges at the top of this README show whether the latest run of each workflow passed or failed.
@@ -91,12 +92,32 @@ Same page, **Secrets** tab → **New repository secret**:
 |---|---|
 | `STEAM_USERNAME` | Steam login name of the account that owns the Workshop item (the login name, not the display name). |
 | `STEAM_PASSWORD` | That account's password. |
-| `STEAM_CONFIG_VDF` | Only if the account has Steam Guard (see below). With Steam Guard off, `STEAM_USERNAME` and `STEAM_PASSWORD` are all you need. |
-| `STEAM_SHARED_SECRET` | Alternative to `STEAM_CONFIG_VDF`: the mobile authenticator's `shared_secret`. Only if you already have it, e.g. from Steam Desktop Authenticator. |
+| `STEAM_SHARED_SECRET` | Recommended if the account has Steam Guard: the mobile authenticator's `shared_secret`. GitHub then makes the Steam Guard code itself on every run, and it never expires. Get it with **Set up Steam authenticator** (below), or from Steam Desktop Authenticator's `.maFile`. Accepts the base64 `shared_secret`, its base32 form, or an `otpauth://` URI. |
+| `STEAM_CONFIG_VDF` | Alternative to `STEAM_SHARED_SECRET`: a saved steamcmd login (see below). It expires now and then. With Steam Guard off, `STEAM_USERNAME` and `STEAM_PASSWORD` are all you need. |
+| `STEAM_BACKUP_PASSWORD` | Optional. Password for the backup that **Set up Steam authenticator** makes. Without it, the backup's password is `STEAM_PASSWORD`. |
+
+### Steam Guard: let GitHub set up the authenticator
+
+For an account **without** a mobile authenticator (Steam Guard by email, or off). The workflow does what the Steam app does when you turn on Steam Guard Mobile Authenticator, so you never need the app or steamguard-cli.
+
+1. Set `STEAM_USERNAME` and `STEAM_PASSWORD`.
+2. **Actions** → **Set up Steam authenticator** → **Run workflow**.
+3. The run opens an issue named "Steam authenticator setup: waiting for codes" and @-mentions you there each time Steam sends a code:
+   - a **sign-in code** by email, if the account has email Steam Guard;
+   - an **activation code** by email (or by text, if the account has a phone number).
+
+   Reply to each with **only the code**. Only replies from the person who started the run are read, and each one is deleted as soon as it is read. Reply `cancel` to stop. The run waits up to 15 minutes per code.
+4. When the run finishes, download **steam-authenticator-backup** from the run page's **Artifacts** (kept 7 days). It holds `steam-authenticator.7z`. Open that with [7-Zip](https://www.7-zip.org/) (Windows), Keka (macOS) or `7z x` (Linux). The password is `STEAM_BACKUP_PASSWORD`, or `STEAM_PASSWORD` if you didn't set one.
+5. Inside is `<account>.maFile`, a Steam Desktop Authenticator file. Copy its `shared_secret` value (without the quotes) into the `STEAM_SHARED_SECRET` secret. If `STEAM_CONFIG_VDF` is set, you can delete it.
+6. Keep the `.maFile` somewhere safe, offline. Its `revocation_code` removes the authenticator if you ever lose it. From now on the account needs a Steam Guard code from this authenticator to sign in anywhere. To sign in yourself, load the `.maFile` into [Steam Desktop Authenticator](https://github.com/Jessecar96/SteamDesktopAuthenticator) or [steamguard-cli](https://github.com/dyc3/steamguard-cli).
+
+The backup is uploaded **before** the authenticator is activated, so the secrets can't be lost. If the run fails before activation, nothing on the account changed. Run it again; any backup from the failed run is useless.
+
+This repository is public, so the issue is too. A code is visible there for a few seconds until the run deletes it, and it also goes out in GitHub's email notifications for the issue. Neither code is any use without the account's password. The run log shows every Steam and GitHub request with secrets redacted, for troubleshooting.
 
 ### Steam Guard: making `STEAM_CONFIG_VDF`
 
-GitHub can't type in a Steam Guard code, so log in with steamcmd once on your own PC and give GitHub the saved login:
+The alternative to `STEAM_SHARED_SECRET`. GitHub can't type in a Steam Guard code, so log in with steamcmd once on your own PC and give GitHub the saved login:
 
 1. Download steamcmd from Valve ([Windows](https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip), [Linux](https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz)) and unpack it into an empty folder.
 2. In that folder, run the command below (on Linux, use `./steamcmd.sh` instead of `steamcmd`). Enter your password and the Steam Guard code from the Steam app or email.
