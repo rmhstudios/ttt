@@ -1,11 +1,6 @@
 {
-	"title": "RMH Sprint",
+	"title": "RMH TTT",
 	"type": "ServerContent",
-	"tags": [ "fun", "realism" ],
-	"ignore": [
-		"*.md",
-		"*.gma",
-		"tests/*",
-		".git*"
-	]
+	"tags": ["fun", "roleplay"],
+	"ignore": ["*.md", "*.gma", ".git/*", ".gitignore", "tests/*", "tools/*"]
 }
