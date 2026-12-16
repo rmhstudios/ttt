@@ -60,7 +60,7 @@ Same page, **Secrets** tab → **New repository secret**:
 |---|---|
 | `STEAM_USERNAME` | Steam login name of the account that owns the Workshop item (the login name, not the display name). |
 | `STEAM_PASSWORD` | That account's password. |
-| `STEAM_CONFIG_VDF` | Needed if the account has Steam Guard (see below). |
+| `STEAM_CONFIG_VDF` | Only if the account has Steam Guard (see below). With Steam Guard off, `STEAM_USERNAME` and `STEAM_PASSWORD` are all you need. |
 | `STEAM_SHARED_SECRET` | Alternative to `STEAM_CONFIG_VDF`: the mobile authenticator's `shared_secret`. Only if you already have it, e.g. from Steam Desktop Authenticator. |
 
 ### Steam Guard: making `STEAM_CONFIG_VDF`
@@ -88,7 +88,7 @@ The saved login eventually expires. The run then fails with a Steam Guard or log
 
 ### Notes
 
-- **Account:** use the account that owns the item. The account also needs to own Garry's Mod.
+- **Account:** use the account that owns the item: create the item with `gmpublish` while logged in to Steam as that account. The account also needs to own Garry's Mod. A dedicated account with Steam Guard off works with just the username and password.
 - **Who can publish:** anyone with write access to this repository can publish to the Workshop and change the workflow, so only give write access to people you trust with the item.
 - **Visibility:** updates keep the item's visibility (Unlisted). They don't change it.
 - **Actions minutes:** each run uploads about 490 MB and takes a few minutes. Private repositories get a monthly allowance of free Actions minutes.
