@@ -58,7 +58,7 @@ end
 		explodeRadius = (((20 -(self.timeleft - self.timeleft2)) * 225) + 200)
 		--print (explodeDamage);
 		--print (explodeRadius);
-		self.Entity:EmitSound("weapons/rpg/ren_rpg_explode.wav", 225, 105)
+		self.Entity:EmitSound("weapons/rpg/ren_rpg_explode.wav", 140, 105) -- RMH: was level 225 (map-wide)
 		-- RMH: a NULL attacker (owner disconnected) errors in BlastDamage; fall back to the rocket itself
 		local attacker = IsValid(self.Owner) and self.Owner or self.Entity
 		util.BlastDamage(self.Entity, attacker, tr.HitPos, explodeRadius, explodeDamage)

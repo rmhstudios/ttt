@@ -38,7 +38,7 @@ if engine.ActiveGamemode() == "terrortown" then
 end
 
 local SOUND_MISS = Sound("weapons/slam/throw.wav")
-local SOUND_HIT = Sound("heavypunch.wav")
+local SOUND_HIT = Sound("npc/zombie/claw_strike1.wav") -- RMH: "heavypunch.wav" isn't shipped
 
 function SWEP:Initialize()
 	self:SetHoldType(self.HoldType)

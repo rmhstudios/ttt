@@ -505,7 +505,13 @@ end
 
 net.Receive("randomat_message", function()
     ShowMessage()
-    SurfacePlaySound("weapons/c4_initiate.mp3")
+    -- RMH: the event jingle is a musical sting; play it through the RMH sound helper so it follows the
+    -- Music volume and can be turned off (rmh_snd_randomat_jingle)
+    if RMHTTT and RMHTTT.Sound and RMHTTT.Sound.PlayMusic then
+        RMHTTT.Sound.PlayMusic("weapons/c4_initiate.mp3", {id = "randomat_jingle", toggle = "rmh_snd_randomat_jingle", round = false})
+    else
+        SurfacePlaySound("weapons/c4_initiate.mp3")
+    end
 end)
 
 net.Receive("randomat_message_silent", function()

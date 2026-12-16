@@ -4,7 +4,7 @@ AddCSLuaFile()
 if SERVER then
 	resource.AddFile("sound/weapons/genji/genjidraw.wav")
 	resource.AddFile("sound/weapons/katana/katana_swing_miss.wav")
-	resource.AddFile("sound/weapons/katana/katana_impact_world1.wav")
+	-- RMH: katana_impact_world1.wav isn't in the pack (the hit uses an HL2 knife sound instead)
 end
 
 -- RMH: move speed while the katana is out was a hardcoded 1.75x; now configurable (RMH balance default 1.3x)
@@ -162,7 +162,7 @@ function SWEP:Slash()
         if slashtrace.Hit then
             local targ = slashtrace.Entity
             if targ:IsPlayer() or targ:IsNPC() then
-                self.Owner:EmitSound("weapons/katana/katana_impact_world1.wav")
+                self.Owner:EmitSound("weapons/knife/knife_hit1.wav") -- RMH: katana_impact_world1.wav isn't shipped
                 local paininfo = DamageInfo()
                 paininfo:SetDamage(pain)
                 paininfo:SetDamageType(DMG_SLASH)

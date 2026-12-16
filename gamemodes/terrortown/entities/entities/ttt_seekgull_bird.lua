@@ -34,13 +34,14 @@ function ENT:PlaySpawnSounds()
 		"ambient/animal/bird_flapping_2.wav",
 		"ambient/animal/bird_flapping_3.wav",
 	}
-	self:EmitSound(seagullSquawks[math.random(#seagullSquawks)], 75, 100, 2.5)
-	self:EmitSound(flappingSounds[math.random(#flappingSounds)], 75, 100, 2)
+	-- RMH: volumes above 1 (2.5, 2, 3.5, 1.5) are clamped to 1 by the engine; written as 1
+	self:EmitSound(seagullSquawks[math.random(#seagullSquawks)], 75, 100, 1)
+	self:EmitSound(flappingSounds[math.random(#flappingSounds)], 75, 100, 1)
 	local loopCount = 0
 	timer.Create(tname, 2.5, 0, function()
 		if IsValid(self) and not self:GetNWBool("HitTarget", false) then -- stop making sounds once seagull has hit target but wait for trails to dissipate
 			local loopCount = loopCount + 1
-			self:EmitSound(flappingSounds[math.random(#flappingSounds)], 75, 100, 2)
+			self:EmitSound(flappingSounds[math.random(#flappingSounds)], 75, 100, 1)
 			if math.random(4) == 1 then
 				self:EmitSound(seagullSquawks[math.random(#seagullSquawks)], 75, 100, 0.75)
 			end
@@ -61,8 +62,8 @@ function ENT:PlayCrashSounds()
 		"physics/flesh/flesh_strider_impact_bullet2.wav",
 		"physics/flesh/flesh_strider_impact_bullet3.wav",
 	}
-	self:EmitSound(seagullCrashScreeches[math.random(#seagullCrashScreeches)], 75, 100, 3.5)
-	self:EmitSound(impactSounds[math.random(#impactSounds)], 75, 100, 1.5)
+	self:EmitSound(seagullCrashScreeches[math.random(#seagullCrashScreeches)], 75, 100, 1) -- RMH: was 3.5
+	self:EmitSound(impactSounds[math.random(#impactSounds)], 75, 100, 1) -- RMH: was 1.5
 end
 
 function ENT:Initialize()

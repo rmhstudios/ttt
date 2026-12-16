@@ -192,7 +192,7 @@ function SWEP:SecondaryAttack()
 	smoke:Activate()
 	smoke:SetThrower(self.Owner)
 	smoke:GetPhysicsObject():SetVelocity(self.Owner:GetVelocity() + self.Owner:GetAimVector() * 300)
-	sound.Play("snd_jack_hmcd_match.wav", self:GetPos(), 65, math.random(90, 110))
+	sound.Play("ambient/fire/ignite.wav", self:GetPos(), 65, math.random(90, 110)) -- RMH: "snd_jack_hmcd_match.wav" isn't shipped
 	sound.Play("weapons/slam/throw.wav", self:GetPos(), 65, math.random(90, 110))
 end
 

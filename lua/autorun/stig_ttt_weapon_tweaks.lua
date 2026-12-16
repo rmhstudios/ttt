@@ -400,7 +400,7 @@ hook.Add("PreRegisterSWEP", "StigSpecialWeaponTweaks", function(SWEP, class)
             owner:DrawShadow(false)
             owner:SetMaterial("models/effects/vol_light001")
             owner:SetRenderMode(RENDERMODE_TRANSALPHA)
-            self:EmitSound("xeno/cloak.wav")
+            self:EmitSound("AlyxEMP.Charge") -- RMH: "xeno/cloak.wav" doesn't exist; the cloak's original sound
             self.conceal = true
 
             if SERVER and owner:HasWeapon("ttt_amaterasu") and amatrasuCvar:GetBool() then
@@ -417,7 +417,7 @@ hook.Add("PreRegisterSWEP", "StigSpecialWeaponTweaks", function(SWEP, class)
             owner:DrawShadow(true)
             owner:SetMaterial("")
             owner:SetRenderMode(RENDERMODE_NORMAL)
-            self:EmitSound("xeno/decloak.wav")
+            self:EmitSound("AlyxEMP.Discharge") -- RMH: "xeno/decloak.wav" doesn't exist
             self:SetMaterial("")
             self.conceal = false
 
@@ -452,7 +452,7 @@ hook.Add("PreRegisterSWEP", "StigSpecialWeaponTweaks", function(SWEP, class)
                 owner:DrawShadow(true)
                 owner:SetMaterial("")
                 owner:SetRenderMode(RENDERMODE_NORMAL)
-                wep:EmitSound("xeno/decloak.wav")
+                wep:EmitSound("AlyxEMP.Discharge") -- RMH: "xeno/decloak.wav" doesn't exist
                 wep:SetMaterial("")
                 wep.conceal = false
 

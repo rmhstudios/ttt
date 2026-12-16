@@ -40,7 +40,7 @@ function ENT:Explode()
 	self.Sprayed = true
 
 	ParticleEffect("spit_blast_acid", self:GetPos(), Angle(0, 0, 0), nil)
-	self:EmitSound("ns_sounds/bilebombfire.wav", 100, 100)
+	self:EmitSound("alien/acid_hit.wav", 100, 100) -- RMH: "ns_sounds/bilebombfire.wav" isn't shipped
 
 	timer.Simple(3, function()
 		if IsValid(self) then self:Remove() end
