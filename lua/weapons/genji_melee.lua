@@ -1,7 +1,14 @@
 AddCSLuaFile()
-resource.AddFile("sound/weapons/genji/genjidraw.wav")
-resource.AddFile("sound/weapons/katana/katana_swing_miss.wav")
-resource.AddFile("sound/weapons/katana/katana_impact_world1.wav")
+-- RMH: resource is a server-only library; calling it at file scope errored on every client, so the katana
+-- never registered client-side (missing from the shop, no viewmodel). Content comes from the workshop item.
+if SERVER then
+	resource.AddFile("sound/weapons/genji/genjidraw.wav")
+	resource.AddFile("sound/weapons/katana/katana_swing_miss.wav")
+	resource.AddFile("sound/weapons/katana/katana_impact_world1.wav")
+end
+
+-- RMH: move speed while the katana is out was a hardcoded 1.75x; now configurable (RMH balance default 1.3x)
+local cv_speed = CreateConVar("rmh_katana_speed", "1.3", {FCVAR_ARCHIVE, FCVAR_REPLICATED}, "Move speed multiplier while holding Genji's Katana", 1, 2)
 
 SWEP.PrintName = "Genji's Katana"
 SWEP.Author = "Rising Darkness"
@@ -113,7 +120,10 @@ end
 
 function SWEP:Deploy()
     self:SendWeaponAnim(ACT_VM_DRAW)
-    self.Owner:EmitSound("weapons/genji/genjidraw.wav")
+    if IsValid(self.Owner) then
+        self.Owner:EmitSound("weapons/genji/genjidraw.wav")
+    end
+    return true
 end
 
 function SWEP:PrimaryAttack()
@@ -193,7 +203,9 @@ function SWEP:Holster()
 end
 
 function SWEP:OnRemove()
-    if CLIENT and IsValid(self.Owner) and self.Owner == LocalPlayer() and self.Owner:Alive() then
+    -- RMH: only switch away if the katana was actually in our hands (it switched weapons on every round reset)
+    if CLIENT and IsValid(self.Owner) and self.Owner == LocalPlayer() and self.Owner:Alive()
+        and self.Owner:GetActiveWeapon() == self then
         RunConsoleCommand("lastinv")
     end
 end
@@ -315,6 +327,7 @@ if CLIENT then
                 end
             end
         end
+        local bone_ent -- RMH: was an accidental global
         if IsValid(self.Owner) then
             bone_ent = self.Owner
         else
@@ -581,7 +594,7 @@ if CLIENT then
 end
 hook.Add("TTTPlayerSpeedModifier", "genjikatanaspeed", function(ply)
     local wep = ply:GetActiveWeapon()
-    if wep and IsValid(wep) and wep:GetClass() == "genji_melee" and not ply.RandomatSuperSpeed then
-        return 1.75
+    if IsValid(wep) and wep:GetClass() == "genji_melee" and not ply.RandomatSuperSpeed then
+        return cv_speed:GetFloat()
     end
 end)

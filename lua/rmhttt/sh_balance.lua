@@ -27,8 +27,8 @@ R.Balance = {
 	weapon_ttt_m2 = {credits = 2, LimitedStock = true},
 	-- rocket damage grows with flight time (~175 dmg / 200 radius at normal range); one loaded + one spare
 	ttt_weapon_rpg = {Primary = {ClipSize = 1, DefaultClip = 1, ClipMax = 2}},
-	-- melee power items: one per round
-	genji_melee = {LimitedStock = true},
+	-- katana: slash = Damage x random(6-10); was 60-100 per 0.6 s swing at 1.75x move speed (speed is now rmh_katana_speed, 1.3)
+	genji_melee = {LimitedStock = true, Primary = {Damage = 7}},
 	stungun = {LimitedStock = true},
 }
 R.BalanceApplied = R.BalanceApplied or {}
