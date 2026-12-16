@@ -12,7 +12,7 @@ local R, T, SK, C = RMHTTT, RMHTTT.Theme, RMHTTT.Skin, RMHTTT.Controls
 local function S(px) return T.S(px) end
 
 local cv_close = CreateClientConVar("rmh_shop_close_on_buy", "1", true, false, "Close the RMH shop after buying something", 0, 1)
-local cv_simple = CreateClientConVar("rmh_shop_simple_icons", "0", true, false, "Use the 'TTT Simplified Shop Icons' pictures where one exists", 0, 1)
+local cv_simple = CreateClientConVar("rmh_shop_simple_icons", "1", true, false, "Use the 'TTT Simplified Shop Icons' pictures where one exists", 0, 1)
 local cv_dbl = CreateClientConVar("rmh_shop_doubleclick", "1", true, false, "Double-click an item in the RMH shop to buy it", 0, 1)
 local cv_cards = CreateClientConVar("rmh_shop_card_scale", "1", true, false, "Size of the item cards in the RMH shop", 0.6, 1.6)
 local cv_locked = CreateClientConVar("rmh_shop_show_locked", "1", true, false, "Show items that are not in this round's random shop (greyed out, at the end)", 0, 1)
