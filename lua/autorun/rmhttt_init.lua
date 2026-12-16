@@ -1,5 +1,5 @@
 -- RMH TTT - loader. Loads lua/rmhttt/*.lua: sh_* (both realms) first, then sv_* (server) and cl_* (client),
--- each group in alphabetical order so the files can rely on a stable load order.
+-- each group in alphabetical order (sh_core.lua and cl_theme.lua always first) for a stable load order.
 if engine.ActiveGamemode() ~= "terrortown" then return end
 
 RMHTTT = RMHTTT or {}
@@ -12,7 +12,13 @@ local function Group(prefix)
 	for _, f in ipairs(file.Find(DIR .. prefix .. "*.lua", "LUA") or {}) do
 		out[#out + 1] = f
 	end
-	table.sort(out)
+	table.sort(out, function(a, b)
+		-- sh_core.lua / cl_theme.lua are the foundations every other file uses: always first in their group
+		local pa = (a == "sh_core.lua" or a == "cl_theme.lua") and 0 or 1
+		local pb = (b == "sh_core.lua" or b == "cl_theme.lua") and 0 or 1
+		if pa ~= pb then return pa < pb end
+		return a < b
+	end)
 	return out
 end
 

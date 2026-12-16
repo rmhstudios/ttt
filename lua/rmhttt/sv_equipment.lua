@@ -151,7 +151,10 @@ local function OrderEquipment(ply, cmd, args)
 	end
 
 	local cost = CostOf(swep_table or item)
-	if ply:GetCredits() < cost then return end
+	if ply:GetCredits() < cost then
+		LANG.Msg(ply, "rmh_buy_nocredits", {cost = cost})
+		return
+	end
 
 	if not R.CanOrderEquipment(ply, id, is_item) then return end
 

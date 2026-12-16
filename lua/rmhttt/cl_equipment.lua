@@ -6,4 +6,5 @@ CreateClientConVar("rmh_cl_buy_autoswitch", "-1", true, true,
 hook.Add("Initialize", "RMHTTT_EquipmentLang", function()
 	if not LANG then return end
 	LANG.AddToLanguage("english", "rmh_buy_noroom", "You can't carry that: drop the weapon in that slot first.")
+	LANG.AddToLanguage("english", "rmh_buy_nocredits", "That costs {cost} credits.")
 end)

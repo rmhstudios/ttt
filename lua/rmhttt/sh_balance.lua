@@ -12,7 +12,25 @@ local R = RMHTTT
 
 local cv_enabled = R.CVar("rmh_balance", 1, "Apply RMH TTT weapon balance changes (takes effect on map change)", 0, 1)
 
-R.Balance = R.Balance or {}
+-- Built-in changes, modelled on how modern TTT2 servers price their shops: items that can wipe several
+-- players or kill anyone in one action cost 2 credits, and one-off power items are limited to one per round.
+R.Balance = {
+	-- "It's High Noon": locks on and one-shots everyone in view
+	weapon_ttt_peacekeeper = {credits = 2},
+	-- single instant-kill shot + 10 s slow motion for everyone
+	weapon_ttt_slowmogun = {credits = 2},
+	-- 50-shot beam, huge damage
+	ttt_kamehameha_swep = {credits = 2},
+	-- summons an unstoppable instant-kill angel on the target
+	ttt_weeping_angel = {credits = 2},
+	-- flamethrower: 150 fuel at 10 ticks/s; one per round
+	weapon_ttt_m2 = {credits = 2, LimitedStock = true},
+	-- rocket damage grows with flight time (~175 dmg / 200 radius at normal range); one loaded + one spare
+	ttt_weapon_rpg = {Primary = {ClipSize = 1, DefaultClip = 1, ClipMax = 2}},
+	-- melee power items: one per round
+	genji_melee = {LimitedStock = true},
+	stungun = {LimitedStock = true},
+}
 R.BalanceApplied = R.BalanceApplied or {}
 
 -- fields that may be overridden; keeps a typo in balance.json from creating junk keys
@@ -51,6 +69,18 @@ end
 
 R.BalanceExtra = R.BalanceExtra or {}
 
+-- shop skins other than RMH's always show a price of 1, so say it in the description
+local function AnnotateCost(cls)
+	if not CLIENT then return end
+	local stored = weapons.GetStored(cls)
+	local cost = stored and tonumber(stored.credits)
+	if not (cost and cost > 1 and istable(stored.EquipMenuData) and isstring(stored.EquipMenuData.desc)) then return end
+	local note = "\n\n[RMH] Costs " .. cost .. " credits."
+	if not string.find(stored.EquipMenuData.desc, note, 1, true) then
+		stored.EquipMenuData.desc = stored.EquipMenuData.desc .. note
+	end
+end
+
 function R.ApplyBalance()
 	if not cv_enabled:GetBool() then return end
 	local n = 0
@@ -60,6 +90,7 @@ function R.ApplyBalance()
 	for cls, ov in pairs(R.BalanceExtra) do
 		if ApplyOne(cls, ov) then n = n + 1 end
 	end
+	for cls in pairs(R.BalanceApplied) do AnnotateCost(cls) end
 	if SERVER then R.Log("balance applied to %d weapons", n) end
 end
 
@@ -117,7 +148,9 @@ else
 		if not istable(t) then return end
 		R.BalanceExtra = t
 		if cv_enabled:GetBool() then
-			for cls, ov in pairs(t) do ApplyOne(cls, ov) end
+			for cls, ov in pairs(t) do
+				if ApplyOne(cls, ov) then AnnotateCost(cls) end
+			end
 		end
 	end)
 end
