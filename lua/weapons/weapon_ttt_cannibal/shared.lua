@@ -12,6 +12,10 @@ SWEP.ViewModelFOV  = 72
 SWEP.ViewModelFlip = true
 end
 
+-- RMH balance: eating a body healed 30 HP (6 x 5) for 1 credit and 3 s frozen in plain sight; now 50 by default
+local RMH_CVar = (RMHTTT and RMHTTT.CVar) or function(n, d, h, mn, mx) return CreateConVar(n, tostring(d), {FCVAR_ARCHIVE, FCVAR_REPLICATED}, h, mn, mx) end
+local cv_heal = RMH_CVar("rmh_cannibal_heal", 50, "HP healed by eating a body with Cannibalism, over 3 s (original 30; can go above max HP)", 0, 200)
+
 -- Always derive from weapon_tttbase.
 SWEP.Base				= "weapon_tttbase"
 
@@ -73,7 +77,13 @@ function SWEP:PrimaryAttack()
 		end)
           self.Weapon:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
 					
-          timer.Create("GivePlyHealth_"..ply:EntIndex(),0.5,6,function() if IsValid(ply) and ply:Alive() then ply:SetHealth(ply:Health()+5) end end)
+          -- RMH: total heal from rmh_cannibal_heal, spread over the same 6 ticks (was a fixed +5 per tick)
+          local total, tick = cv_heal:GetInt(), 0
+          timer.Create("GivePlyHealth_"..ply:EntIndex(),0.5,6,function()
+            tick = tick + 1
+            local amount = math.floor(total * tick / 6) - math.floor(total * (tick - 1) / 6)
+            if IsValid(ply) and ply:Alive() then ply:SetHealth(ply:Health()+amount) end
+          end)
 					
 					timer.Simple(3.1, function() 
 					if IsValid(ply) then

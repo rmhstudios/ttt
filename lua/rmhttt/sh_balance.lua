@@ -12,26 +12,33 @@ local R = RMHTTT
 
 local cv_enabled = R.CVar("rmh_balance", 1, "Apply RMH TTT weapon balance changes (takes effect on map change)", 0, 1)
 
--- Built-in changes, modelled on how modern TTT2 servers price their shops: items that can wipe several
--- players or kill anyone in one action cost 2 credits, and one-off power items are limited to one per round.
+-- Built-in changes, modelled on how modern TTT2 / Custom Roles servers price their shops (BALANCE.md in the
+-- source repo has the full table with before/after numbers, TTK and the reason for each change):
+--   * about one credit per guaranteed kill: items that can wipe several players or always kill cost 2 credits
+--   * one-off power items and multi-target crowd control are limited to one purchase per round
+--   * numbers that live inside weapon/entity code are rmh_* convars (see the weapon files), not fields here
 R.Balance = {
-	-- "It's High Noon": locks on and one-shots everyone in view
+	-- "It's High Noon": locks on to everyone in view (+66 dmg/s each, up to 6 targets) after a global warning
 	weapon_ttt_peacekeeper = {credits = 2},
-	-- single instant-kill shot + 10 s slow motion for everyone
-	weapon_ttt_slowmogun = {credits = 2},
-	-- 50-shot beam, huge damage
+	-- one 1000-dmg shot + 10 s slow motion. RMH: back to 1 credit - a single kill, like the 1-credit AWP/knife
+	weapon_ttt_slowmogun = {credits = 1},
+	-- 3.4 s announced charge, then a 0.5 s beam (50 x 30 dmg + 170/r200 blasts): a room wipe
 	ttt_kamehameha_swep = {credits = 2},
-	-- summons an unstoppable instant-kill angel on the target
+	-- two angels that kill their target as soon as it looks away
 	ttt_weeping_angel = {credits = 2},
-	-- flamethrower: 150 fuel at 10 ticks/s; one per round
-	weapon_ttt_m2 = {credits = 2, LimitedStock = true},
-	-- rocket damage grows with flight time (~175 dmg / 200 radius at normal range); one loaded + one spare
+	-- flamethrower: ~150 dmg/s area + ignite, 12 s of fuel; one per round. Kind/Slot 6 = WEAPON_EQUIP1 (slot 7):
+	-- as a WEAPON_HEAVY it could not be bought while carrying any rifle/shotgun/SMG
+	weapon_ttt_m2 = {credits = 2, LimitedStock = true, Kind = 6, Slot = 6},
+	-- rocket 175 dmg / r200 at point blank, growing with flight time; 1 loaded + rmh_rpg_spare_rockets (1)
 	ttt_weapon_rpg = {Primary = {ClipSize = 1, DefaultClip = 1, ClipMax = 2}},
 	-- katana: slash = Damage x random(6-10); was 60-100 per 0.6 s swing at 1.75x move speed (speed is now rmh_katana_speed, 1.3)
 	genji_melee = {LimitedStock = true, Primary = {Damage = 7}},
+	-- taser: 3 charges; paralysis is now rmh_stungun_paralyze (6 s, was 10)
 	stungun = {LimitedStock = true},
-	-- banana: 15 sub-bombs x 90 blast damage (r230) and buyable without limit - a room wipe for 1 credit
+	-- banana: 15 sub-bombs x 90 blast damage (r230) - a room wipe
 	weapon_banana = {credits = 2, LimitedStock = true},
+	-- two hitscan shots, each launches the victim and blows them up (220 magnitude): two guaranteed kills
+	weapon_blue_firework = {credits = 2},
 	-- exploding chickens that also leave free eggs; once per round
 	weapon_ttt_chickennade = {LimitedStock = true},
 	-- 200/200 blast or crush kill, then you respawn at the landing; once per round
@@ -42,6 +49,13 @@ R.Balance = {
 	weapon_ttt_spartankick = {LimitedStock = true},
 	-- SLAM: two 1000-damage tripmines
 	weapon_ttt_slam = {LimitedStock = true},
+	-- launches everyone in r400; push is now rmh_superdiscomb_force (650, was 3000 = lethal fall for the whole group)
+	weapon_ttt_confgrenade_s = {LimitedStock = true},
+	-- ragdolls everyone in r200 and drops their gun for rmh_gravnade_time (6 s, was 10)
+	weapon_ttt_gimnade = {LimitedStock = true},
+	-- everyone in r300 dances (can't shoot) for 5 s; once per round. Kind/Slot 7 = WEAPON_EQUIP2 (slot 8):
+	-- as a WEAPON_NADE it could not be bought while carrying any floor grenade
+	weapon_boogiebomb = {LimitedStock = true, Kind = 7, Slot = 7},
 }
 R.BalanceApplied = R.BalanceApplied or {}
 
@@ -70,9 +84,28 @@ local function Merge(dst, src, allowed, path)
 	end
 end
 
+-- pre-balance Primary values, so TTT Weapon Stats Changer (lua/autorun/ttt_weapon_stats_changer.lua), whose
+-- <class>_damage etc. convars default to them, can tell "unchanged by the owner" from a real override
+R.BalanceOriginal = R.BalanceOriginal or {}
+R.BalanceOriginalSeen = R.BalanceOriginalSeen or {} -- survives a Lua refresh, so it never records balanced values
+local seenOriginal = R.BalanceOriginalSeen
+
+local function RecordOriginal(cls, stored, override)
+	if not (istable(override.Primary) and istable(stored.Primary)) then return end
+	R.BalanceOriginal[cls] = R.BalanceOriginal[cls] or {}
+	seenOriginal[cls] = seenOriginal[cls] or {}
+	for k in pairs(override.Primary) do
+		if not seenOriginal[cls][k] then
+			seenOriginal[cls][k] = true
+			R.BalanceOriginal[cls][k] = stored.Primary[k]
+		end
+	end
+end
+
 local function ApplyOne(cls, override)
 	local stored = weapons.GetStored(cls)
 	if not stored then return false end
+	RecordOriginal(cls, stored, override)
 	Merge(stored, override, ALLOWED, cls .. ".")
 	-- CLIENT copies the EquipMenuData description shown in the shop; keep it in sync when credits change
 	R.BalanceApplied[cls] = true

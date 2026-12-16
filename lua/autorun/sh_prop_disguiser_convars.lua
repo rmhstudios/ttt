@@ -1,5 +1,7 @@
-CreateConVar("ttt_prop_disguiser_time", 10, {FCVAR_NOTIFY, FCVAR_ARCHIVE})
-CreateConVar("ttt_prop_disguiser_cooldown", 30, {FCVAR_NOTIFY, FCVAR_ARCHIVE})
+-- RMH balance: 10 s as a prop (at half health) then 30 s of cooldown was too short to hide or set up an ambush;
+-- now 20 s / 20 s (originals 10 / 30)
+CreateConVar("ttt_prop_disguiser_time", 20, {FCVAR_NOTIFY, FCVAR_ARCHIVE})
+CreateConVar("ttt_prop_disguiser_cooldown", 20, {FCVAR_NOTIFY, FCVAR_ARCHIVE})
 CreateConVar("ttt_prop_disguiser_min_prop_size", 5, {FCVAR_NOTIFY, FCVAR_ARCHIVE})
 CreateConVar("ttt_prop_disguiser_max_prop_size", 100, {FCVAR_NOTIFY, FCVAR_ARCHIVE})
 

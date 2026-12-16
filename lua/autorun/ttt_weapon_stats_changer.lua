@@ -96,6 +96,14 @@ hook.Add("TTTPrepareRound", "TTTWeaponStatsChangerApply", function()
             local cvarName = class .. "_" .. statName
             local cvar = convars[cvarName] or GetConVar(cvarName)
             if not cvar or not isnumber(statValue) then continue end -- RMH: never overwrite a non-number stat
+            -- RMH: only apply stats the server owner actually changed. The convars are created on InitPostEntity,
+            -- before RMH's balance table (lua/rmhttt/sh_balance.lua) is applied, so their defaults are the addons'
+            -- original values; writing an unchanged convar back here silently undid every balanced Primary stat.
+            -- On clients the convar can be created after the balance ran, so also compare with the pre-balance value
+            -- the balance recorded (RMHTTT.BalanceOriginal).
+            local orig = RMHTTT and RMHTTT.BalanceOriginal and RMHTTT.BalanceOriginal[class]
+            orig = orig and orig[translatedNames[statName]]
+            if cvar:GetString() == cvar:GetDefault() or (isnumber(orig) and math.abs(cvar:GetFloat() - orig) < 1e-4) then continue end
             -- Set the weapon to the convar's value
             SWEP.Primary[translatedNames[statName]] = cvar:GetFloat()
         end

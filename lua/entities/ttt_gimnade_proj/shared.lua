@@ -7,7 +7,10 @@ ENT.Type = "anim"
 ENT.Base = "ttt_basegrenade_proj"
 ENT.Model = Model("models/weapons/w_eq_fraqgrenade_thrown.mdl")
 
-local FreezeTime = 10
+-- RMH balance: everyone in the blast was a helpless ragdoll (weapon dropped) for 10 s, buyable without limit
+-- (now once per round in sh_balance.lua) - long enough to execute a whole group.
+local RMH_CVar = (RMHTTT and RMHTTT.CVar) or function(n, d, h, mn, mx) return CreateConVar(n, tostring(d), {FCVAR_ARCHIVE, FCVAR_REPLICATED}, h, mn, mx) end
+local cv_freeze = RMH_CVar("rmh_gravnade_time", 6, "Seconds a Grav Nade keeps its victims floating as ragdolls (original 10)", 1, 30)
 local BlastRadius = 200
 
 
@@ -68,7 +71,7 @@ local function MakeRagdoll(player,velocity)
 	GIMNade.Health = player:Health()
 	GIMNade.EquipmentItems = player:GetEquipmentItems()
 	GIMNade.Credits = player:GetCredits()
-	GIMNade.UnfreezeTime = CurTime() + FreezeTime
+	GIMNade.UnfreezeTime = CurTime() + cv_freeze:GetFloat()
 	-- RMH: Spawn() on release runs ResetRoundFlags; keep what it would wipe
 	GIMNade.Bought = table.Copy(player.bought or {})
 	GIMNade.Kills = table.Copy(player.kills or {})
@@ -226,11 +229,11 @@ function ENT:Explode(trace)
 		local velocity = (Vector(BlastRadius,BlastRadius,BlastRadius)-(v:GetPos()-self:GetPos()))*0.2
 		local phys_obj = v:GetPhysicsObject()
 		if FloatingEntities[v] then
-			FloatingEntities[v].UnfreezeTime = CurTime() + FreezeTime
+			FloatingEntities[v].UnfreezeTime = CurTime() + cv_freeze:GetFloat()
 		elseif v:IsPlayer() and IsValid(v.RMH_GravRagdoll) and FloatingEntities[v.RMH_GravRagdoll] then
 			-- RMH: already floating (the parented player is found too): extend, don't
 			-- ragdoll twice (the 2nd snapshot had no weapons and wiped the restore)
-			FloatingEntities[v.RMH_GravRagdoll].UnfreezeTime = CurTime() + FreezeTime
+			FloatingEntities[v.RMH_GravRagdoll].UnfreezeTime = CurTime() + cv_freeze:GetFloat()
 		elseif v:IsPlayer() and v:Alive() and v:IsTerror() then
 			if v:InVehicle() then
 				local vehicle = v:GetParent()
@@ -243,7 +246,7 @@ function ENT:Explode(trace)
 		elseif (phys_obj:IsValid() and not v.GIMNade) then
 			local GIMNade = {} -- RMH: was global
 			GIMNade.GravityDisabled = not phys_obj:IsGravityEnabled()
-			GIMNade.UnfreezeTime = CurTime() + FreezeTime
+			GIMNade.UnfreezeTime = CurTime() + cv_freeze:GetFloat()
 			Float(v,false,velocity)
 			FloatingEntities[v] = GIMNade
 		end

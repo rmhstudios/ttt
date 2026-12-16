@@ -132,13 +132,19 @@ end
 -- credited to the mimic itself instead of the traitor who spawned them.
 -- NOTE: lua/autorun/stig_ttt_weapon_fixes.lua (TTT Tweaks and Fixes) replaces this function via
 -- PreRegisterSWEP; that override should be dropped so this version is used.
+-- RMH balance: the count was math.random(1, 60) - anything from a wasted credit to a map-wide swarm.
+local RMH_CVar = (RMHTTT and RMHTTT.CVar) or function(n, d, h, mn, mx) return CreateConVar(n, tostring(d), {FCVAR_ARCHIVE, FCVAR_REPLICATED}, h, mn, mx) end
+local cv_min = RMH_CVar("rmh_mimic_min", 12, "Fewest props the Mimic Spawner turns into mimics (original 1)", 1, 100)
+local cv_max = RMH_CVar("rmh_mimic_max", 30, "Most props the Mimic Spawner turns into mimics (original 60)", 1, 100)
+
 function SWEP:PrimaryAttack()
 	if CLIENT then return end
 	local owner = self:GetOwner()
 	if not IsValid(owner) then return end
 
-	local maxmodel = 60
-	for i = 1, math.random( 1, maxmodel ) do
+	local minmodel = cv_min:GetInt() -- RMH: was 1
+	local maxmodel = math.max(cv_max:GetInt(), minmodel) -- RMH: was 60
+	for i = 1, math.random( minmodel, maxmodel ) do
 		local ent = ents.Create("ttt_minictest") -- This creates our npc entity
 		if IsValid(ent) then
 			ent:Spawn()
