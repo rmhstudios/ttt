@@ -1,5 +1,8 @@
 # RMH TTT
 
+[![Build and release](https://github.com/stickms/rmh-ttt/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/stickms/rmh-ttt/actions/workflows/build.yml)
+[![Publish to Workshop](https://github.com/stickms/rmh-ttt/actions/workflows/workshop.yml/badge.svg?branch=main)](https://github.com/stickms/rmh-ttt/actions/workflows/workshop.yml)
+
 One Workshop addon that replaces almost everything in the "TTT Mods" collection: Town of Terror roles, about 55 shop weapons and items, Randomat, MapVote, Death Panel, HUD and quality-of-life addons. Every bug we found is fixed, there are 14 new roles, the whole interface has a new look you can customise, and balance is closer to modern TTT servers.
 
 Maps and gun packs are **not** included, so you can keep adding your own to each server.
@@ -34,6 +37,78 @@ RMH TTT is a single Workshop item. Players download only that item when they joi
    - Unlisted items don't show up in Workshop search; only people with the link (or your server) can get them.
 3. **Paste the description.** Use `rmh_ttt_workshop_description.txt` as the item's description. It credits every original addon and author.
 4. The `.gma` is about 490 MB. If Steam refuses it as too large, tell me and I'll trim unused content.
+
+---
+
+## Automatic builds, releases and Workshop updates (GitHub Actions)
+
+Two workflows run on every push to `main`. Pushes that only change `.md` files are skipped. Both can also be run by hand from the **Actions** tab (**Run workflow**). The commit message becomes the release notes and the Workshop change note.
+
+| Workflow | What it does | Setup |
+|---|---|---|
+| **Build and release** (`build.yml`) | Builds `rmh_ttt.zip` (the server folder) and `rmh_ttt.gma` and attaches both to a new release under **Releases**. Keeps the newest 15. | None. It always runs. |
+| **Publish to Workshop** (`workshop.yml`) | Builds `rmh_ttt.gma` and updates the Workshop item. | The variable and secrets below. Without them it finishes with a "not configured" warning and uploads nothing. |
+
+**Status:**
+- The two badges at the top of this README show whether the latest run of each workflow passed or failed.
+- Every commit gets a ✓ or ✗ per workflow on GitHub.
+- Each run's summary page says what happened: "✅ Release created", "✅ Published to the Workshop", "⚠️ Not configured", or "❌ ... failed" with the step to look at.
+- While the Workshop publish isn't set up, its badge stays green, because "not configured" isn't a failure. The run summary shows the warning.
+
+The newest server zip is always at **Releases** → latest → `rmh_ttt.zip`.
+
+Create the Workshop item once by hand first (see above), then add:
+
+### Variables
+
+Repository **Settings** → **Secrets and variables** → **Actions** → **Variables** tab → **New repository variable**:
+
+| Name | Value |
+|---|---|
+| `WORKSHOP_ID` | The Workshop item's id: the number after `?id=` in its URL. |
+| `WORKSHOP_SYNC_DESCRIPTION` | Optional. `true` replaces the Workshop description with `workshop/description.txt` on every update. Leave it unset to edit the description on Steam. |
+
+### Secrets
+
+Same page, **Secrets** tab → **New repository secret**:
+
+| Name | Value |
+|---|---|
+| `STEAM_USERNAME` | Steam login name of the account that owns the Workshop item (the login name, not the display name). |
+| `STEAM_PASSWORD` | That account's password. |
+| `STEAM_CONFIG_VDF` | Only if the account has Steam Guard (see below). With Steam Guard off, `STEAM_USERNAME` and `STEAM_PASSWORD` are all you need. |
+| `STEAM_SHARED_SECRET` | Alternative to `STEAM_CONFIG_VDF`: the mobile authenticator's `shared_secret`. Only if you already have it, e.g. from Steam Desktop Authenticator. |
+
+### Steam Guard: making `STEAM_CONFIG_VDF`
+
+GitHub can't type in a Steam Guard code, so log in with steamcmd once on your own PC and give GitHub the saved login:
+
+1. Download steamcmd from Valve ([Windows](https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip), [Linux](https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz)) and unpack it into an empty folder.
+2. In that folder, run the command below (on Linux, use `./steamcmd.sh` instead of `steamcmd`). Enter your password and the Steam Guard code from the Steam app or email.
+   ```bash
+   steamcmd +login YOUR_LOGIN_NAME +quit
+   ```
+3. Run the same command again. It should log in **without** asking for a code. If it asks again, repeat this step.
+4. Convert `config/config.vdf` (inside the steamcmd folder) to base64:
+   - Windows (PowerShell, in the steamcmd folder):
+     ```powershell
+     [Convert]::ToBase64String([IO.File]::ReadAllBytes("config\config.vdf")) | Set-Clipboard
+     ```
+   - Linux: `base64 -w0 config/config.vdf`
+   - macOS: `base64 -i config/config.vdf`
+5. Paste the result as the `STEAM_CONFIG_VDF` secret.
+
+This file is a login token, so treat it like your password. Never commit it.
+
+The saved login eventually expires. The run then fails with a Steam Guard or login error. Repeat steps 2–5 to refresh it.
+
+### Notes
+
+- **Account:** use the account that owns the item: create the item with `gmpublish` while logged in to Steam as that account. The account also needs to own Garry's Mod. A dedicated account with Steam Guard off works with just the username and password.
+- **Who can publish:** anyone with write access to this repository can publish to the Workshop and change the workflow, so only give write access to people you trust with the item.
+- **Visibility:** updates keep the item's visibility (Unlisted). They don't change it.
+- **Actions minutes:** each run uploads about 490 MB and takes a few minutes. Private repositories get a monthly allowance of free Actions minutes.
+- **Failed runs:** check the **Upload to the Workshop** step's log. steamcmd's own message (for example "Access Denied" or "Invalid Password") says what went wrong.
 
 ---
 

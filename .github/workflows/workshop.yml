@@ -1,0 +1,141 @@
+# Publish to Workshop: on every push to main (and on manual runs) builds rmh_ttt.gma and updates
+# the RMH TTT Workshop item with steamcmd.
+#
+# Setup (Settings -> Secrets and variables -> Actions):
+#   Variables tab:  WORKSHOP_ID                  id of the Workshop item (create it once with gmpublish)
+#                   WORKSHOP_SYNC_DESCRIPTION    optional, "true" = replace the Workshop description
+#                                                with workshop/description.txt on every update
+#   Secrets tab:    STEAM_USERNAME, STEAM_PASSWORD
+#                   plus ONE of these only if the account has Steam Guard:
+#                   STEAM_SHARED_SECRET          mobile authenticator shared_secret (base64)
+#                   STEAM_CONFIG_VDF             base64 of steamcmd's config/config.vdf after a manual login
+# Until WORKSHOP_ID, STEAM_USERNAME and STEAM_PASSWORD are set, the run finishes with a
+# "not configured" warning and uploads nothing. Releases (build.yml) do not depend on this.
+
+name: Publish to Workshop
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+    inputs:
+      changenote:
+        description: "Change note shown on the Workshop page"
+        required: false
+        default: ""
+
+concurrency:
+  group: workshop-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check setup
+        id: cfg
+        env:
+          WORKSHOP_ID: ${{ vars.WORKSHOP_ID }}
+          HAS_USER: ${{ secrets.STEAM_USERNAME != '' }}
+          HAS_PASS: ${{ secrets.STEAM_PASSWORD != '' }}
+        run: |
+          missing=()
+          [ -n "$WORKSHOP_ID" ] || missing+=("variable WORKSHOP_ID")
+          [ "$HAS_USER" = "true" ] || missing+=("secret STEAM_USERNAME")
+          [ "$HAS_PASS" = "true" ] || missing+=("secret STEAM_PASSWORD")
+          if [ ${#missing[@]} -gt 0 ]; then
+            list=$(printf '%s, ' "${missing[@]}"); list=${list%, }
+            echo "::warning::Workshop publish is not configured (missing: $list). Nothing was uploaded."
+            echo "### ⚠️ Not configured: nothing uploaded (missing: $list)" >> "$GITHUB_STEP_SUMMARY"
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.configured == 'true'
+        with:
+          fetch-depth: 1
+
+      - name: Build rmh_ttt.gma
+        if: steps.cfg.outputs.configured == 'true'
+        run: |
+          mkdir -p build
+          python3 tools/build_gma.py . build/rmh_ttt.gma
+
+      - name: Install steamcmd
+        if: steps.cfg.outputs.configured == 'true'
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lib32gcc-s1 > /dev/null
+          mkdir -p "$HOME/Steam"
+          curl -sSL https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz | tar -xz -C "$HOME/Steam"
+          # first run updates steamcmd itself
+          "$HOME/Steam/steamcmd.sh" +quit < /dev/null > /dev/null || true
+
+      - name: Write workshop_build_item file
+        if: steps.cfg.outputs.configured == 'true'
+        env:
+          WORKSHOP_ID: ${{ vars.WORKSHOP_ID }}
+          PREVIEW: workshop/icon.jpg
+          DESCRIPTION_FILE: ${{ vars.WORKSHOP_SYNC_DESCRIPTION == 'true' && 'workshop/description.txt' || '' }}
+          NOTE_INPUT: ${{ github.event.inputs.changenote }}
+          NOTE_COMMIT: ${{ github.event.head_commit.message }}
+        run: |
+          note="${NOTE_INPUT:-$NOTE_COMMIT}"
+          export CHANGENOTE="${note:-Update}
+
+          Commit ${GITHUB_SHA::7} (${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA})"
+          python3 tools/workshop.py vdf build/rmh_ttt.gma build/workshop.vdf
+
+      - name: Upload to the Workshop
+        if: steps.cfg.outputs.configured == 'true'
+        env:
+          STEAM_USERNAME: ${{ secrets.STEAM_USERNAME }}
+          STEAM_PASSWORD: ${{ secrets.STEAM_PASSWORD }}
+          STEAM_SHARED_SECRET: ${{ secrets.STEAM_SHARED_SECRET }}
+          STEAM_CONFIG_VDF: ${{ secrets.STEAM_CONFIG_VDF }}
+          WORKSHOP_ID: ${{ vars.WORKSHOP_ID }}
+        run: |
+          if [ -z "$STEAM_USERNAME" ]; then
+            echo "::error::Secret STEAM_USERNAME is not set"; exit 1
+          fi
+          code=""
+          if [ -n "$STEAM_SHARED_SECRET" ]; then
+            code="$(python3 tools/workshop.py totp)"
+            echo "::add-mask::$code"
+          elif [ -n "$STEAM_CONFIG_VDF" ]; then
+            mkdir -p "$HOME/Steam/config"
+            echo "$STEAM_CONFIG_VDF" | base64 -d > "$HOME/Steam/config/config.vdf"
+          fi
+
+          login=(+login "$STEAM_USERNAME")
+          if [ -n "$STEAM_PASSWORD" ]; then login+=("$STEAM_PASSWORD"); fi
+          if [ -n "$code" ]; then login+=("$code"); fi
+
+          set +e
+          "$HOME/Steam/steamcmd.sh" "${login[@]}" \
+            +workshop_build_item "$PWD/build/workshop.vdf" +quit < /dev/null 2>&1 | tee build/steamcmd.log
+          status=${PIPESTATUS[0]}
+          set -e
+          rm -f "$HOME/Steam/config/config.vdf"
+
+          # steamcmd often exits 0 on failure, so read its log too
+          # (ILocalize::AddFile "failed to load file" lines are harmless and always printed)
+          if [ "$status" -ne 0 ] || grep -v "ILocalize::AddFile" build/steamcmd.log \
+              | grep -Eqi "error|failed|invalid password|steam guard|two-factor|rate limit"; then
+            echo "::error::steamcmd did not publish the item (exit $status); see the log above"
+            exit 1
+          fi
+          echo "### ✅ Published to the Workshop: https://steamcommunity.com/sharedfiles/filedetails/?id=$WORKSHOP_ID" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report failure
+        if: failure()
+        run: echo "### ❌ Workshop publish failed. Open the failed step above for steamcmd's message." >> "$GITHUB_STEP_SUMMARY"

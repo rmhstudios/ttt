@@ -1,0 +1,86 @@
+# Build and release: on every push to main (and on manual runs) builds rmh_ttt.gma and rmh_ttt.zip
+# (the server folder) and attaches both to a new GitHub Release named build-<date>-<commit>.
+# Needs no setup and runs whether or not the Workshop publish is configured. The newest 15 build
+# releases are kept.
+
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+    inputs:
+      changenote:
+        description: "Release notes (default: the commit message)"
+        required: false
+        default: ""
+
+concurrency:
+  group: build-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Build rmh_ttt.gma and rmh_ttt.zip
+        run: |
+          mkdir -p build
+          python3 tools/build_gma.py . build/rmh_ttt.gma --zip build/rmh_ttt.zip --zip-root rmh_ttt | tee build/build.log
+          {
+            echo "### ✅ Build succeeded"
+            echo
+            echo "| File | Size |"
+            echo "|---|---|"
+            echo "| rmh_ttt.gma | $(du -h build/rmh_ttt.gma | cut -f1) |"
+            echo "| rmh_ttt.zip | $(du -h build/rmh_ttt.zip | cut -f1) |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTE_INPUT: ${{ github.event.inputs.changenote }}
+          NOTE_COMMIT: ${{ github.event.head_commit.message }}
+        run: |
+          short="${GITHUB_SHA::7}"
+          tag="build-$(date -u +%Y%m%d-%H%M)-$short"
+          note="${NOTE_INPUT:-$NOTE_COMMIT}"
+          {
+            echo "${note:-Manual build}"
+            echo
+            echo "Commit ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}"
+            echo
+            echo "**Server install:** unzip \`rmh_ttt.zip\` into \`garrysmod/addons/\` (you get \`garrysmod/addons/rmh_ttt/\`)."
+            echo "Remove the old \`rmh_ttt\` folder first. Skip this if the server gets RMH TTT from the Workshop."
+            echo
+            echo "\`rmh_ttt.gma\` is the same build as the Workshop upload."
+          } > build/notes.md
+          gh release create "$tag" build/rmh_ttt.zip build/rmh_ttt.gma \
+            --target "$GITHUB_SHA" --title "RMH TTT $(date -u +%Y-%m-%d) ($short)" --notes-file build/notes.md --latest
+          echo "### ✅ Release created: [$tag](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/$tag)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the newest 15 build releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 200 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("build-"))] | sort_by(.createdAt) | reverse | .[15:] | .[].tagName' \
+          | while read -r t; do
+              [ -n "$t" ] && gh release delete "$t" --yes --cleanup-tag
+            done
+
+      - name: Report failure
+        if: failure()
+        run: echo "### ❌ Build or release failed. Open the failed step above for the error." >> "$GITHUB_STEP_SUMMARY"
