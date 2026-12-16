@@ -42,6 +42,9 @@ local function SkipItem(id)
 	return EQUIP_DISGUISE ~= nil and id == EQUIP_DISGUISE
 end
 
+-- weapons that only work for the traitor team (the Traitorfier refunds and strips itself from anyone else)
+local SKIP_WEAPONS = {ttt_weapon_traitorfier = true}
+
 local function EnsureTables(id)
 	EquipmentItems = EquipmentItems or {}
 	EquipmentItems[id] = EquipmentItems[id] or {}
@@ -108,7 +111,7 @@ if SERVER then
 		local custom = file.Exists("tot_shops/" .. NL .. "_shop.json", "DATA")
 		local classes = {}
 		for _, w in ipairs(custom and {} or weapons.GetList()) do
-			local stored = w.ClassName and weapons.GetStored(w.ClassName)
+			local stored = w.ClassName and not SKIP_WEAPONS[w.ClassName] and weapons.GetStored(w.ClassName)
 			local cb = stored and stored.CanBuy
 			if istable(cb) then
 				for _, src in ipairs(sources) do
