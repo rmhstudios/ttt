@@ -29,7 +29,17 @@ local function GetTextForRole(role)
 		if role_data.has_shop or role == ROLE_INFECTED then
 			params.menukey = menukey
 		end
-		return LANG.GetParamTranslation("info_popup_" .. role_data.name_lower, params)
+		local text = LANG.GetParamTranslation("info_popup_" .. role_data.name_lower, params)
+		-- RMH: special traitor roles (ROLE.is_traitor_team) get the same "your fellow traitors" list as the Traitor
+		if role_data.is_traitor_team then
+			local names = {}
+			for _, ply in player.Iterator() do
+				if ply ~= LocalPlayer() and ply:IsTraitor() then names[#names + 1] = ply:Nick() end
+			end
+			text = text .. "\n\n" .. (#names > 0 and ("Your fellow traitors:\n    " .. table.concat(names, "\n    "))
+				or "You are the only traitor this round.")
+		end
+		return text
 	end
 
 	return "You have been assigned a role!"
