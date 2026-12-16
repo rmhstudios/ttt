@@ -75,6 +75,7 @@ function SWEP:PrimaryAttack()
         local trace = util.TraceLine(tracedata)
        
         local door = trace.Entity
+        if not IsValid(door) then return end -- RMH: aiming at nothing/the world used to error
         if DCheck( door, self.Owner ) then
                
                 if SERVER then -- I decided to do this instead of using SWEP delays.
@@ -127,7 +128,7 @@ end
 function SWEP:SecondaryAttack()
         -- Allows the player to unlock their door
         if not self:CanSecondaryAttack() then return end
-        self:SetNextPrimaryFire(CurTime()+self.Primary.Delay)
+        self:SetNextSecondaryFire(CurTime()+self.Primary.Delay) -- RMH: was SetNextPrimaryFire, so unlocking had no cooldown
        
         if not IsValid(self.Owner) then return end -- RMH
         local pos = self.Owner:GetShootPos()
@@ -139,6 +140,7 @@ function SWEP:SecondaryAttack()
         local trace = util.TraceLine(tracedata)
        
         local door = trace.Entity
+        if not IsValid(door) then return end -- RMH: aiming at nothing/the world used to error
        
         if (door:GetNWBool("TTTLocked") == true and DCheck( door, self.Owner ) ) then
                 local locker = door:GetNWEntity("DoorOwner")
