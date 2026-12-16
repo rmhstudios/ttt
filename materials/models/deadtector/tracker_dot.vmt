@@ -1,0 +1,19 @@
+"UnLitGeneric"
+{
+	$basetexture "models\Lt_C\AlienIsolation\Track3r\tracker_dot"
+	$additive 1
+	$nocull 1
+
+	Proxies
+	{
+		Sine 
+		{
+			resultVar	$alpha
+			sineperiod	3
+			sinemin		.15
+			sinemax		1
+		}
+ 	}
+}
+
+

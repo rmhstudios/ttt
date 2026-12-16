@@ -1,0 +1,190 @@
+-- Town of Terror - Random Weapon/Ammo Placement, driven by each map's saved group config
+
+if not SERVER then return end
+
+local SAVE_DIR = "totmapconfig"
+
+-- finds the saved group whose maps list contains the current map - only runs once per map
+local function FindClaimingGroup()
+	local mapname = game.GetMap()
+
+	for _, fname in ipairs(file.Find(SAVE_DIR .. "/*.json", "DATA") or {}) do
+		local json = file.Read(SAVE_DIR .. "/" .. fname, "DATA")
+		local group = json and util.JSONToTable(json)
+
+		if group and group.maps and table.HasValue(group.maps, mapname) then
+			return group
+		end
+	end
+
+	return nil
+end
+
+local ClaimingGroup, ClaimingGroupChecked
+
+-- global so tot_random_weapon/tot_random_ammo can pick from this group's curated pool without re-scanning
+function TOT_GetClaimingGroup()
+	if not ClaimingGroupChecked then
+		ClaimingGroup = FindClaimingGroup()
+		ClaimingGroupChecked = true
+	end
+	return ClaimingGroup
+end
+
+-- keyed by real type, not prefix - some item_ spots are weapons and vice versa (weapon_slam)
+local replace_category = {
+	["item_ammo_pistol"] = "ammo",
+	["item_box_buckshot"] = "ammo",
+	["item_ammo_smg1"] = "ammo",
+	["item_ammo_357"] = "ammo",
+	["item_ammo_357_large"] = "ammo",
+	["item_ammo_revolver"] = "ammo",
+	["item_ammo_ar2"] = "ammo",
+	["item_ammo_ar2_large"] = "ammo",
+	["item_ammo_smg1_grenade"] = "weapon",
+	["item_battery"] = "ammo",
+	["item_healthkit"] = "weapon",
+	["item_suitcharger"] = "weapon",
+	["item_ammo_ar2_altfire"] = "weapon",
+	["item_rpg_round"] = "ammo",
+	["item_ammo_crossbow"] = "ammo",
+	["item_healthvial"] = "weapon",
+	["item_healthcharger"] = "ammo",
+	["item_ammo_crate"] = "weapon",
+	["item_item_crate"] = "ammo",
+
+	["weapon_smg1"] = "weapon",
+	["weapon_shotgun"] = "weapon",
+	["weapon_ar2"] = "weapon",
+	["weapon_357"] = "weapon",
+	["weapon_crossbow"] = "weapon",
+	["weapon_rpg"] = "weapon",
+	["weapon_slam"] = "ammo",
+	["weapon_frag"] = "weapon",
+	["weapon_crowbar"] = "weapon"
+}
+
+-- SWEP.Totmapweapon opts a weapon in without needing real AutoSpawnable - a plain custom field, harmless in any other gamemode
+local function IsAutoSpawnableWeapon(cls)
+	for _, w in ipairs(ents.TTT.GetSpawnableSWEPs()) do
+		if WEPS.GetClass(w) == cls then return true end
+	end
+
+	local wep = weapons.GetStored(cls)
+	return wep ~= nil and wep.Totmapweapon == true
+end
+
+local function IsSpawnableAmmo(cls)
+	return table.HasValue(ents.TTT.GetSpawnableAmmo(), cls)
+end
+
+local function GetCategory(cls)
+	local category = replace_category[cls]
+	if category then return category end
+	if IsAutoSpawnableWeapon(cls) then return "weapon" end
+	if IsSpawnableAmmo(cls) then return "ammo" end
+	return nil
+end
+
+-- our duplicates take over wherever vanilla's random-pick classname would spawn
+local function RealSpawnClass(cls)
+	if cls == "ttt_random_weapon" then return "tot_random_weapon" end
+	if cls == "ttt_random_ammo" then return "tot_random_ammo" end
+	return cls
+end
+
+local function ReplaceEnt(ent, newname)
+	newname = RealSpawnClass(newname)
+
+	local pos, ang = ent:GetPos(), ent:GetAngles()
+	ent:Remove()
+
+	local rent = ents.Create(newname)
+	rent:SetPos(pos)
+	rent:SetAngles(ang)
+	rent:Spawn()
+	rent:Activate()
+end
+
+-- random_weapons/random_ammo win outright, otherwise fall back to the group's per-slot Map Weapons/Ammo choice
+local function ApplyGroupPlacement(group)
+	local todo = {}
+	for _, ent in ipairs(ents.GetAll()) do
+		if IsValid(ent) then
+			local cls = ent:GetClass()
+			local category = GetCategory(cls)
+
+			if category and not (category == "weapon" and ent.AllowDelete == false) then
+				local owner = ent.GetOwner and ent:GetOwner()
+				local parent = ent:GetParent()
+
+				if not (IsValid(owner) or IsValid(parent)) then
+					if category == "weapon" then
+						if group.random_weapons then
+							table.insert(todo, {ent = ent, newname = "ttt_random_weapon"})
+						else
+							local chosen = group.map_weapon_slots and group.map_weapon_slots[cls]
+							if chosen and chosen ~= cls then
+								table.insert(todo, {ent = ent, newname = chosen})
+							end
+						end
+					else
+						if group.random_ammo then
+							table.insert(todo, {ent = ent, newname = "ttt_random_ammo"})
+						else
+							local chosen = group.map_ammo_slots and group.map_ammo_slots[cls]
+							if chosen and chosen ~= cls then
+								table.insert(todo, {ent = ent, newname = chosen})
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+
+	for _, item in ipairs(todo) do
+		if IsValid(item.ent) then
+			ReplaceEnt(item.ent, item.newname)
+		end
+	end
+end
+
+-- tot_setskin is a concommand not a convar, so we track what we last applied ourselves
+local LastAppliedSkin
+
+local function ApplySkinIfDifferent(skin_name)
+	if LastAppliedSkin == skin_name then return end
+	LastAppliedSkin = skin_name
+	TOT_ApplySkin(skin_name)
+end
+
+local function ReplaceMapWeapons()
+	local group = TOT_GetClaimingGroup()
+
+	if not group then
+		ApplySkinIfDifferent(GetConVar("tot_default_skin"):GetString())
+		return
+	end
+
+	ApplyGroupPlacement(group)
+
+	if group.hud_skin then
+		ApplySkinIfDifferent(group.hud_skin)
+	end
+end
+
+-- wrap a vanilla ents.TTT placement function: call the original first (unchanged), then sweep
+local function WrapPlacement(fnname)
+	local original = ents.TTT[fnname]
+	ents.TTT[fnname] = function(...)
+		original(...)
+		ReplaceMapWeapons()
+	end
+end
+
+-- only wraps PlaceExtraWeapons, not ReplaceEntities too - that would sweep twice per round and re-randomize an already-picked spot
+hook.Add("Initialize", "TOT_WrapWeaponPlacement", function()
+	WrapPlacement("ProcessImportScript")
+	WrapPlacement("PlaceExtraWeapons")
+end)

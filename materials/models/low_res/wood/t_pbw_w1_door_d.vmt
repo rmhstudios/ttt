@@ -1,0 +1,5 @@
+"VertexlitGeneric"
+{
+	"$basetexture" "models/low_res/Wood/T_PBW_W1_Door_D"
+	"$nocull" 1
+}

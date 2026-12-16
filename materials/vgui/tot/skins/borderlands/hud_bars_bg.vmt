@@ -1,0 +1,17 @@
+"UnlitGeneric"
+{
+	"$basetexture" "vgui/tot/skins/borderlands/hud_bars_bg"
+	"$nolod" 1
+    $softedges		1
+    $edgesoftnessstart	.8
+    	$edgesoftnessend	.6
+	$scaleedgesoftnessbasedonscreenres 2
+	"$translucent" 1
+	"$vertexalpha" 1
+	$ignorez	1
+	"$vertexcolor" 1
+}
+
+
+
+

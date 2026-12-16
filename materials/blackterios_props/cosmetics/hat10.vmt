@@ -1,0 +1,8 @@
+"VertexlitGeneric"
+{
+	"$basetexture" "blackterios_props/cosmetics/hat10"
+	"$alphatest" 1
+	"$nocull" 1
+	"$nodecal" 1
+	"$translucent" 1
+}

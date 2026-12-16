@@ -1,0 +1,14 @@
+"VertexLitGeneric"
+{
+    "$baseTexture" "seekgull/models/items/W_grenadesheet"
+    "$envmap" "env_cubemap"    
+    "$model" 1
+
+    "$normalmapalphaenvmapmask"    "1"
+    "$envmaptint"                "[0.04 0.04 .05]"
+
+
+
+}
+
+

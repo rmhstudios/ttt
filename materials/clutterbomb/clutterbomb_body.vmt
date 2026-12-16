@@ -1,0 +1,15 @@
+"VertexLitGeneric"
+{
+    "$baseTexture" "clutterbomb/models/weapons/v_grenade/grenade body"
+    "$envmap" "env_cubemap"    
+    "$model" 1
+
+    "$normalmapalphaenvmapmask"    "1"
+    "$envmaptint"                "[0.04 0.04 .05]"
+
+
+
+
+}
+
+

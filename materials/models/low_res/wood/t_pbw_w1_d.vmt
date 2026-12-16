@@ -1,0 +1,6 @@
+"VertexlitGeneric"
+{
+	"$basetexture" "models/low_res/Wood/T_PBW_W1_D"
+        "$bumpmap"     "models/low_res/Wood/T_PBW_W1_N"
+	"$nocull" 1
+}

@@ -1,0 +1,1 @@
+-- placeholder so AddCSLuaFile scans of this folder don't error - abilities load dynamically via weapon_inf_claw

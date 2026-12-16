@@ -1,0 +1,1 @@
+VertexLitGeneric{$baseTexture tttfof/playermodels/mexican/bodytexture08_red $bumpmap tttfof/playermodels/mexican/body_normal09 $nocull 1 $phong 1 $phongexponent 1 $phongboost .1 $phongfresnelranges"[.3 1 8]"$halflambert 0 $rimlight 1 $rimlightexponent .01 $rimlightboost .1}

@@ -1,0 +1,8 @@
+"UnlitGeneric"
+{
+
+	"$baseTexture" "Models/building_wrong"
+	"$translucent" "1"
+	"$glow" "1"
+	"$nocull" "1"
+}

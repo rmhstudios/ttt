@@ -1,0 +1,16 @@
+"VertexLitGeneric"
+{
+	"$basetexture"			"models\weapons\tttlupa\texturalupa"
+	"$bumpmap"			"models\weapons\tttlupa\texturalupanormal"
+
+	"$phong"  			"0"
+	"$phongexponent" 		"0"
+	"$phongboost" 			"0"
+	"$phongfresnelranges" 		"[0 0 0]"
+	"$phongtint" 			"[0.0 0.0 0]"
+	"$phongalbedotint" 		"0"	
+
+	"$envmap" 			"env_cubemap"
+	"$normalmapalphaenvmapmask" 	"1"
+	"$envmaptint"			"[0.1 0.1 0.1]"
+}

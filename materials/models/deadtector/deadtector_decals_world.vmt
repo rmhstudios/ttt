@@ -1,0 +1,16 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models\deadtector\deadtector_decals_world"
+	"$bumpmap" "models\deadtector\deadtector_glass_n"	
+	"$halflambert" "1"
+	"$translucent" 1
+	
+	"$envmap" "env_cubemap"
+	"$envmaptint" "[ .1 .1 .1 ]"
+	"$envmapFresnel" "1"
+
+	"$phong" "1"
+	"$phongexponent" 50
+	"$phongboost" "2"
+	"$phongfresnelranges"	"[ .3 1.2 8]"
+}

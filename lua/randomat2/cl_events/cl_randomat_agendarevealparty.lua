@@ -1,0 +1,15 @@
+net.Receive("RdmtAgendaRevealPartyBegin", function()
+    local client = LocalPlayer()
+
+    hook.Add("Think", "RdmtAgendaRevealPartyThink", function()
+        Randomat:HandleEntitySmoke(player.GetAll(), client, function(v)
+            return v:GetNWBool("RdmtAgendaPartySmokeEnabled", false)
+        end, function(v)
+            return v:GetNWVector("RdmtAgendaPartySmokeColor", nil)
+        end)
+     end)
+end)
+
+net.Receive("RdmtAgendaRevealPartyEnd", function()
+    hook.Remove("Think", "RdmtAgendaRevealPartyThink")
+end)

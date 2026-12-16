@@ -1,0 +1,11 @@
+{
+	"title": "RMH Sprint",
+	"type": "ServerContent",
+	"tags": [ "fun", "realism" ],
+	"ignore": [
+		"*.md",
+		"*.gma",
+		"tests/*",
+		".git*"
+	]
+}

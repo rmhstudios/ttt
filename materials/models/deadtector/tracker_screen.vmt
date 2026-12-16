@@ -1,0 +1,39 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models\Lt_C\AlienIsolation\Track3r\tracker_screen"
+	"$halflambert" "1"
+	"$selfillum" 1
+	
+	"$envmap" "env_cubemap"
+	"$envmaptint" "[ .2 .2 .2 ]"
+	"$envmapsaturation" ".01"
+	"$envmapcontrast" "0.1"
+	"$envmapFresnel" "1"
+
+	"$phong" "1"
+	"$phongexponent" 30
+	"$phongboost" "2"
+	"$phongfresnelranges"	"[ .3 1.2 8]"
+
+	$detail "models\Lt_C\AlienIsolation\Track3r\scanlines"
+	$detailscale .5
+	$detailblendfactor "0.5"
+	$detailblendmode 0
+
+	Proxies
+	{
+		UniformNoise 
+		{
+			minVal		.3
+			maxVal		.6
+			resultVar		$detailblendfactor
+		}
+		"TextureScroll"
+		{
+			"texturescrollvar" "$detailtexturetransform"
+			"texturescrollrate" 5
+			"texturescrollangle" 0
+		}
+
+ 	}
+}

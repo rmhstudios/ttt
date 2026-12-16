@@ -1,0 +1,5 @@
+"VertexlitGeneric"
+{
+	"$basetexture" "models/low_res/Brick/T_Brick_L1A_D"
+	"$nocull" 1
+}

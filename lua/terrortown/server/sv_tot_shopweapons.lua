@@ -1,0 +1,39 @@
+-- Town of Terror - Shop Weapons Restriction (SERVER)
+
+if not SERVER then return end
+
+util.AddNetworkString("tot_shop_weapons")
+
+-- nil means no group claims this map, so no restriction
+function TOT_GetShopWeapons()
+	local group = TOT_GetClaimingGroup and TOT_GetClaimingGroup()
+	if group then return group.shop_weapons or {} end
+	return nil
+end
+
+local function SendShopWeapons(ply)
+	local list = TOT_GetShopWeapons()
+
+	net.Start("tot_shop_weapons")
+	net.WriteBool(list ~= nil)
+	if list then
+		net.WriteUInt(#list, 16)
+		for _, cls in ipairs(list) do
+			net.WriteString(cls)
+		end
+	end
+	net.Send(ply)
+end
+hook.Add("PlayerInitialSpawn", "TOTSendShopWeapons", SendShopWeapons)
+
+-- both checks live in this one hook since hook.Call stops at the first non-nil return, a second hook.Add here would silently never run
+hook.Add("TTTCanOrderEquipment", "TOTRestrictShopWeapons", function(ply, id, is_item)
+	if is_item then return true end
+
+	local list = TOT_GetShopWeapons()
+	if list and not table.HasValue(list, id) then return false end
+
+	if TOT_IsRandomShopAllowed and not TOT_IsRandomShopAllowed(ply, id) then return false end
+
+	return true
+end)
