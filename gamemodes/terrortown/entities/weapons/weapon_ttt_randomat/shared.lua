@@ -23,6 +23,18 @@ if SERVER then
     CreateConVar("ttt_randomat_chooseevent", 0, FCVAR_NONE, "Allows you to choose out of a selection of events")
 end
 
+-- RMH: set the stock limit from ttt_randomat_rebuyable at load time (and whenever it changes) so the very first
+-- purchase is already limited. Before, the stored SWEP was only updated when the first Randomat spawned, so the
+-- server's purchase check (vanilla and the RMH shop both read LimitedStock) allowed a second purchase.
+if SERVER then
+    local rebuyable = GetConVar("ttt_randomat_rebuyable")
+    SWEP.LimitedStock = not (rebuyable and rebuyable:GetBool())
+    cvars.AddChangeCallback("ttt_randomat_rebuyable", function(_, _, new)
+        local stored = weapons.GetStored("weapon_ttt_randomat")
+        if stored then stored.LimitedStock = not tobool(new) end
+    end, "RMH_RdmtRebuyable")
+end
+
 SWEP.ViewModel = "models/weapons/gamefreak/c_csgo_c4.mdl"
 SWEP.WorldModel = "models/weapons/gamefreak/w_c4_planted.mdl"
 SWEP.Weight = 2
@@ -78,7 +90,9 @@ function SWEP:Initialize()
     end
     weapons.GetStored("weapon_ttt_randomat").LimitedStock = self.LimitedStock
 
-    if SERVER then
+    -- RMH: only Custom Roles has a client receiver for this message; vanilla TTT / Town of Terror clients would
+    -- log an unhandled net message every time a Randomat is created
+    if SERVER and CR_VERSION then
         -- Reset the weapons cache so the shop UI on the client shows correctly
         net.Start("TTT_ResetBuyableWeaponsCache")
         net.Broadcast()
@@ -94,29 +108,43 @@ function SWEP:OnRemove()
     end
 end
 
+function SWEP:RMHTrigger(owner)
+    if self.EventId then
+        local args = {}
+        if self.EventId then
+            if type(self.EventArgs) == "table" then
+                args = self.EventArgs
+            else
+                args = {self.EventArgs}
+            end
+        end
+        if self.EventSilent then
+            Randomat:SilentTriggerEvent(self.EventId, owner, unpack(args))
+        else
+            Randomat:TriggerEvent(self.EventId, owner, unpack(args))
+        end
+    else
+        if GetConVar("ttt_randomat_chooseevent"):GetBool() then
+            Randomat:SilentTriggerEvent("choose", owner)
+        else
+            Randomat:TriggerRandomEvent(owner)
+        end
+    end
+end
+
 function SWEP:PrimaryAttack()
     if SERVER and IsFirstTimePredicted() then
         local owner = self:GetOwner()
-        if self.EventId then
-            local args = {}
-            if self.EventId then
-                if type(self.EventArgs) == "table" then
-                    args = self.EventArgs
-                else
-                    args = {self.EventArgs}
-                end
+        -- RMH: Randomat:TriggerRandomEvent errors when no event can run right now (all disabled, or none whose
+        -- conditions are met). Keep the device and tell the owner instead of throwing a SWEP error.
+        local ok, err = pcall(self.RMHTrigger, self, owner)
+        if not ok then
+            ErrorNoHalt("[Randomat] Randomat-4000 could not start an event: " .. tostring(err) .. "\n")
+            if IsPlayer(owner) then
+                owner:PrintMessage(HUD_PRINTTALK, "The Randomat-4000 could not find an event to start right now. Try again later.")
             end
-            if self.EventSilent then
-                Randomat:SilentTriggerEvent(self.EventId, owner, unpack(args))
-            else
-                Randomat:TriggerEvent(self.EventId, owner, unpack(args))
-            end
-        else
-            if GetConVar("ttt_randomat_chooseevent"):GetBool() then
-                Randomat:SilentTriggerEvent("choose", owner)
-            else
-                Randomat:TriggerRandomEvent(owner)
-            end
+            self:SetNextPrimaryFire(CurTime() + 2)
+            return
         end
 
         if IsPlayer(owner) then

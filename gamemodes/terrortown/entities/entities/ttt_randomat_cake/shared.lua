@@ -42,7 +42,7 @@ function ENT:Use(activator, caller)
         local newhp = hp + healamount
         activator:SetHealth(newhp)
         activator:ChatPrint("Delicious cake!")
-        timer.Remove(activator:GetName() .. "RdmtCakeDamageTimer")
+        timer.Remove("RdmtCakeDamageTimer_" .. activator:EntIndex())
     else
         local damageAmount = GetConVar("randomat_cakes_damage"):GetInt()
         TakeDamage(damageAmount, activator)
@@ -50,8 +50,16 @@ function ENT:Use(activator, caller)
 
         local totaltime = GetConVar("randomat_cakes_damage_time"):GetInt()
         local interval = GetConVar("randomat_cakes_damage_interval"):GetInt()
-        local repetitions = totaltime / interval
-        timer.Create(activator:GetName() .. "RdmtCakeDamageTimer", interval, repetitions, function()
+        -- RMH: a fractional/zero repetition count meant an infinite timer (damage_time < interval), the Nick-based
+        -- name broke on rename, and the timer errored once the player left or kept hurting them while dead
+        interval = math.max(1, interval)
+        local repetitions = math.max(1, math.floor(totaltime / interval))
+        local timerid = "RdmtCakeDamageTimer_" .. activator:EntIndex()
+        timer.Create(timerid, interval, repetitions, function()
+            if not IsValid(activator) or not activator:Alive() or activator:IsSpec() then
+                timer.Remove(timerid)
+                return
+            end
             local dotAmount =  GetConVar("randomat_cakes_damage_over_time"):GetInt()
             TakeDamage(dotAmount, activator)
         end)

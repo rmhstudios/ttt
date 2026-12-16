@@ -127,7 +127,7 @@ local function playerdeath(victim, attacker, killinfo)
 
 	local cause, causer = getdeathcause(killinfo, attacker)
 	net.Start("ttt_death_panel")
-	WriteUIntClamped(role > 0 and attacker:EntIndex() - 1, math.ceil(math.log(game.MaxPlayers()) / math.log(2)))
+	WriteUIntClamped(role > 0 and attacker:EntIndex() - 1, math.max(1, math.ceil(math.log(game.MaxPlayers()) / math.log(2)))) -- RMH: at least 1 bit (0 on a 1-slot server)
 	WriteUIntClamped(role, 8)
 	WriteUIntClamped(hits, 8)
 	WriteUIntClamped(totaldmg, 16)

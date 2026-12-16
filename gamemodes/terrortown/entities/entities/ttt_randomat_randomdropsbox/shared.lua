@@ -63,7 +63,10 @@ function ENT:OnTakeDamage(dmgInfo)
 end
 
 function ENT:Use(activator, caller)
-    if not IsValid(activator) or not activator:Alive() or activator:IsSpec() then return end
+    -- RMH: only players can open it, and the retry counter is reset so a failed search (it stops after 500
+    -- tries) doesn't make every later crate give this player nothing
+    if not IsPlayer(activator) or not activator:Alive() or activator:IsSpec() then return end
+    activator.packageweptries = 0
 
     local blocklist = {}
     for blocked_id in string.gmatch(GetConVar("randomat_package_blocklist"):GetString(), "([^,]+)") do

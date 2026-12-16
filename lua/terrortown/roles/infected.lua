@@ -6,7 +6,7 @@ local ROLE = {}
 
 ROLE.name = "Infected"
 ROLE.id = 7 -- Role ID (must be > 2, since 0=Innocent, 1=Traitor, 2=Detective)
-ROLE.color = Color(29, 33, 13)
+ROLE.color = Color(120, 150, 55) -- RMH: was (29, 33, 13), unreadable on dark UI panels
 ROLE.scoreboard_color = Color(85, 107, 47)
 ROLE.icon = "inf"
 ROLE.is_own_team = true

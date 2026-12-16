@@ -13,11 +13,14 @@ if CLIENT then
         additive  = true
     })
 
+    -- RMH: cached instead of allocated every frame the weapon selection is drawn
+    local ICON_COLOUR = Color(255, 230, 30)
+
     function SWEP:DrawWeaponSelection(x, y, wide, tall, alpha)
         -- Draw weapon icon
         local boxCentreX = x + wide / 2
         local boxCentreY = y + tall * 0.4
-        draw.SimpleText(self.IconLetter, "Rdmt_Murder_MagnumIcon", boxCentreX, boxCentreY, Color(255, 230, 30), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        draw.SimpleText(self.IconLetter, "Rdmt_Murder_MagnumIcon", boxCentreX, boxCentreY, ICON_COLOUR, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
     end
 end
 
@@ -71,7 +74,10 @@ function SWEP:PrimaryAttack(worldsnd)
 
     if not self.ForceReload then return end
     timer.Create("RandomatRevolverReload_" .. self:EntIndex(), 0.5, 1, function()
-        if IsPlayer(owner) and owner:GetActiveWeapon().ClassName == "weapon_ttt_randomatmurderrevolver" then
+        -- RMH: the weapon can be removed/dropped within the delay
+        if not IsValid(self) then return end
+        local active = IsPlayer(owner) and owner:GetActiveWeapon() or nil
+        if IsValid(active) and active.ClassName == "weapon_ttt_randomatmurderrevolver" and IsValid(owner:GetViewModel()) then
             owner:GetViewModel():SetPlaybackRate(0.5)
         end
 
@@ -85,5 +91,6 @@ function SWEP:OnDrop()
 end
 
 function SWEP:OnRemove()
-    timer.Remove("RdmtMurder_GunReload_" .. self:EntIndex())
+    -- RMH: removed the wrong timer name, so the reload timer could fire on a removed weapon
+    timer.Remove("RandomatRevolverReload_" .. self:EntIndex())
 end

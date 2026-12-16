@@ -13,6 +13,38 @@ local function FindHighest(tbl)
 	return m_id, m_num
 end
 
+-- RMH: per-player role names from the latest EVENT_SELECTED (sv_tot_scoring adds e.roles); innocent-side roles
+-- such as Phoenix and Survivalist are scored as "innocent", so their awards cannot use the scoring team.
+local function RoleNames(events)
+	local list
+	for i = 1, #events do
+		local e = events[i]
+		if e.id == EVENT_SELECTED and istable(e.roles) then list = e.roles end
+	end
+	local out = {}
+	for _, v in ipairs(list or {}) do
+		local d = GetTOTRole and GetTOTRole(tonumber(v.r) or -1)
+		if d and v.s then out[tostring(v.s)] = d.name_lower end
+	end
+	return out
+end
+
+local function RoleNameOf(events, sid64)
+	return RoleNames(events)[tostring(sid64)]
+end
+
+-- team_ids plus one group per custom role name that is not a scoring team of its own
+local function WithRoleGroups(events, team_ids)
+	local out = table.Copy(team_ids or {})
+	for sid64, name in pairs(RoleNames(events)) do
+		if not (team_ids and team_ids[name]) then
+			out[name] = out[name] or {}
+			table.insert(out[name], sid64)
+		end
+	end
+	return out
+end
+
 local function TeamOf(scores, sid64)
 	return scores[sid64] and scores[sid64].team or "innocent"
 end
@@ -534,7 +566,7 @@ end
 local function PhoenixKiller_TOT(events, scores, players, team_ids)
 	local phoenix_kills = {}
 	for _, e in pairs(events) do
-		if e.id == EVENT_KILL and TeamOf(scores, e.vic.sid64) == "phoenix" then
+		if e.id == EVENT_KILL and RoleNameOf(events, e.vic.sid64) == "phoenix" then
 			phoenix_kills[e.vic.sid64] = phoenix_kills[e.vic.sid64] or {}
 			table.insert(phoenix_kills[e.vic.sid64], e)
 		end
@@ -552,7 +584,7 @@ local function PhoenixKiller_TOT(events, scores, players, team_ids)
 end
 
 local function PhoenixUntouchable_TOT(events, scores, players, team_ids)
-	for _, sid64 in ipairs(team_ids.phoenix or {}) do
+	for _, sid64 in ipairs(WithRoleGroups(events, team_ids).phoenix or {}) do
 		local died = false
 		for _, e in pairs(events) do
 			if e.id == EVENT_KILL and e.vic.sid64 == sid64 then died = true break end
@@ -570,7 +602,7 @@ end
 local function PhoenixCheatedDeath_TOT(events, scores, players, team_ids)
 	local death_count = {}
 	for _, e in pairs(events) do
-		if e.id == EVENT_KILL and TeamOf(scores, e.vic.sid64) == "phoenix" then
+		if e.id == EVENT_KILL and RoleNameOf(events, e.vic.sid64) == "phoenix" then
 			death_count[e.vic.sid64] = (death_count[e.vic.sid64] or 0) + 1
 		end
 	end
@@ -603,7 +635,7 @@ local function InfectedSurvived_TOT(events, scores, players, team_ids)
 end
 
 local function SurvivalistSurvived_TOT(events, scores, players, team_ids)
-	return RoleSurvivedAward(team_ids, "survivalist", "aw_survivalist_survived_title", "aw_survivalist_survived_text")
+	return RoleSurvivedAward(WithRoleGroups(events, team_ids), "survivalist", "aw_survivalist_survived_title", "aw_survivalist_survived_text")
 end
 
 hook.Add("Initialize", "TOTOverrideAWARDS", function()

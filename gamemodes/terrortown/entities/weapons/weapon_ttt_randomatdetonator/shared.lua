@@ -47,6 +47,8 @@ function SWEP:Deploy()
 end
 
 local function DetonatePlayer(owner, ply)
+    -- RMH: the target may have disconnected (or never been set) and the owner may be gone
+    if not IsValid(owner) or not IsValid(ply) then return end
     if not Randomat:ShouldActLikeJester(owner) then
         local pos = nil
         if ply:Alive() then
@@ -75,7 +77,13 @@ end
 
 function SWEP:PrimaryAttack()
     if SERVER then
-        DetonatePlayer(self:GetOwner(), self.Target)
+        local owner = self:GetOwner()
+        if not IsValid(self.Target) then
+            -- RMH: tell the owner instead of erroring on a target that left the server
+            if IsValid(owner) then owner:PrintMessage(HUD_PRINTTALK, "The target of this detonator is gone.") end
+        else
+            DetonatePlayer(owner, self.Target)
+        end
         self:Remove()
     end
 end

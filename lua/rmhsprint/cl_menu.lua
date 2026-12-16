@@ -180,6 +180,12 @@ local function BuildHudTab(sheet)
 	f:CheckBox("Show stamina number", "rmh_sprint_cl_hud_text")
 	f:CheckBox("Show 'STAMINA' label", "rmh_sprint_cl_hud_label")
 
+	-- RMH: theme option, only when the RMH TTT interface is installed
+	if RMHTTT and RMHTTT.Theme and GetConVar("rmh_sprint_cl_hud_rmhtheme") then
+		f:CheckBox("Use the RMH interface theme (colours, font, position above the RMH HUD)", "rmh_sprint_cl_hud_rmhtheme")
+		f:ControlHelp("While this is on the bar uses your RMH accent colour; the colour below is used when it is off.")
+	end
+
 	local c = Form(scroll, "Bar colour")
 	local mixer = vgui.Create("DColorMixer")
 	mixer:SetTall(150)
@@ -435,7 +441,8 @@ end
 -- Settings panel (used by the window and by the TTT F1 menu)
 ---------------------------------------------------------------------------
 function SP.BuildSettingsPanel(parent, startTab)
-	local sheet = vgui.Create("DPropertySheet", parent)
+	-- RMH: themed tabs when the RMH TTT controls are loaded (same DPropertySheet API)
+	local sheet = vgui.Create(vgui.GetControlTable("RMHSheet") and "RMHSheet" or "DPropertySheet", parent)
 	sheet:Dock(FILL)
 
 	local tabs = {
@@ -618,3 +625,19 @@ function SP.OpenHUDEditor(onDone)
 
 	SP.HudEditor = editor
 end
+
+---------------------------------------------------------------------------
+-- RMH: page in the RMH settings menu (!rmh) when RMH TTT is installed; standalone nothing changes
+---------------------------------------------------------------------------
+hook.Add("Initialize", "RMHSprint_RMHSettingsPage", function()
+	local R = RMHTTT
+	if not (R and R.Settings and R.Settings.Register) then return end
+	R.Settings.Register("sprint", {
+		title = "Sprint",
+		icon = "icon16/lightning.png",
+		order = 30,
+		build = function(parent)
+			return SP.BuildSettingsPanel(parent)
+		end,
+	})
+end)

@@ -26,7 +26,13 @@ hook.Add("Initialize", "TOTOverrideSCORE", function()
 
 		function SCORE:HandleSelection()
 			local team_ids, detective_ids = TeamIDs()
-			self:AddEvent({id = EVENT_SELECTED, team_ids = team_ids, detective_ids = detective_ids})
+			-- RMH: exact role per player (list, not a sid64-keyed map: JSONToTable turns numeric string keys into
+			-- numbers). Innocent-side custom roles are scored as "innocent", so awards need this to find them.
+			local roles = {}
+			for _, ply in player.Iterator() do
+				if ply:IsTerror() then roles[#roles + 1] = {s = ply:SteamID64(), r = ply:GetRole()} end
+			end
+			self:AddEvent({id = EVENT_SELECTED, team_ids = team_ids, detective_ids = detective_ids, roles = roles})
 		end
 
 		local function ScoreInit_TOT()

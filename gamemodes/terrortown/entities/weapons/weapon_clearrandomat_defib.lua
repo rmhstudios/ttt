@@ -88,9 +88,25 @@ local DEFIB_ERROR = 2
 
 if CLIENT then
     function SWEP:Initialize()
-        self:AddHUDHelp("defibrillator_help_pri", "defibrillator_help_sec", true)
+        -- RMH: the translated help strings only exist in Custom Roles' language files
+        if CR_VERSION then
+            self:AddHUDHelp("defibrillator_help_pri", "defibrillator_help_sec", true)
+        else
+            self:AddHUDHelp("Hold primary fire on a body to revive that player", nil, false)
+        end
         return self.BaseClass.Initialize(self)
     end
+end
+
+-- RMH: the Paramedic convars only exist in Custom Roles; fall back to CR's defaults elsewhere
+local function ParamedicConVarInt(name, default)
+    local cv = GetConVar(name)
+    return cv and cv:GetInt() or default
+end
+local function ParamedicConVarBool(name, default)
+    local cv = GetConVar(name)
+    if not cv then return default end
+    return cv:GetBool()
 end
 
 function SWEP:SetupDataTables()
@@ -100,7 +116,7 @@ function SWEP:SetupDataTables()
     self:NetworkVar("String", 0, "Message")
 
     if SERVER then
-        self:SetChargeTime(GetConVar("ttt_paramedic_defib_time"):GetInt())
+        self:SetChargeTime(ParamedicConVarInt("ttt_paramedic_defib_time", 8))
     end
 end
 
@@ -122,7 +138,14 @@ if SERVER then
         if body.sid64 then
             ply = player.GetBySteamID64(body.sid64)
         elseif body.sid == "BOT" then
-            ply = player.GetByUniqueID(body.uqid)
+            -- RMH: player.GetByUniqueID is deprecated; fall back to a manual lookup if it is ever removed
+            if player.GetByUniqueID then
+                ply = player.GetByUniqueID(body.uqid)
+            else
+                for _, p in player.Iterator() do
+                    if p:UniqueID() == body.uqid then ply = p break end
+                end
+            end
         else
             ply = player.GetBySteamID(body.sid)
         end
@@ -144,7 +167,8 @@ if SERVER then
         self:SetBegin(CurTime())
         self:SetMessage(msg)
 
-        self:GetOwner():EmitSound(beep, 60, 50, 1)
+        local owner = self:GetOwner()
+        if IsValid(owner) then owner:EmitSound(beep, 60, 50, 1) end
         self.Target = nil
 
         timer.Simple(3 * 0.75, function()
@@ -153,7 +177,7 @@ if SERVER then
     end
 
     function SWEP:DoRespawnFailure()
-        local phys = self.Target:GetPhysicsObjectNum(self.Bone)
+        local phys = IsValid(self.Target) and self.Target:GetPhysicsObjectNum(self.Bone or 0) or nil
 
         if IsValid(phys) then
             phys:ApplyForceCenter(Vector(0, 0, 4096))
@@ -177,35 +201,43 @@ if SERVER then
 
         local owner = self:GetOwner()
         hook.Call("TTTPlayerRoleChangedByItem", nil, owner, ply, self)
+        local old_role = ply:GetRole()
 
         ply:SpawnForRound(true)
         ply:SetCredits(credits)
         ply:SetPos(self.Location or body:GetPos())
         ply:SetEyeAngles(Angle(0, body:GetAngles().y, 0))
-        if GetConVar("ttt_paramedic_defib_as_innocent"):GetBool() then
-            ply:SetRole(ROLE_INNOCENT)
-            ply:StripRoleWeapons()
-        elseif ply:GetDetectiveLike() then
-            if ply:IsInnocentTeam() then
-                ply:SetRole(ROLE_INNOCENT)
-            elseif ply:IsTraitorTeam() then
-                ply:SetRole(ROLE_TRAITOR)
+        -- RMH: CR-only player functions replaced with the Randomat helpers (work on CR, vanilla TTT and Town of
+        -- Terror), and role changes go through Randomat:SetRole so non-CR clients/role hooks are synced
+        if ParamedicConVarBool("ttt_paramedic_defib_as_innocent", false) then
+            if old_role ~= ROLE_INNOCENT then Randomat:SetRole(ply, ROLE_INNOCENT) end
+            Randomat:StripRoleWeapons(ply)
+        elseif Randomat:IsDetectiveLike(ply) then
+            if Randomat:IsInnocentTeam(ply) then
+                Randomat:SetRole(ply, ROLE_INNOCENT)
+            elseif Randomat:IsTraitorTeam(ply) then
+                Randomat:SetRole(ply, ROLE_TRAITOR)
             end
-            ply:StripRoleWeapons()
+            Randomat:StripRoleWeapons(ply)
         end
         ply:PrintMessage(HUD_PRINTCENTER, "You have been revived!")
-        SetRoleHealth(ply)
+        if SetRoleHealth then SetRoleHealth(ply) end
 
         SafeRemoveEntity(body)
 
         SendFullStateUpdate()
 
-        self:GetOwner():ConCommand("lastinv")
-        self:Remove()
+        if IsValid(owner) then owner:ConCommand("lastinv") end
         self:Reset()
+        self:Remove()
     end
 
     function SWEP:Defib()
+        -- RMH: the body can disappear during the charge
+        if not IsValid(self.Target) then
+            self:Error("INVALID TARGET")
+            return
+        end
         sound.Play(zap, self.Target:GetPos(), 75, math.random(95, 105), 1)
 
         if math.random(0, 100) > success then
@@ -234,9 +266,12 @@ if SERVER then
 
     function SWEP:Think()
         if self:GetState() == DEFIB_BUSY then
-            if self:GetBegin() + self:GetChargeTime() <= CurTime() then
+            local owner = self:GetOwner()
+            if not IsValid(owner) or not IsValid(self.Target) then
+                self:Error("DEFIBRILLATION ABORTED")
+            elseif self:GetBegin() + self:GetChargeTime() <= CurTime() then
                 self:Defib()
-            elseif not self:GetOwner():KeyDown(IN_ATTACK) or self:GetOwner():GetEyeTrace(MASK_SHOT_HULL).Entity ~= self.Target then
+            elseif not owner:KeyDown(IN_ATTACK) or owner:GetEyeTrace(MASK_SHOT_HULL).Entity ~= self.Target then
                 self:Error("DEFIBRILLATION ABORTED")
             end
         end
@@ -260,7 +295,7 @@ if SERVER then
                 ent:SetModelScale(math.min(mutatemax, ent:GetModelScale() + 0.25), 1)
             elseif ent:GetClass() == "prop_ragdoll" and validbody(ent) then
                 self:SetNextPrimaryFire(CurTime() + self.Primary.Delay)
-                self.Location = FindRespawnLocation(pos) or pos
+                self.Location = (FindRespawnLocation and FindRespawnLocation(pos)) or pos
 
                 if self.Location then
                     self:Begin(ent, tr.PhysicsBone)
@@ -268,7 +303,7 @@ if SERVER then
                     self:Error("INSUFFICIENT ROOM")
                     return
                 end
-            elseif ent:IsPlayer() and ent:IsActive() and ent:IsJesterTeam() and not ent:IsFrozen() then
+            elseif ent:IsPlayer() and ent:IsActive() and Randomat:IsJesterTeam(ent) and not ent:IsFrozen() then
                 self:SetNextPrimaryFire(CurTime() + 0.1)
                 ent:EmitSound(zap, 100, math.random(98, 102))
                 ent:Freeze(true)
@@ -293,6 +328,24 @@ if CLIENT then
         surface.PlaySound(revived)
     end)
 
+    -- RMH: cached colours (the error colour is mutated in place) and a fallback bar when CR's CRHUD is missing
+    local COLOR_PROGRESS = Color(0, 255, 0, 155)
+    local COLOR_ERROR = Color(200, 0, 0, 155)
+    local COLOR_BAR_BG = Color(0, 0, 0, 160)
+    local function PaintProgressBar(x, y, w, col, text, progress)
+        if CRHUD and CRHUD.PaintProgressBar then
+            CRHUD:PaintProgressBar(x, y, w, col, text, progress)
+            return
+        end
+        local h = 20
+        local left = x - w / 2
+        surface.SetDrawColor(COLOR_BAR_BG)
+        surface.DrawRect(left - 2, y - 2, w + 4, h + 4)
+        surface.SetDrawColor(col)
+        surface.DrawRect(left, y, w * math.Clamp(progress, 0, 1), h)
+        draw.SimpleText(text, "TabLarge", x, y + h / 2, COLOR_WHITE, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+    end
+
     function SWEP:DrawHUD()
         local state = self:GetState()
         self.BaseClass.DrawHUD(self)
@@ -312,9 +365,10 @@ if CLIENT then
         if state == DEFIB_BUSY then
             if time < 0 then return end
             local progress = math.min(1, 1 - ((time - CurTime()) / charge))
-            CRHUD:PaintProgressBar(x, y, w, Color(0, 255, 0, 155), self:GetMessage(), progress)
+            PaintProgressBar(x, y, w, COLOR_PROGRESS, self:GetMessage(), progress)
         elseif state == DEFIB_ERROR then
-            CRHUD:PaintProgressBar(x, y, w, Color(200 + math.sin(CurTime() * 32) * 50, 0, 0, 155), self:GetMessage(), 1)
+            COLOR_ERROR.r = 200 + math.sin(CurTime() * 32) * 50
+            PaintProgressBar(x, y, w, COLOR_ERROR, self:GetMessage(), 1)
         end
     end
 

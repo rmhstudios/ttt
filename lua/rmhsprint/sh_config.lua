@@ -150,6 +150,7 @@ if CLIENT then
 		{ id = "hud_x",            default = 0.5 },
 		{ id = "hud_y",            default = 0.85 },
 		{ id = "hud_scale",        default = 1 },
+		{ id = "hud_rmhtheme",     default = 1 }, -- RMH TTT theme for the widget (also created in cl_hud.lua)
 		{ id = "hud_autohide",     default = 1 },
 		{ id = "hud_text",         default = 1 },
 		{ id = "hud_label",        default = 1 },

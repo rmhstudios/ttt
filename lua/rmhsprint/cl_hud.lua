@@ -1,4 +1,9 @@
 -- RMH Sprint : HUD and effects (client)
+--
+-- RMH: when the RMH TTT interface is loaded (RMHTTT.Theme) and rmh_sprint_cl_hud_rmhtheme is 1 (default),
+-- the widget uses the RMH theme (panel colour, accent colour, corner radius, font) and the "above the TTT
+-- info panel" position sits above the RMH HUD. Without RMHTTT everything works exactly as before.
+-- The widget no longer allocates Colors / tables every frame.
 
 local SP = RMHSprint
 
@@ -8,6 +13,15 @@ local math = math
 local Color = Color
 
 local MAX = SP.MAX_STAMINA
+
+local cv_theme = CreateClientConVar("rmh_sprint_cl_hud_rmhtheme", "1", true, false, "Use the RMH interface theme for the stamina HUD when RMH TTT is loaded", 0, 1)
+
+local function Theme()
+	if not cv_theme:GetBool() then return nil end
+	local R = RMHTTT
+	return R and R.Theme and R.Theme.Col and R.Theme or nil
+end
+SP.HudTheme = Theme
 
 ---------------------------------------------------------------------------
 -- Fonts (created per scale on demand)
@@ -20,43 +34,65 @@ local function Font(kind, scale)
 	else size = 13 end
 
 	size = math.max(8, math.Round(size * scale))
-	local name = "RMHSprint_" .. kind .. "_" .. size
-	if not fonts[name] then
+	local face = "Roboto"
+	if Theme() then
+		local cv = GetConVar("rmh_ui_font")
+		face = cv and cv:GetString() or face
+	end
+	local key = kind .. size .. face
+	local name = fonts[key]
+	if not name then
+		name = "RMHSprint_" .. kind .. "_" .. size .. "_" .. string.gsub(face, "%W", "")
 		surface.CreateFont(name, {
-			font = "Roboto",
+			font = face,
 			size = size,
 			weight = (kind == "value") and 800 or 600,
 			antialias = true,
 		})
-		fonts[name] = true
+		fonts[key] = name
 	end
 	return name
 end
 
 ---------------------------------------------------------------------------
--- Colours
+-- Colours (scratch colours: nothing is allocated while drawing)
 ---------------------------------------------------------------------------
 local LOW_COLOR = Color(230, 60, 50)
 local EXHAUSTED_COLOR = Color(170, 40, 40)
+local DEFAULT_BASE = Color(70, 150, 255)
 
-local function Lerp3(t, a, b)
-	return Color(
-		Lerp(t, a.r, b.r),
-		Lerp(t, a.g, b.g),
-		Lerp(t, a.b, b.b),
-		Lerp(t, a.a or 255, b.a or 255)
-	)
+local pool = {}
+local function C(slot, r, g, b, a)
+	local c = pool[slot]
+	if not c then
+		c = Color(0, 0, 0, 0)
+		pool[slot] = c
+	end
+	c.r, c.g, c.b, c.a = r, g, b, a or 255
+	return c
 end
 
 local function BarColor(frac, exhausted, base)
 	if exhausted then
 		local pulse = 0.65 + 0.35 * math.abs(math.sin(RealTime() * 5))
-		return Color(EXHAUSTED_COLOR.r * pulse + 40, EXHAUSTED_COLOR.g * pulse, EXHAUSTED_COLOR.b * pulse)
+		return C("bar", EXHAUSTED_COLOR.r * pulse + 40, EXHAUSTED_COLOR.g * pulse, EXHAUSTED_COLOR.b * pulse)
 	end
 	if frac < 0.25 then
-		return Lerp3(frac / 0.25, LOW_COLOR, base)
+		local t = frac / 0.25
+		return C("bar", Lerp(t, LOW_COLOR.r, base.r), Lerp(t, LOW_COLOR.g, base.g), Lerp(t, LOW_COLOR.b, base.b), 255)
 	end
-	return base
+	return C("bar", base.r, base.g, base.b, 255)
+end
+
+local numstr = {}
+local function Num(n)
+	n = math.floor(n)
+	local s = numstr[n]
+	if not s then
+		s = tostring(n)
+		numstr[n] = s
+	end
+	return s
 end
 
 ---------------------------------------------------------------------------
@@ -81,10 +117,26 @@ function SP.GetWidgetCenter(anchor, style, scale)
 	return cx, cy
 end
 
+-- RMH: true when the RMH HUD drew in the last frames (its position is then known)
+local function RMHHudLayout()
+	if not Theme() then return nil end
+	local SK = RMHTTT.Skin
+	local L = SK and SK.Layout
+	if L and L.hud_top and L.hud_frame and L.hud_frame >= FrameNumber() - 2 then return L end
+	return nil
+end
+
 function SP.GetRawWidgetCenter(anchor, w, h)
 	local sw, sh = ScrW(), ScrH()
 
 	if anchor == 1 then
+		-- RMH: above the RMH HUD when it is drawn
+		local L = RMHHudLayout()
+		if L then
+			local left = (L.hud_left and L.hud_left > 0) and L.hud_left or 10
+			local hw = (L.hud_w and L.hud_w > 0) and L.hud_w or 250
+			return left + hw / 2, L.hud_top - 8 - h / 2
+		end
 		-- Above vanilla TTT's player info panel (250x90 at 10px margin).
 		return 10 + 125, sh - 10 - 90 - 10 - h / 2
 	elseif anchor == 2 then
@@ -102,31 +154,33 @@ end
 ---------------------------------------------------------------------------
 -- Drawing
 ---------------------------------------------------------------------------
-local function DrawRing(cx, cy, radius, thickness, frac, col, bgcol)
+local quad = {{x = 0, y = 0}, {x = 0, y = 0}, {x = 0, y = 0}, {x = 0, y = 0}}
+
+local function Arc(cx, cy, radius, thickness, from, to, c)
+	if c.a <= 0 then return end
 	local segs = 48
-	draw.NoTexture()
-
-	local function arc(from, to, c)
-		surface.SetDrawColor(c)
-		local steps = math.max(1, math.ceil(segs * (to - from)))
-		for i = 0, steps - 1 do
-			local a1 = math.rad(-90 + 360 * (from + (to - from) * i / steps))
-			local a2 = math.rad(-90 + 360 * (from + (to - from) * (i + 1) / steps))
-			local ro, ri = radius, radius - thickness
-			surface.DrawPoly({
-				{ x = cx + math.cos(a1) * ro, y = cy + math.sin(a1) * ro },
-				{ x = cx + math.cos(a2) * ro, y = cy + math.sin(a2) * ro },
-				{ x = cx + math.cos(a2) * ri, y = cy + math.sin(a2) * ri },
-				{ x = cx + math.cos(a1) * ri, y = cy + math.sin(a1) * ri },
-			})
-		end
+	surface.SetDrawColor(c.r, c.g, c.b, c.a)
+	local steps = math.max(1, math.ceil(segs * (to - from)))
+	local ro, ri = radius, radius - thickness
+	for i = 0, steps - 1 do
+		local a1 = math.rad(-90 + 360 * (from + (to - from) * i / steps))
+		local a2 = math.rad(-90 + 360 * (from + (to - from) * (i + 1) / steps))
+		local c1, s1, c2, s2 = math.cos(a1), math.sin(a1), math.cos(a2), math.sin(a2)
+		quad[1].x, quad[1].y = cx + c1 * ro, cy + s1 * ro
+		quad[2].x, quad[2].y = cx + c2 * ro, cy + s2 * ro
+		quad[3].x, quad[3].y = cx + c2 * ri, cy + s2 * ri
+		quad[4].x, quad[4].y = cx + c1 * ri, cy + s1 * ri
+		surface.DrawPoly(quad)
 	end
-
-	arc(0, 1, bgcol)
-	if frac > 0 then arc(0, frac, col) end
 end
 
--- opts: style, scale, alpha (0-255), color, text (bool), label (bool)
+local function DrawRing(cx, cy, radius, thickness, frac, col, bgcol)
+	draw.NoTexture()
+	Arc(cx, cy, radius, thickness, 0, 1, bgcol)
+	if frac > 0 then Arc(cx, cy, radius, thickness, 0, frac, col) end
+end
+
+-- opts: style, scale, alpha (0-255), color, text (bool), label (bool), theme (RMH theme table or nil)
 function SP.DrawWidget(cx, cy, stamina, sprinting, exhausted, opts)
 	local style = opts.style or 1
 	local scale = opts.scale or 1
@@ -134,24 +188,36 @@ function SP.DrawWidget(cx, cy, stamina, sprinting, exhausted, opts)
 	if alpha <= 1 then return end
 
 	local frac = math.Clamp(stamina / MAX, 0, 1)
-	local base = opts.color or Color(70, 150, 255)
+	local base = opts.color or DEFAULT_BASE
 	local col = BarColor(frac, exhausted, base)
 	col.a = alpha
 
+	local T = opts.theme
 	local w, h = SP.GetWidgetSize(style, scale)
 	local x, y = math.Round(cx - w / 2), math.Round(cy - h / 2)
 	local a = alpha / 255
 
+	-- panel / text colours: RMH theme or the original dark style
+	local bg, txt
+	if T then
+		local b, t = T.Col("bg"), T.Col("text")
+		bg = C("bg", b.r, b.g, b.b, (b.a or 255) * a)
+		txt = C("txt", t.r, t.g, t.b, 255 * a)
+	else
+		bg = C("bg", 0, 0, 0, 200 * a)
+		txt = C("txt", 255, 255, 255, alpha)
+	end
+
 	if style == 3 then
 		local r = w / 2
-		draw.RoundedBox(math.floor(r), x, y, w, h, Color(0, 0, 0, 150 * a))
-		DrawRing(cx, cy, r - 3 * scale, math.max(3, 5 * scale), frac, col, Color(255, 255, 255, 30 * a))
+		draw.RoundedBox(math.floor(r), x, y, w, h, T and bg or C("bg3", 0, 0, 0, 150 * a))
+		DrawRing(cx, cy, r - 3 * scale, math.max(3, 5 * scale), frac, col, C("ringbg", 255, 255, 255, 30 * a))
 		if opts.text ~= false then
-			draw.SimpleText(math.floor(stamina), Font("small", scale), cx, cy, Color(255, 255, 255, alpha), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+			draw.SimpleText(Num(stamina), Font("small", scale), cx, cy, txt, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 		end
 		if sprinting then
 			-- thin outer glow while sprinting
-			DrawRing(cx, cy, r, math.max(1, 1.5 * scale), 1, Color(col.r, col.g, col.b, 120 * a), Color(0, 0, 0, 0))
+			DrawRing(cx, cy, r, math.max(1, 1.5 * scale), 1, C("glow", col.r, col.g, col.b, 120 * a), C("none", 0, 0, 0, 0))
 		end
 		return
 	end
@@ -159,54 +225,70 @@ function SP.DrawWidget(cx, cy, stamina, sprinting, exhausted, opts)
 	if style == 2 then
 		local bh = math.max(4, math.Round(6 * scale))
 		local by = y + h - bh
-		draw.RoundedBox(math.floor(bh / 2), x, by, w, bh, Color(0, 0, 0, 170 * a))
+		draw.RoundedBox(math.floor(bh / 2), x, by, w, bh, T and bg or C("bg2", 0, 0, 0, 170 * a))
 		if frac > 0 then
 			draw.RoundedBox(math.floor(bh / 2), x, by, math.max(bh, w * frac), bh, col)
 		end
 		if opts.text ~= false then
-			draw.SimpleText(math.floor(stamina), Font("small", scale), x + w, by - 2, Color(255, 255, 255, alpha), TEXT_ALIGN_RIGHT, TEXT_ALIGN_BOTTOM)
+			draw.SimpleText(Num(stamina), Font("small", scale), x + w, by - 2, txt, TEXT_ALIGN_RIGHT, TEXT_ALIGN_BOTTOM)
 		end
 		if opts.label ~= false then
-			draw.SimpleText(exhausted and "EXHAUSTED" or "STAMINA", Font("small", scale), x, by - 2, Color(255, 255, 255, 200 * a), TEXT_ALIGN_LEFT, TEXT_ALIGN_BOTTOM)
+			draw.SimpleText(exhausted and "EXHAUSTED" or "STAMINA", Font("small", scale), x, by - 2, C("lbl", txt.r, txt.g, txt.b, 200 * a), TEXT_ALIGN_LEFT, TEXT_ALIGN_BOTTOM)
 		end
 		return
 	end
 
 	-- Classic: dark rounded panel like the TTT HUD with a filled bar.
 	local pad = math.Round(6 * scale)
-	draw.RoundedBox(8, x, y, w, h, Color(0, 0, 0, 200 * a))
+	local radius = T and math.min(T.Radius(), math.floor(h / 2)) or 8
+	draw.RoundedBox(radius, x, y, w, h, bg)
+	if T then
+		-- accent line like the other RMH panels
+		surface.SetDrawColor(base.r, base.g, base.b, 255 * a)
+		surface.DrawRect(x + radius, y + h - math.max(1, math.Round(2 * scale)), w - radius * 2, math.max(1, math.Round(2 * scale)))
+	end
 
 	local labelH = 0
 	if opts.label ~= false then
 		labelH = math.Round(14 * scale)
 		draw.SimpleText(exhausted and "EXHAUSTED" or (sprinting and "SPRINTING" or "STAMINA"),
-			Font("label", scale), x + pad + 2, y + pad - 2, Color(255, 255, 255, 220 * a), TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+			Font("label", scale), x + pad + 2, y + pad - 2, C("lbl", txt.r, txt.g, txt.b, 220 * a), TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
 	end
 
 	local bx, by = x + pad, y + pad + labelH
 	local bw, bh = w - pad * 2, h - pad * 2 - labelH
-	local dark = Color(col.r * 0.3, col.g * 0.3, col.b * 0.3, alpha)
-	draw.RoundedBox(6, bx, by, bw, bh, dark)
+	local br = T and math.min(radius, math.floor(bh / 2)) or 6
+	draw.RoundedBox(br, bx, by, bw, bh, C("dark", col.r * 0.3, col.g * 0.3, col.b * 0.3, alpha))
 	if frac > 0 then
-		draw.RoundedBox(6, bx, by, math.max(12, bw * frac), bh, col)
+		draw.RoundedBox(br, bx, by, math.max(12, bw * frac), bh, col)
 	end
 
 	if opts.text ~= false then
 		local font = Font("value", scale * math.min(1, bh / (22 * scale)))
-		draw.SimpleText(math.floor(stamina), font, bx + bw - 6 + 1, by + bh / 2 + 1, Color(0, 0, 0, alpha), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
-		draw.SimpleText(math.floor(stamina), font, bx + bw - 6, by + bh / 2, Color(255, 255, 255, alpha), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+		local s = Num(stamina)
+		draw.SimpleText(s, font, bx + bw - 6 + 1, by + bh / 2 + 1, C("shadow", 0, 0, 0, alpha), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+		draw.SimpleText(s, font, bx + bw - 6, by + bh / 2, C("white", 255, 255, 255, alpha), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
 	end
 end
 
+-- RMH: returns a reused table (callers may change fields for one draw; everything is reset each call)
+local hud_opts = {color = Color(70, 150, 255)}
 function SP.GetHudOptions()
-	return {
-		style = SP.ClInt("hud_style"),
-		scale = math.Clamp(SP.ClFloat("hud_scale"), 0.5, 3),
-		alpha = SP.ClInt("hud_alpha"),
-		color = Color(SP.ClInt("hud_r"), SP.ClInt("hud_g"), SP.ClInt("hud_b")),
-		text  = SP.ClBool("hud_text"),
-		label = SP.ClBool("hud_label"),
-	}
+	local o = hud_opts
+	o.style = SP.ClInt("hud_style")
+	o.scale = math.Clamp(SP.ClFloat("hud_scale"), 0.5, 3)
+	o.alpha = SP.ClInt("hud_alpha")
+	o.text = SP.ClBool("hud_text")
+	o.label = SP.ClBool("hud_label")
+	o.theme = Theme()
+	local c = o.color
+	if o.theme then
+		local acc = o.theme.Accent()
+		c.r, c.g, c.b, c.a = acc.r, acc.g, acc.b, 255
+	else
+		c.r, c.g, c.b, c.a = SP.ClInt("hud_r"), SP.ClInt("hud_g"), SP.ClInt("hud_b"), 255
+	end
+	return o
 end
 
 ---------------------------------------------------------------------------
@@ -262,8 +344,16 @@ hook.Add("HUDPaint", "RMHSprint_HUD", function()
 	local opts = SP.GetHudOptions()
 	opts.alpha = opts.alpha * fade
 
-	local cx, cy = SP.GetWidgetCenter(SP.ClInt("hud_anchor"), opts.style, opts.scale)
+	local anchor = SP.ClInt("hud_anchor")
+	local cx, cy = SP.GetWidgetCenter(anchor, opts.style, opts.scale)
 	SP.DrawWidget(cx, cy, stamina, sprinting, exhausted, opts)
+
+	-- RMH: tell other RMH HUD elements (radar bar) that this space above the HUD is taken
+	if anchor == 1 and RMHHudLayout() then
+		local L = RMHTTT.Skin.Layout
+		local _, h = SP.GetWidgetSize(opts.style, opts.scale)
+		L.sprint_h, L.sprint_frame = h + 8, FrameNumber()
+	end
 end)
 
 ---------------------------------------------------------------------------

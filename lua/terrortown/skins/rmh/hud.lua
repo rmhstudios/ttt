@@ -1,0 +1,250 @@
+-- RMH TTT - "rmh" role HUD for Town of Terror (TOT_RegisterHUDSkin). Bottom-left panel with role / round
+-- state, round timer (haste + overtime aware), credits, health (with overheal), ammo and the passive
+-- equipment the player owns. Allocation-free while drawing: fonts, colours and strings are cached.
+
+if not CLIENT then return end
+if not (RMHTTT and RMHTTT.Theme and RMHTTT.Skin) then return end
+
+local R, T, SK = RMHTTT, RMHTTT.Theme, RMHTTT.Skin
+local S = T.S
+
+local cv_label = CreateClientConVar("ttt_health_label", "0", true) -- vanilla: also show the health status word
+
+local ROUNDSTATE = {}
+local function RoundStateText(state)
+	local s = ROUNDSTATE[state]
+	if s then return s end
+	local key = ({[ROUND_WAIT or 1] = "round_wait", [ROUND_PREP or 2] = "round_prep", [ROUND_ACTIVE or 3] = "round_active", [ROUND_POST or 4] = "round_post"})[state]
+	s = key and SK.Lang(key, key) or ""
+	ROUNDSTATE[state] = s
+	return s
+end
+SK.RoundStateText = RoundStateText
+SK.TimerText = nil -- set below
+hook.Add("TTTLanguageChanged", "RMHHudLang", function() ROUNDSTATE = {} end)
+
+local col_gold = Color(255, 205, 60)
+local col_red = Color(235, 70, 60)
+local col_ammo = Color(240, 180, 40)
+local col_hp = Color(225, 70, 70)
+local col_hp_bg = Color(225, 70, 70, 45)
+local col_ammo_bg = Color(240, 180, 40, 40)
+local col_white = Color(255, 255, 255)
+
+---------------------------------------------------------------------------
+-- cached strings
+---------------------------------------------------------------------------
+local ammo_cache = {clip = -2, inv = -2, text = ""}
+local function AmmoText(clip, inv)
+	if clip ~= ammo_cache.clip or inv ~= ammo_cache.inv then
+		ammo_cache.clip, ammo_cache.inv = clip, inv
+		ammo_cache.text = string.format("%i + %02i", clip, inv)
+	end
+	return ammo_cache.text
+end
+
+local credit_cache = {n = -1, text = ""}
+local function CreditText(n)
+	if n ~= credit_cache.n then
+		credit_cache.n = n
+		credit_cache.text = n .. (n == 1 and " credit" or " credits")
+	end
+	return credit_cache.text
+end
+
+local over_cache = {n = -1, text = ""}
+local function OverText(n)
+	if n ~= over_cache.n then
+		over_cache.n = n
+		over_cache.text = "+" .. n
+	end
+	return over_cache.text
+end
+
+---------------------------------------------------------------------------
+-- owned passive equipment (rebuilt only when equipment_items or the role changes)
+---------------------------------------------------------------------------
+local eq = {bits = -1, role = -1, list = {}}
+
+local function OwnedEquipment(client)
+	local bits = client.equipment_items or 0
+	local role = client:GetRole()
+	if bits == eq.bits and role == eq.role then return eq.list end
+	eq.bits, eq.role = bits, role
+	local list, seen = {}, {}
+	if bits ~= 0 and istable(EquipmentItems) then
+		for _, items in pairs(EquipmentItems) do
+			if istable(items) then
+				for _, it in pairs(items) do
+					local id = istable(it) and tonumber(it.id)
+					if id and not seen[id] and util.BitSet(bits, id) then
+						seen[id] = true
+						list[#list + 1] = {mat = SK.Mat(it.material), name = SK.Try(it.name or "?"), id = id}
+					end
+				end
+			end
+		end
+		table.sort(list, function(a, b) return a.id < b.id end)
+	end
+	eq.list = list
+	return list
+end
+
+local function HasShop(client)
+	if client:GetTraitor() or client:GetDetective() then return true end
+	local data = GetTOTRole and GetTOTRole(client:GetRole())
+	return data and data.has_shop or false
+end
+
+---------------------------------------------------------------------------
+-- timer text, same rules as vanilla (haste mode, traitors see the real end time blinking)
+---------------------------------------------------------------------------
+local function TimerText(client, state)
+	local endtime = GetGlobalFloat("ttt_round_end", 0) - CurTime()
+	local is_haste = HasteMode and HasteMode() and state == ROUND_ACTIVE
+	if not is_haste then return SK.SimpleTime(endtime), T.Col("text"), false end
+
+	local is_traitor = client.IsActiveTraitor and client:IsActiveTraitor()
+	local hastetime = GetGlobalFloat("ttt_haste_end", 0) - CurTime()
+	if hastetime < 0 then
+		if not is_traitor or (math.ceil(CurTime()) % 7 <= 2) then
+			return SK.Lang("overtime", "OVERTIME"), T.Warn, true
+		end
+		return SK.SimpleTime(endtime), col_red, true
+	end
+	if is_traitor and math.ceil(CurTime()) % 6 < 2 then
+		return SK.SimpleTime(endtime), col_red, true
+	end
+	return SK.SimpleTime(hastetime), T.Col("text"), true
+end
+
+SK.TimerText = TimerText
+
+---------------------------------------------------------------------------
+-- draw
+---------------------------------------------------------------------------
+TOT_RegisterHUDSkin("rmh", function(client, role_data)
+	if not hook.Call("HUDShouldDraw", GAMEMODE, "TTTInfoPanel") then return end
+
+	local state = GAMEMODE.round_state
+	local active = state == ROUND_ACTIVE
+	local rcol = active and SK.RoleCol(role_data.id) or T.Col("dim")
+	local r = T.Radius()
+
+	local m = S(16)
+	local w = S(320)
+	local pad = S(12)
+	local head_h = S(38)
+	local hp_h = S(24)
+	local ammo_h = S(16)
+
+	local wep = client:GetActiveWeapon()
+	local clip, clipmax, inv = -1, 0, 0
+	if IsValid(wep) and wep.Primary then
+		clip = wep:Clip1() or -1
+		clipmax = wep.Primary.ClipSize or 0
+		inv = wep:Ammo1() or 0
+	end
+	local has_ammo = clip ~= -1
+
+	local h = head_h + pad + hp_h + pad + (has_ammo and (ammo_h + S(18) + pad) or 0)
+	local x = m
+	local y = ScrH() - m - h
+
+	-- passive equipment row above the panel
+	local items = OwnedEquipment(client)
+	local top = y
+	if #items > 0 then
+		local is = S(34)
+		local ix = x
+		local iy = y - is - S(8)
+		for i = 1, #items do
+			local it = items[i]
+			SK.Box(ix, iy, is, is, T.Col("bg"), math.min(r, S(6)))
+			if it.mat then
+				surface.SetMaterial(it.mat)
+				surface.SetDrawColor(255, 255, 255, 255)
+				surface.DrawTexturedRect(ix + S(2), iy + S(2), is - S(4), is - S(4))
+			else
+				SK.Placeholder(ix + S(2), iy + S(2), is - S(4), is - S(4), it.name, it.id)
+			end
+			ix = ix + is + S(6)
+			if ix + is > x + w then break end
+		end
+		top = iy
+	end
+
+	local L = SK.Layout
+	L.hud_top, L.hud_left, L.hud_w, L.hud_frame = top, x, w, FrameNumber()
+
+	-- background
+	if T.Blur() and R.UI then R.UI.BlurRect(x, y, w, h, 3) end
+	SK.Box(x, y, w, h, T.Col("bg"), r)
+
+	-- header: role block + timer
+	local hcol = SK.Alpha(rcol, active and 235 or 120)
+	SK.BoxEx(x, y, w, head_h, hcol, r, true, true, false, false)
+	local tcol = active and SK.TextOn(rcol) or T.Col("text")
+	local title = active and SK.RoleName(role_data.id) or RoundStateText(state)
+	SK.Text(title, SK.F(21, 800), x + pad, y + head_h / 2, tcol, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, true)
+
+	-- timer in a dark chip so red/overtime text stays readable on any role colour
+	local ttext, tc, haste = TimerText(client, state)
+	local tfont = SK.F(haste and 15 or 19, 800)
+	surface.SetFont(tfont)
+	local tw = math.max(S(64), surface.GetTextSize(ttext) + S(16))
+	local chip_h = head_h - S(10)
+	local tx = x + w - S(5) - tw
+	SK.Box(tx, y + S(5), tw, chip_h, SK.A("solid_bg", 210), math.min(r, math.floor(chip_h / 2)))
+	draw.SimpleText(ttext, tfont, tx + tw / 2, y + head_h / 2 + (haste and S(5) or 0), tc, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+	if haste then
+		draw.SimpleText(SK.Lang("hastemode", "HASTE MODE"), SK.F(10, 800), tx + tw / 2, y + S(12), T.Warn, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+	end
+
+	-- credits chip (shop roles only)
+	local cy = y + head_h + pad
+	if active and HasShop(client) then
+		local cr = client:GetCredits()
+		if cr > 0 then
+			local ct = CreditText(cr)
+			local cf = SK.F(13, 800)
+			surface.SetFont(cf)
+			local cw = surface.GetTextSize(ct) + S(16)
+			local chx = x + w - pad - cw
+			local chy = y - S(26)
+			if #items > 0 then chy = top - S(26) end
+			SK.Box(chx, chy, cw, S(20), T.Accent(), S(10))
+			draw.SimpleText(ct, cf, chx + cw / 2, chy + S(10), SK.TextOn(T.Accent()), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		end
+	end
+
+	-- health
+	local hp = math.max(0, client:Health())
+	local maxhp = math.max(1, client:GetMaxHealth())
+	local bw = w - pad * 2
+	SK.Bar(x + pad, cy, bw, hp_h, hp / maxhp, col_hp, col_hp_bg)
+	if hp > maxhp then
+		-- overheal: gold overlay for the part above max, pulsing outline
+		local over = math.Clamp((hp - maxhp) / maxhp, 0, 1)
+		SK.Box(x + pad, cy, math.max(S(4), bw * over), hp_h, SK.Alpha(col_gold, 200), math.min(r, math.floor(hp_h / 2)))
+		local pulse = 150 + 105 * math.sin(CurTime() * 6)
+		surface.SetDrawColor(col_gold.r, col_gold.g, col_gold.b, pulse)
+		surface.DrawOutlinedRect(x + pad - S(2), cy - S(2), bw + S(4), hp_h + S(4), S(2))
+		SK.Text(OverText(hp - maxhp), SK.F(13, 800), x + pad + S(8), cy + hp_h / 2, col_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+	elseif cv_label:GetBool() then
+		local st = SK.HealthStatus(hp, maxhp)
+		SK.Text(st, SK.F(13, 600), x + pad + S(8), cy + hp_h / 2, col_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+	end
+	SK.Text(SK.Num(hp), SK.F(18, 800), x + pad + bw - S(8), cy + hp_h / 2, col_white, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+
+	-- ammo
+	if has_ammo then
+		local ay = cy + hp_h + pad
+		draw.SimpleText(SK.Lang("hud_ammo", "AMMO"), SK.F(12, 700), x + pad, ay + S(6), T.Col("dim"), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		local atxt = AmmoText(clip, inv)
+		local empty = clip == 0 and inv == 0
+		SK.Text(atxt, SK.F(16, 800), x + pad + bw, ay + S(6), empty and col_red or T.Col("text"), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+		local frac = clipmax > 0 and clip / clipmax or 0
+		SK.Bar(x + pad, ay + S(16), bw, ammo_h - S(6), frac, col_ammo, col_ammo_bg)
+	end
+end)

@@ -18,11 +18,14 @@ if CLIENT then
         additive  = true
     })
 
+    -- RMH: cached instead of allocated every frame the weapon selection is drawn
+    local ICON_COLOUR = Color(255, 230, 30)
+
     function SWEP:DrawWeaponSelection(x, y, wide, tall, alpha)
         -- Draw weapon icon
         local boxCentreX = x + wide / 2
         local boxCentreY = y + tall * 0.4
-        draw.SimpleText(self.IconLetter, "Rdmt_Murder_KnifeIcon", boxCentreX, boxCentreY, Color(255, 230, 30), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+        draw.SimpleText(self.IconLetter, "Rdmt_Murder_KnifeIcon", boxCentreX, boxCentreY, ICON_COLOUR, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
     end
 end
 

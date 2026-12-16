@@ -20,4 +20,5 @@ concommand.Add("tot_listskins", function()
 	ListRegistry("tot_spechud", TOT_SPECHUD_SKINS)
 	ListRegistry("tot_radar", TOT_RADAR_SKINS)
 	ListRegistry("tot_targetid", TOT_TARGETID_SKINS)
+	ListRegistry("tot_rolefx", TOT_ROLEFX_SKINS) -- RMH: was missing from the list
 end)

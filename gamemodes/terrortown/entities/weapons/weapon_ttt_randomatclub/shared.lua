@@ -107,8 +107,9 @@ function SWEP:PrimaryAttack()
     end
 end
 
-function SWEP:GetClass()
-end
+-- RMH: removed an empty SWEP:GetClass() override. It made wep:GetClass() return nil for this weapon, which
+-- breaks vanilla TTT (GM:PlayerCanPickupWeapon calls ply:HasWeapon(wep:GetClass()) when the club is given)
+-- and anything else that looks up the weapon class.
 
 function SWEP:OnDrop()
 end

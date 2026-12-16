@@ -255,7 +255,7 @@ TOT_RegisterShopSkin("default", function(ply)
 
 	ListPanel = dlist
 
-	local items = GetEquipmentForRole(ply:GetRole())
+	local items = GetEquipmentForRole(ply:GetRole()) or {} -- RMH: nil for roles without a shop list
 
 	local shop_role_name = TOT_ShopRoleNameLower and TOT_ShopRoleNameLower(ply:GetRole())
 
@@ -313,7 +313,10 @@ TOT_RegisterShopSkin("default", function(ply)
 			ic = vgui.Create("SpawnIcon", dlist)
 			ic:SetModel(item.model)
 		else
-			ErrorNoHalt("Equipment item does not have model or material specified: " .. tostring(item) .. "\n")
+			-- RMH: still list the item (generic icon) instead of erroring on ic.item below
+			ic = vgui.Create("SimpleIcon", dlist)
+			ic:SetIconSize(64)
+			ic:SetIcon("vgui/ttt/icon_id")
 		end
 
 		ic.item = item
@@ -408,7 +411,7 @@ TOT_RegisterShopSkin("default", function(ply)
 		dconfirm:SetEnabled(can_order)
 	end
 
-	dlist:SelectPanel(dlist:GetItems()[1])
+	if dlist:GetItems()[1] then dlist:SelectPanel(dlist:GetItems()[1]) end -- RMH: empty shop
 
 	dconfirm.DoClick = function()
 		local pnl = dlist.SelectedPanel
