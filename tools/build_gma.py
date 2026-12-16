@@ -1,16 +1,29 @@
 #!/usr/bin/env python3
 """Build a Garry's Mod .gma (GMAD v3) from an addon folder, like `gmad create`.
 
-Usage: build_gma.py <addon folder> <out.gma>
+Usage: build_gma.py <addon folder> <out.gma> [--zip <out.zip> [--zip-root <folder name>]]
 
 Reads title/type/tags/description/ignore from addon.json and refuses files outside gmad's whitelist.
 Streams file data to disk, so a large addon does not have to fit in memory.
-"""
-import sys, os, struct, json, time, zlib, fnmatch
 
-if len(sys.argv) != 3:
+--zip also writes the same files (original letter case, plus addon.json and README.md) as a zip that
+unpacks to <folder name>/ (default: rmh_ttt), for servers that install the addon as a folder.
+"""
+import sys, os, struct, json, time, zlib, fnmatch, zipfile
+
+args = sys.argv[1:]
+zip_out, zip_root = None, "rmh_ttt"
+if "--zip" in args:
+    i = args.index("--zip")
+    zip_out = args[i + 1]
+    del args[i:i + 2]
+if "--zip-root" in args:
+    i = args.index("--zip-root")
+    zip_root = args[i + 1]
+    del args[i:i + 2]
+if len(args) != 2:
     sys.exit(__doc__)
-src, out = sys.argv[1], sys.argv[2]
+src, out = args
 # Garry's Mod addon whitelist (gmad / GMod source: AddonWhiteList)
 WHITELIST = [
     "lua/*.lua", "scenes/*.vcd", "particles/*.pcf", "resource/fonts/*.ttf", "scripts/vehicles/*.txt",
@@ -46,7 +59,7 @@ for root, dirs, names in os.walk(src):
         if not any(fnmatch.fnmatch(rel.lower(), pat) for pat in WHITELIST):
             bad.append(rel)
             continue
-        files.append((rel.lower(), full))
+        files.append((rel.lower(), full, rel))
 if bad:
     sys.exit("not allowed in a .gma (add them to addon.json \"ignore\"):\n  " + "\n  ".join(sorted(bad)))
 files.sort()
@@ -60,7 +73,7 @@ with open(out, 'wb') as f:
         f.write(data)
     w(b'GMAD' + bytes([3]) + struct.pack('<QQ', 0, int(time.time())) + b'\0')
     w(meta['title'].encode() + b'\0' + desc.encode() + b'\0' + meta.get('author', 'Author Name').encode() + b'\0' + struct.pack('<i', 1))
-    for i, (name, full) in enumerate(files, 1):
+    for i, (name, full, _) in enumerate(files, 1):
         size, fcrc = 0, 0
         with open(full, 'rb') as fh:
             for chunk in iter(lambda: fh.read(1 << 20), b''):
@@ -68,9 +81,18 @@ with open(out, 'wb') as f:
                 fcrc = zlib.crc32(chunk, fcrc)
         w(struct.pack('<I', i) + name.encode() + b'\0' + struct.pack('<qI', size, fcrc & 0xffffffff))
     w(struct.pack('<I', 0))
-    for _, full in files:
+    for _, full, _ in files:
         with open(full, 'rb') as fh:
             for chunk in iter(lambda: fh.read(1 << 20), b''):
                 w(chunk)
     f.write(struct.pack('<I', crc & 0xffffffff))
 print(out, os.path.getsize(out), 'bytes,', len(files), 'files')
+
+if zip_out:
+    extra = [n for n in ("addon.json", "README.md") if os.path.isfile(os.path.join(src, n))]
+    with zipfile.ZipFile(zip_out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+        for n in extra:
+            z.write(os.path.join(src, n), zip_root + "/" + n)
+        for _, full, rel in files:
+            z.write(full, zip_root + "/" + rel)
+    print(zip_out, os.path.getsize(zip_out), 'bytes,', len(files) + len(extra), 'files')

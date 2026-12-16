@@ -1,5 +1,8 @@
 # RMH TTT
 
+[![Build and release](https://github.com/stickms/rmh-ttt/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/stickms/rmh-ttt/actions/workflows/build.yml)
+[![Publish to Workshop](https://github.com/stickms/rmh-ttt/actions/workflows/workshop.yml/badge.svg?branch=main)](https://github.com/stickms/rmh-ttt/actions/workflows/workshop.yml)
+
 One Workshop addon that replaces almost everything in the "TTT Mods" collection: Town of Terror roles, about 55 shop weapons and items, Randomat, MapVote, Death Panel, HUD and quality-of-life addons. Every bug we found is fixed, there are 14 new roles, the whole interface has a new look you can customise, and balance is closer to modern TTT servers.
 
 Maps and gun packs are **not** included, so you can keep adding your own to each server.
@@ -37,11 +40,24 @@ RMH TTT is a single Workshop item. Players download only that item when they joi
 
 ---
 
-## Automatic Workshop updates (GitHub Actions)
+## Automatic builds, releases and Workshop updates (GitHub Actions)
 
-`.github/workflows/workshop.yml` rebuilds `rmh_ttt.gma` and updates the Workshop item on every push to `main`. The commit message becomes the Workshop change note. Pushes that only change `.md` files are skipped. You can also run it by hand: **Actions** → **Publish to Workshop** → **Run workflow**.
+Two workflows run on every push to `main`. Pushes that only change `.md` files are skipped. Both can also be run by hand from the **Actions** tab (**Run workflow**). The commit message becomes the release notes and the Workshop change note.
 
-It does nothing until `WORKSHOP_ID` is set, so create the item once by hand first (see above).
+| Workflow | What it does | Setup |
+|---|---|---|
+| **Build and release** (`build.yml`) | Builds `rmh_ttt.zip` (the server folder) and `rmh_ttt.gma` and attaches both to a new release under **Releases**. Keeps the newest 15. | None. It always runs. |
+| **Publish to Workshop** (`workshop.yml`) | Builds `rmh_ttt.gma` and updates the Workshop item. | The variable and secrets below. Without them it finishes with a "not configured" warning and uploads nothing. |
+
+**Status:**
+- The two badges at the top of this README show whether the latest run of each workflow passed or failed.
+- Every commit gets a ✓ or ✗ per workflow on GitHub.
+- Each run's summary page says what happened: "✅ Release created", "✅ Published to the Workshop", "⚠️ Not configured", or "❌ ... failed" with the step to look at.
+- While the Workshop publish isn't set up, its badge stays green, because "not configured" isn't a failure. The run summary shows the warning.
+
+The newest server zip is always at **Releases** → latest → `rmh_ttt.zip`.
+
+Create the Workshop item once by hand first (see above), then add:
 
 ### Variables
 
