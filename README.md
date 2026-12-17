@@ -352,6 +352,7 @@ RMH TTT contains these. Players still download their models and sounds automatic
 ## For players
 
 - **`!rmh`** in chat (or `rmh_menu` in console, or the **RMH** tab in the F1 menu) opens the settings menu.
+- **F1** opens the Help and Settings window in the same style as the shop and round report (press F1 again to close it). TTT's tutorial and client settings are there, plus the tabs other addons add (RMH, Admin, RMH Sprint, Randomat); plain Derma tabs from other addons are restyled to match. `rmh_ui_classic_help 1` brings back TTT's original window.
   - **Interface** page: theme preset (midnight, slate, crimson, forest, paper), accent colour (follows your role colour by default), scale, opacity, corner radius, blur and font.
   - **Shop** page: card size, close after buying, double-click to buy, Simplified Shop Icons, sorting, and whether buying a weapon switches to it.
   - **Sprint** page: RMH Sprint key, HUD and theme options.
