@@ -2,12 +2,14 @@
 """Steam Guard mobile authenticator helpers (standard library only).
 
   steamguard.py code                 print the current Steam Guard code for $STEAM_SHARED_SECRET
+  steamguard.py watch <minutes>      print the code, and each new one, for that many minutes
   steamguard.py link <dir>           sign in and add a new mobile authenticator (does not activate it yet);
                                      writes <dir>/<account>.maFile and <dir>/state.json
   steamguard.py finalize <dir>       ask for the activation code Steam sent and activate the authenticator
   steamguard.py close <dir> [text]   close the GitHub issue used for the codes, if still open
 
-`code` reads STEAM_SHARED_SECRET as SDA's base64 shared_secret, as an otpauth:// URI, or as base32.
+`code` and `watch` read STEAM_SHARED_SECRET as SDA's base64 shared_secret, as an otpauth:// URI, or as
+base32; or, when that is unset, the shared_secret of the .maFile at $STEAM_MAFILE.
 It uses Steam's clock and waits for a fresh 30-second window when fewer than
 $STEAM_TOTP_MIN_SECONDS_LEFT (default 10) seconds are left, so the code does not expire mid-login.
 
@@ -119,11 +121,25 @@ def steam_time_offset():
         return 0.0
 
 
-def cmd_code():
+def load_key():
     secret = os.environ.get("STEAM_SHARED_SECRET", "").strip()
-    if not secret:
+    if secret:
+        return parse_secret(secret)
+    path = os.environ.get("STEAM_MAFILE", "").strip()
+    if not path:
         raise Fail("STEAM_SHARED_SECRET is not set")
-    key = parse_secret(secret)
+    try:
+        data = json.load(open(path, encoding="utf-8-sig"))
+    except ValueError:
+        raise Fail("%s is not a readable .maFile (if Steam Desktop Authenticator encrypted it, turn its "
+                   "encryption off and export it again)" % os.path.basename(path))
+    if not data.get("shared_secret"):
+        raise Fail("%s has no shared_secret" % os.path.basename(path))
+    return parse_secret(data["shared_secret"])
+
+
+def cmd_code():
+    key = load_key()
     min_left = float(os.environ.get("STEAM_TOTP_MIN_SECONDS_LEFT", "10"))
     offset = steam_time_offset()
     left = 30 - (time.time() + offset) % 30
@@ -131,6 +147,25 @@ def cmd_code():
         log("Steam Guard code changes in %.0fs: waiting for the next one" % left)
         time.sleep(left + 1)
     print(steam_totp(key, time.time() + offset))
+
+
+def cmd_watch(minutes):
+    """Print the current code and each new one for `minutes` minutes (for reading off a live log)."""
+    key = load_key()
+    offset = steam_time_offset()
+    log("Steam's clock is %+.1fs from this machine's" % offset)
+    end = time.time() + minutes * 60
+    while True:
+        now = time.time() + offset
+        start = int(now // 30) * 30
+        print("Steam Guard code: %s   (%s-%s UTC, %2.0fs left)" % (
+            steam_totp(key, now), time.strftime("%H:%M:%S", time.gmtime(start)),
+            time.strftime("%H:%M:%S", time.gmtime(start + 30)), start + 30 - now), flush=True)
+        time.sleep(start + 30 - now + 0.5)
+        if time.time() >= end:
+            break
+    print("Stopped after %g minutes. Codes shown above have expired: run the workflow again for a new one."
+          % minutes, flush=True)
 
 
 # ---------------------------------------------------------------- Steam Web API
@@ -513,6 +548,12 @@ def main(argv):
     try:
         if cmd == "code" and len(argv) == 2:
             cmd_code()
+        elif cmd == "watch" and len(argv) == 3:
+            try:
+                minutes = float(argv[2])
+            except ValueError:
+                raise Fail("minutes must be a number")
+            cmd_watch(min(max(minutes, 0.5), 30))
         elif cmd == "link" and len(argv) == 3:
             cmd_link(argv[2])
         elif cmd == "finalize" and len(argv) == 3:

@@ -64,6 +64,7 @@ Two workflows run on every push to `main`. Pushes that only change `.md` files a
 | **Publish to Workshop** (`workshop.yml`) | Builds `rmh_ttt.gma` and updates the Workshop item. | The variable and secrets below. Without them it finishes with a "not configured" warning and uploads nothing. |
 | **Create Workshop item** (`workshop-create.yml`) | Manual only. Uploads the build as a new item and shows its id. Run it once. | The Steam secrets below. |
 | **Set up Steam authenticator** (`steam-authenticator.yml`) | Manual only. Adds a Steam Guard mobile authenticator to the account and exports it as an encrypted backup, so you can set `STEAM_SHARED_SECRET`. | `STEAM_USERNAME` and `STEAM_PASSWORD`. See below. |
+| **Steam Guard code** (`steam-guard-code.yml`) | Manual only. Shows the account's current Steam Guard sign-in code, for signing in yourself. | `STEAM_SHARED_SECRET`, or the encrypted backup committed to the repository. See below. |
 
 **Status:**
 - The two badges at the top of this README show whether the latest run of each workflow passed or failed.
@@ -109,11 +110,23 @@ For an account **without** a mobile authenticator (Steam Guard by email, or off)
    Reply to each with **only the code**. Only replies from the person who started the run are read, and each one is deleted as soon as it is read. Reply `cancel` to stop. The run waits up to 15 minutes per code.
 4. When the run finishes, download **steam-authenticator-backup** from the run page's **Artifacts** (kept 7 days). It holds `steam-authenticator.7z`. Open that with [7-Zip](https://www.7-zip.org/) (Windows), Keka (macOS) or `7z x` (Linux). The password is `STEAM_BACKUP_PASSWORD`, or `STEAM_PASSWORD` if you didn't set one.
 5. Inside is `<account>.maFile`, a Steam Desktop Authenticator file. Copy its `shared_secret` value (without the quotes) into the `STEAM_SHARED_SECRET` secret. If `STEAM_CONFIG_VDF` is set, you can delete it.
-6. Keep the `.maFile` somewhere safe, offline. Its `revocation_code` removes the authenticator if you ever lose it. From now on the account needs a Steam Guard code from this authenticator to sign in anywhere. To sign in yourself, load the `.maFile` into [Steam Desktop Authenticator](https://github.com/Jessecar96/SteamDesktopAuthenticator) or [steamguard-cli](https://github.com/dyc3/steamguard-cli).
+6. Keep the `.maFile` somewhere safe, offline. Its `revocation_code` removes the authenticator if you ever lose it. From now on the account needs a Steam Guard code from this authenticator to sign in anywhere. To sign in yourself, run **Steam Guard code** (below), or load the `.maFile` into [Steam Desktop Authenticator](https://github.com/Jessecar96/SteamDesktopAuthenticator) or [steamguard-cli](https://github.com/dyc3/steamguard-cli).
 
 The backup is uploaded **before** the authenticator is activated, so the secrets can't be lost. If the run fails before activation, nothing on the account changed. Run it again; any backup from the failed run is useless.
 
 This repository is public, so the issue is too. A code is visible there for a few seconds until the run deletes it, and it also goes out in GitHub's email notifications for the issue. Neither code is any use without the account's password. The run log shows every Steam and GitHub request with secrets redacted, for troubleshooting.
+
+### Steam Guard: getting a sign-in code
+
+To sign in to the account yourself (Steam client, website, steamcmd), get the code from GitHub:
+
+1. **Actions** → **Steam Guard code** → **Run workflow**. Choose how many minutes to keep showing codes.
+2. Open the run, then the **Show the codes** step. It prints the current code and a new one every 30 seconds, each with the times it's valid (UTC).
+
+The secret comes from the `STEAM_SHARED_SECRET` secret. If that isn't set, it comes from the encrypted backup committed to the repository as `steam-authenticator.7z` (another path can be given when you run it), opened with `STEAM_BACKUP_PASSWORD`, or `STEAM_PASSWORD` if that isn't set.
+
+- **Public repository:** the run log is public, so anyone watching it sees the codes. A code is no use without the account's password, and each one expires within about a minute.
+- **Committed backup:** anyone can download it and try to guess its password offline. If you commit it, set a long random `STEAM_BACKUP_PASSWORD` *before* running **Set up Steam authenticator**, so the backup isn't protected only by your Steam password. Setting `STEAM_SHARED_SECRET` instead of committing the file avoids this.
 
 ### Steam Guard: making `STEAM_CONFIG_VDF`
 

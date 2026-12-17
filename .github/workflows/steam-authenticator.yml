@@ -110,7 +110,8 @@ jobs:
             echo "3. Open the \`.maFile\` inside with a text editor. Copy the \`shared_secret\` value (without the quotes) into a"
             echo "   repository secret named \`STEAM_SHARED_SECRET\` (${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/settings/secrets/actions)."
             echo "4. Keep the \`.maFile\` somewhere safe, offline. Its \`revocation_code\` removes the authenticator if you lose it."
-            echo "   To sign in to this account yourself, load the \`.maFile\` into Steam Desktop Authenticator or steamguard-cli."
+            echo "   To sign in to this account yourself, run the **Steam Guard code** workflow, or load the \`.maFile\` into"
+            echo "   Steam Desktop Authenticator or steamguard-cli."
             echo
             echo "If \`STEAM_CONFIG_VDF\` is set, you can delete it: \`STEAM_SHARED_SECRET\` is used instead."
           } >> "$GITHUB_STEP_SUMMARY"
