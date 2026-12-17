@@ -103,30 +103,8 @@ jobs:
           STEAM_CONFIG_VDF: ${{ secrets.STEAM_CONFIG_VDF }}
           VIS_NAME: ${{ inputs.visibility }}
         run: |
-          code=""
-          if [ -n "$STEAM_SHARED_SECRET" ]; then
-            code="$(python3 tools/workshop.py totp)"
-            echo "::add-mask::$code"
-          elif [ -n "$STEAM_CONFIG_VDF" ]; then
-            mkdir -p "$HOME/Steam/config"
-            echo "$STEAM_CONFIG_VDF" | base64 -d > "$HOME/Steam/config/config.vdf"
-          fi
-          login=(+login "$STEAM_USERNAME")
-          if [ -n "$STEAM_PASSWORD" ]; then login+=("$STEAM_PASSWORD"); fi
-          if [ -n "$code" ]; then login+=("$code"); fi
-
-          set +e
-          "$HOME/Steam/steamcmd.sh" "${login[@]}" \
-            +workshop_build_item "$PWD/build/workshop.vdf" +quit < /dev/null 2>&1 | tee build/steamcmd.log
-          status=${PIPESTATUS[0]}
-          set -e
-          rm -f "$HOME/Steam/config/config.vdf"
-
-          if [ "$status" -ne 0 ] || grep -v "ILocalize::AddFile" build/steamcmd.log \
-              | grep -Eqi "error|failed|invalid password|steam guard|two-factor|rate limit"; then
-            echo "::error::steamcmd did not create the item (exit $status); see the log above"
-            exit 1
-          fi
+          tools/steamcmd_upload.sh "$PWD/build/workshop.vdf" build/steamcmd.log || {
+            echo "::error::steamcmd did not create the item; see the log above"; exit 1; }
 
           if ! wsid="$(python3 tools/workshop.py id build/workshop.vdf build/steamcmd.log)"; then
             echo "::error::steamcmd reported no error, but no item id was found. Check the account's Workshop files on Steam."

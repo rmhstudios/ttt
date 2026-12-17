@@ -1,0 +1,93 @@
+# Steam Guard code: run by hand (Actions -> Steam Guard code -> Run workflow) to get the account's current
+# Steam Guard sign-in code, for signing in to Steam yourself. Open the run, then the "Show the codes" step:
+# it prints the current code and each new one (every 30 s) for the number of minutes you pick.
+#
+# The authenticator's secret comes from the STEAM_SHARED_SECRET secret or, when that is unset, from the
+# encrypted backup that "Set up Steam authenticator" made (steam-authenticator.7z), committed to this
+# repository. Its password is STEAM_BACKUP_PASSWORD, or STEAM_PASSWORD if that is unset.
+#
+# This repository is public, so the run log is too: anyone watching it sees the codes. A code is no use
+# without the account's password, and each one expires within about a minute.
+
+name: Steam Guard code
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Keep showing codes for this many minutes"
+        type: choice
+        options: ["2", "5", "10"]
+        default: "5"
+      backup_file:
+        description: "Encrypted backup in the repository (used only when STEAM_SHARED_SECRET is unset)"
+        type: string
+        default: steam-authenticator.7z
+
+permissions:
+  contents: read
+
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          # only what this needs, not the whole addon
+          sparse-checkout: |
+            tools/
+            ${{ inputs.backup_file }}
+          sparse-checkout-cone-mode: false
+
+      - name: Find the authenticator secret
+        env:
+          HAS_SECRET: ${{ secrets.STEAM_SHARED_SECRET != '' }}
+          HAS_BACKUP_PASSWORD: ${{ secrets.STEAM_BACKUP_PASSWORD != '' }}
+          BACKUP_PASSWORD: ${{ secrets.STEAM_BACKUP_PASSWORD || secrets.STEAM_PASSWORD }}
+          BACKUP_FILE: ${{ inputs.backup_file }}
+          MINUTES: ${{ inputs.minutes }}
+        run: |
+          set -euo pipefail
+          if [ "$HAS_SECRET" = "true" ]; then
+            echo "Using the STEAM_SHARED_SECRET secret"
+          elif [ -f "$BACKUP_FILE" ]; then
+            echo "STEAM_SHARED_SECRET is not set; using the encrypted backup $BACKUP_FILE ($(wc -c < "$BACKUP_FILE") bytes)"
+            if [ -z "$BACKUP_PASSWORD" ]; then
+              echo "::error::Neither STEAM_BACKUP_PASSWORD nor STEAM_PASSWORD is set, so $BACKUP_FILE can't be opened"; exit 1
+            fi
+            if [ "$HAS_BACKUP_PASSWORD" != "true" ]; then
+              echo "::warning::$BACKUP_FILE is opened with STEAM_PASSWORD. Anyone can download it from this public repository and try to guess that password offline. Prefer setting STEAM_SHARED_SECRET and deleting the file, or re-encrypting it with a long random STEAM_BACKUP_PASSWORD."
+            fi
+            command -v 7z > /dev/null || { echo "Installing 7-Zip"; sudo apt-get update -qq && sudo apt-get install -y -qq p7zip-full > /dev/null; }
+            mkdir -p "$RUNNER_TEMP/mafile"
+            if ! 7z x -y -p"$BACKUP_PASSWORD" -o"$RUNNER_TEMP/mafile" "$BACKUP_FILE" > "$RUNNER_TEMP/7z.log" 2>&1; then
+              grep -Ei "error|wrong|password" "$RUNNER_TEMP/7z.log" | head -5 || true
+              echo "::error::Could not open $BACKUP_FILE (wrong password? It is the STEAM_BACKUP_PASSWORD secret, or STEAM_PASSWORD if that was unset when the backup was made)"
+              exit 1
+            fi
+            mafile="$(find "$RUNNER_TEMP/mafile" -name '*.maFile' | head -1)"
+            if [ -z "$mafile" ]; then
+              echo "::error::$BACKUP_FILE has no .maFile inside"; exit 1
+            fi
+            echo "Found $(basename "$mafile") in the backup"
+            echo "STEAM_MAFILE=$mafile" >> "$GITHUB_ENV"
+          else
+            echo "::error::Set the STEAM_SHARED_SECRET secret, or commit the encrypted backup as $BACKUP_FILE"
+            echo "### ❌ No authenticator secret: set \`STEAM_SHARED_SECRET\` or commit \`$BACKUP_FILE\`" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "### 🔑 Open the **Show the codes** step below: it shows a new code every 30 seconds for $MINUTES minutes" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Show the codes
+        env:
+          STEAM_SHARED_SECRET: ${{ secrets.STEAM_SHARED_SECRET }}
+          MINUTES: ${{ inputs.minutes }}
+        run: python3 tools/steamguard.py watch "$MINUTES"
+
+      - name: Clean up
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/mafile"

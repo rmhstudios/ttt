@@ -2,6 +2,7 @@
 """Helpers for the Workshop publish workflow (.github/workflows/workshop.yml).
 
   workshop.py totp                 print the current Steam Guard code for $STEAM_SHARED_SECRET
+                                   (same as `steamguard.py code`: Steam's clock, never a code about to expire)
   workshop.py vdf <gma> <out.vdf>  write the steamcmd workshop_build_item file
   workshop.py id <vdf> <log>       print the item id steamcmd assigned (after creating an item)
 
@@ -10,23 +11,7 @@ DESCRIPTION_FILE (optional; when set the Workshop description is replaced with t
 With CREATE=1 it writes a new item (publishedfileid 0) and also reads TITLE and VISIBILITY
 (0 public, 1 friends only, 2 private, 3 unlisted).
 """
-import base64, hashlib, hmac, os, re, struct, sys, time
-
-STEAM_CHARS = "23456789BCDFGHJKMNPQRTVWXY"
-
-
-def steam_totp(shared_secret, t=None):
-    """Steam Guard mobile code (the 5-character code the Steam app shows)."""
-    key = base64.b64decode(shared_secret)
-    counter = int((time.time() if t is None else t) // 30)
-    mac = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
-    off = mac[19] & 0x0F
-    full = struct.unpack(">I", mac[off:off + 4])[0] & 0x7FFFFFFF
-    code = ""
-    for _ in range(5):
-        code += STEAM_CHARS[full % len(STEAM_CHARS)]
-        full //= len(STEAM_CHARS)
-    return code
+import os, re, sys
 
 
 def vdf_str(s):
@@ -85,10 +70,9 @@ def find_id(vdf, log):
 
 def main(argv):
     if len(argv) >= 2 and argv[1] == "totp":
-        secret = os.environ.get("STEAM_SHARED_SECRET", "").strip()
-        if not secret:
-            sys.exit("STEAM_SHARED_SECRET is not set")
-        print(steam_totp(secret))
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import steamguard
+        steamguard.main([argv[0], "code"])
     elif len(argv) == 4 and argv[1] == "vdf":
         write_vdf(argv[2], argv[3])
     elif len(argv) == 4 and argv[1] == "id":

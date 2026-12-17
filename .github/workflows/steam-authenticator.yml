@@ -1,0 +1,140 @@
+# Set up Steam authenticator: run by hand (Actions -> Set up Steam authenticator -> Run workflow) to add a
+# Steam Guard mobile authenticator to the Workshop account, the same way the Steam app does, and get its
+# shared_secret for the STEAM_SHARED_SECRET secret. For an account WITHOUT a mobile authenticator.
+#
+# Uses the STEAM_USERNAME and STEAM_PASSWORD secrets. Steam emails (or texts) codes during setup: the run
+# opens an issue in this repository and asks for each code there; reply with just the code. The result is
+# an encrypted .7z backup (a Steam Desktop Authenticator .maFile: shared_secret, revocation code, ...)
+# under the run's Artifacts, kept 7 days. Its password is the STEAM_BACKUP_PASSWORD secret if set,
+# otherwise STEAM_PASSWORD. See README "Steam Guard: let GitHub set up the authenticator".
+
+name: Set up Steam authenticator
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: steam-authenticator
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OUT: ${{ github.workspace }}/../steamguard-out
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Check setup
+        env:
+          HAS_USER: ${{ secrets.STEAM_USERNAME != '' }}
+          HAS_PASS: ${{ secrets.STEAM_PASSWORD != '' }}
+          HAS_SECRET: ${{ secrets.STEAM_SHARED_SECRET != '' }}
+        run: |
+          missing=()
+          [ "$HAS_USER" = "true" ] || missing+=("secret STEAM_USERNAME")
+          [ "$HAS_PASS" = "true" ] || missing+=("secret STEAM_PASSWORD")
+          if [ ${#missing[@]} -gt 0 ]; then
+            list=$(printf '%s, ' "${missing[@]}"); list=${list%, }
+            echo "::error::Missing $list (Settings -> Secrets and variables -> Actions)"
+            echo "### ❌ Not configured: missing $list" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "Secrets present: STEAM_USERNAME=$HAS_USER STEAM_PASSWORD=$HAS_PASS STEAM_SHARED_SECRET=$HAS_SECRET"
+          echo "Codes will be asked from GitHub user ${{ github.triggering_actor }}; python $(python3 --version 2>&1)"
+          if [ "$HAS_SECRET" = "true" ]; then
+            echo "::warning::STEAM_SHARED_SECRET is already set. If that authenticator is still on the account, Steam will refuse to add another."
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Sign in and add the authenticator
+        id: link
+        env:
+          STEAM_USERNAME: ${{ secrets.STEAM_USERNAME }}
+          STEAM_PASSWORD: ${{ secrets.STEAM_PASSWORD }}
+          GITHUB_TOKEN: ${{ github.token }}
+          STEAM_SETUP_ACTOR: ${{ github.triggering_actor }}
+        run: python3 tools/steamguard.py link "$OUT"
+
+      # The backup is saved BEFORE the authenticator is activated, so its secrets and revocation code
+      # can't be lost once it is live.
+      - name: Encrypt the backup
+        id: pack
+        if: steps.link.outcome == 'success'
+        env:
+          BACKUP_PASSWORD: ${{ secrets.STEAM_BACKUP_PASSWORD || secrets.STEAM_PASSWORD }}
+        run: |
+          set -euo pipefail
+          command -v 7z > /dev/null || { echo "Installing 7-Zip"; sudo apt-get update -qq && sudo apt-get install -y -qq p7zip-full > /dev/null; }
+          7z | head -2 | tail -1 || true
+          echo "Files to back up: $(find "$OUT" -name '*.maFile' | wc -l) .maFile"
+          mkdir -p "$RUNNER_TEMP/backup"
+          # .7z with encrypted file names; 7-Zip (Windows), Keka (macOS) or `7z x` (Linux) open it
+          (cd "$OUT" && 7z a -t7z -mhe=on -p"$BACKUP_PASSWORD" "$RUNNER_TEMP/backup/steam-authenticator.7z" ./*.maFile > /dev/null)
+          # check the archive opens with the password before relying on it
+          7z t -p"$BACKUP_PASSWORD" "$RUNNER_TEMP/backup/steam-authenticator.7z" | grep -E "^(Everything is Ok|Files:|Size:)"
+          ls -l "$RUNNER_TEMP/backup"
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the backup
+        if: steps.pack.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: steam-authenticator-backup
+          path: ${{ runner.temp }}/backup/steam-authenticator.7z
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Activate the authenticator
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          STEAM_SETUP_ACTOR: ${{ github.triggering_actor }}
+        run: python3 tools/steamguard.py finalize "$OUT"
+
+      - name: Summary
+        env:
+          PW_NAME: ${{ secrets.STEAM_BACKUP_PASSWORD != '' && 'STEAM_BACKUP_PASSWORD' || 'STEAM_PASSWORD' }}
+        run: |
+          {
+            echo "### ✅ Steam Guard mobile authenticator added"
+            echo
+            echo "1. Download **steam-authenticator-backup** under **Artifacts** at the bottom of this page (kept 7 days)."
+            echo "2. Unzip it, then open \`steam-authenticator.7z\` with 7-Zip. The password is the same as your \`$PW_NAME\` secret."
+            echo "3. Open the \`.maFile\` inside with a text editor. Copy the \`shared_secret\` value (without the quotes) into a"
+            echo "   repository secret named \`STEAM_SHARED_SECRET\` (${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/settings/secrets/actions)."
+            echo "4. Keep the \`.maFile\` somewhere safe, offline. Its \`revocation_code\` removes the authenticator if you lose it."
+            echo "   To sign in to this account yourself, run the **Steam Guard code** workflow, or load the \`.maFile\` into"
+            echo "   Steam Desktop Authenticator or steamguard-cli."
+            echo
+            echo "If \`STEAM_CONFIG_VDF\` is set, you can delete it: \`STEAM_SHARED_SECRET\` is used instead."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report failure
+        if: failure()
+        run: |
+          {
+            echo "### ❌ Steam authenticator setup failed"
+            echo
+            echo "Open the failed step above for the error. If it failed at or before **Activate the authenticator**,"
+            echo "the authenticator was not activated: the account still has email Steam Guard and any backup this"
+            echo "run uploaded is useless (delete it). Run the workflow again to retry."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Close the issue
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          STEAM_SETUP_ACTOR: ${{ github.triggering_actor }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ "$JOB_STATUS" = "success" ]; then msg="Done: the authenticator is active. Download the backup from the run page."
+          else msg="Setup stopped ($JOB_STATUS); the authenticator was not activated. See the run page for the error."; fi
+          python3 tools/steamguard.py close "$OUT" "$msg" || true
+          rm -rf "$OUT"
