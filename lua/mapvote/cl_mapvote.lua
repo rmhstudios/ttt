@@ -184,6 +184,32 @@ local function Thumb(map)
     return m or nil
 end
 
+-- RMH: players only download a map's addon when that map is played, so most vote maps have no local
+-- thumbnail. The server sends each map's Workshop id; fetch the Workshop preview image as a fallback
+-- (once per map per session; Steam caches the download).
+local remote = {}
+local function FetchRemoteThumb(map, wsid)
+    if remote[map] ~= nil or Thumb(map) then return end
+    if not (steamworks and steamworks.FileInfo and steamworks.Download) then return end
+    remote[map] = false
+    steamworks.FileInfo(wsid, function(info)
+        if not (info and info.previewid) then return end
+        steamworks.Download(info.previewid, true, function(path)
+            if not path then return end
+            local m = AddonMaterial(path)
+            if m and not m:IsError() then remote[map] = m end
+        end)
+    end)
+end
+
+net.Receive("RMH_MapVoteThumbs", function()
+    local n = net.ReadUInt(16)
+    for _ = 1, n do
+        local map, wsid = net.ReadString(), net.ReadString()
+        FetchRemoteThumb(map, wsid)
+    end
+end)
+
 local function SendVote(id)
     net.Start("RAM_MapVoteUpdate")
     net.WriteUInt(MapVote.UPDATE_VOTE, 3)
@@ -235,6 +261,7 @@ function TILE:Paint(w, h)
     local pad = S(6)
     local iw = w - pad * 2
     local ih = h - S(62) - pad
+    if not self.mat and remote[self.map] then self.mat = remote[self.map] end -- RMH: Workshop preview arrived
     if self.mat then
         surface.SetMaterial(self.mat)
         surface.SetDrawColor(255, 255, 255, 230 + 25 * hv)
