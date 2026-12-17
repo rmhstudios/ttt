@@ -911,7 +911,8 @@ local function StyleTab(tab)
 		else
 			Box(0, 0, w, h, WithAlpha(T.Col("text"), 10 + 16 * hv), math.min(T.Radius(), 8))
 		end
-		return true
+		-- RMH: no `return true` here: on a DTab that also stops GMod drawing the tab's label text
+		-- (RMHButton paints the same way and keeps its text)
 	end
 	tab.PerformLayout = function(s)
 		s:ApplySchemeSettings()
