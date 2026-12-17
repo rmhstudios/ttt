@@ -59,9 +59,25 @@ while :; do
   break
 done
 
-# (ILocalize::AddFile "failed to load file" lines are harmless and always printed)
-errors="$(grep -v "ILocalize::AddFile" "$log" | grep -Ei "error|failed|invalid password|steam guard|two-factor|rate limit")"
-if [ "$status" -ne 0 ] || [ -n "$errors" ]; then
+# steamcmd colours its output; match on plain text
+plain="$(sed 's/\x1b\[[0-9;]*m//g' "$log")"
+# steamcmd's own confirmation that the Workshop item was updated
+committed=0
+if printf '%s\n' "$plain" | grep -Eq "Committing update\.*[[:space:]]*Success"; then committed=1; fi
+# Lines that look like errors. Left out: ILocalize::AddFile "failed to load file" (harmless, always
+# printed) and "Steam Guard code provided." (steamcmd saying it received the code, not an error).
+errors="$(printf '%s\n' "$plain" | grep -v "ILocalize::AddFile" | grep -Evi "steam guard code provided" \
+  | grep -Ei "error|failed|invalid password|steam guard|two-factor|rate limit")"
+if [ "$status" -eq 0 ] && [ "$committed" -eq 1 ]; then
+  if [ -n "$errors" ]; then
+    echo "::warning::steamcmd committed the update but printed lines that look like errors:"
+    printf '%s\n' "$errors" | head -20 | sed 's/^/  /'
+  fi
+  echo "steamcmd committed the Workshop update"
+  exit 0
+fi
+if [ "$status" -ne 0 ] || [ -n "$errors" ] || [ "$committed" -ne 1 ]; then
+  [ "$committed" -ne 1 ] && echo "steamcmd never confirmed the update (no \"Committing update... Success\")"
   echo "Lines in steamcmd's output that look like errors:"
   printf '%s\n' "$errors" | head -20 | sed 's/^/  /'
   echo "::error::steamcmd failed (exit $status); see the log above"
