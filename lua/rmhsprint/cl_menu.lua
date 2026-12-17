@@ -40,14 +40,119 @@ end
 ---------------------------------------------------------------------------
 local ACCENT = Color(70, 150, 255)
 
+-- RMH: with RMH TTT's interface loaded the menu is built from the RMH frame and controls (same look as the
+-- shop, round report and F1 window). Standalone, the plain Derma version below is used. Set per build.
+local RMH = false
+local function RMHAvailable()
+	local R = RMHTTT
+	return R and R.Theme and R.Theme.S and R.Controls and R.Controls.Header and R.Controls.Themify
+		and vgui.GetControlTable("RMHFrame") and vgui.GetControlTable("RMHCheckbox") and true or false
+end
+local function S(px) return RMH and RMHTTT.Theme.S(px) or px end
+local function F(size, weight)
+	local R = RMHTTT
+	return R.Skin and R.Skin.F and R.Skin.F(size, weight) or R.Theme.Font(size, weight)
+end
+
 local function Scroll(parent)
+	if RMH then
+		local scroll = vgui.Create("RMHScroll", parent)
+		scroll:Dock(FILL)
+		local canvas = scroll:GetCanvas()
+		canvas:DockPadding(0, 0, S(10), S(10))
+		-- wrapped help labels grow after their first layout; re-measure now and then
+		canvas.Think = function(c)
+			if (c.rmh_nextmeasure or 0) > RealTime() then return end
+			c.rmh_nextmeasure = RealTime() + 0.5
+			c:InvalidateLayout()
+		end
+		return scroll
+	end
 	local scroll = vgui.Create("DScrollPanel", parent)
 	scroll:Dock(FILL)
 	scroll:DockPadding(4, 4, 4, 4)
 	return scroll
 end
 
+-- RMH sections: a header plus controls docked into the scroll canvas, with the DForm methods this file
+-- uses (CheckBox, NumSlider, ComboBox, Button, Help, ControlHelp, AddItem) so the tabs work either way.
+local SECTION = {}
+SECTION.__index = SECTION
+
+function SECTION:Add(pnl, mb)
+	pnl:SetParent(self.canvas)
+	pnl:Dock(TOP)
+	pnl:DockMargin(0, 0, 0, S(mb or 6))
+	return pnl
+end
+
+function SECTION:CheckBox(label, cvar)
+	local cb = vgui.Create("RMHCheckbox")
+	cb:SetText(label)
+	if cvar then cb:SetConVar(cvar) end
+	return self:Add(cb)
+end
+
+function SECTION:NumSlider(label, cvar, min, max, dec)
+	local sl = vgui.Create("RMHSlider")
+	sl:SetText(label)
+	sl:SetMinMax(min or 0, max or 1)
+	sl:SetDecimals(dec or 0)
+	if cvar then sl:SetConVar(cvar) end
+	return self:Add(sl)
+end
+
+function SECTION:ComboBox(label)
+	local C = RMHTTT.Controls
+	local row = C.Row(self.canvas, 34)
+	local lbl = C.Label(row, label, 15, 500)
+	lbl:Dock(LEFT)
+	lbl:SetWide(S(220))
+	local combo = vgui.Create("RMHCombo", row)
+	combo:Dock(FILL)
+	return combo, lbl
+end
+
+function SECTION:Button(text)
+	local row = RMHTTT.Controls.Row(self.canvas, 32)
+	local btn = vgui.Create("RMHButton", row)
+	btn:Dock(LEFT)
+	btn:SetText(text)
+	surface.SetFont(F(15, 600))
+	btn:SetWide(surface.GetTextSize(text) + S(32))
+	return btn
+end
+
+function SECTION:Help(text)
+	return RMHTTT.Controls.Help(self.canvas, text)
+end
+
+function SECTION:ControlHelp(text)
+	local l = RMHTTT.Controls.Help(self.canvas, text)
+	l:DockMargin(S(2), 0, 0, S(10))
+	return l
+end
+
+-- AddItem(label, control) puts both on one row; AddItem(panel) adds a full-width panel
+function SECTION:AddItem(a, b)
+	if not b then return self:Add(a, 8) end
+	local row = RMHTTT.Controls.Row(self.canvas, 34)
+	a:SetParent(row)
+	a:Dock(LEFT)
+	a:SetWide(S(300))
+	b:SetParent(row)
+	b:Dock(LEFT)
+	b:SetWide(S(170))
+	RMHTTT.Controls.Themify(b)
+	return row
+end
+
 local function Form(scroll, title)
+	if RMH then
+		local canvas = scroll:GetCanvas()
+		RMHTTT.Controls.Header(canvas, title)
+		return setmetatable({canvas = canvas}, SECTION)
+	end
 	local form = vgui.Create("DForm", scroll)
 	form:Dock(TOP)
 	form:DockMargin(0, 0, 0, 8)
@@ -57,12 +162,24 @@ local function Form(scroll, title)
 end
 
 local function Label(text, bold)
+	if RMH then
+		local lbl = RMHTTT.Controls.Label(nil, text, 15, bold and 700 or 500)
+		lbl:SetContentAlignment(4)
+		return lbl
+	end
 	local lbl = vgui.Create("DLabel")
 	lbl:SetText(text)
 	lbl:SetDark(true)
 	if bold then lbl:SetFont("DermaDefaultBold") end
 	lbl:SizeToContents()
 	return lbl
+end
+
+local function Button(parent, text)
+	local btn = vgui.Create(RMH and "RMHButton" or "DButton", parent)
+	btn:SetText(text)
+	if RMH then btn:SetTall(S(32)) end
+	return btn
 end
 
 -- A combo box bound to an integer client convar, showing labels.
@@ -83,7 +200,7 @@ end
 local function BinderFor(form, labelText, convarName)
 	local lbl = Label(labelText)
 	local binder = vgui.Create("DBinder")
-	binder:SetSize(140, 22)
+	binder:SetSize(S(140), S(RMH and 30 or 22))
 	local cv = GetConVar(convarName)
 	binder:SetValue(cv and cv:GetInt() or 0)
 	binder.OnChange = function(_, num)
@@ -138,13 +255,23 @@ local function BuildHudTab(sheet)
 	-- Live preview
 	local preview = vgui.Create("DPanel", scroll)
 	preview:Dock(TOP)
-	preview:SetTall(120)
-	preview:DockMargin(0, 0, 0, 8)
+	preview:SetTall(S(120))
+	preview:DockMargin(0, 0, 0, S(8))
+	local themed = RMH
 	preview.Paint = function(self, w, h)
-		draw.RoundedBox(6, 0, 0, w, h, Color(45, 50, 58))
-		surface.SetDrawColor(255, 255, 255, 8)
-		for i = 0, w, 16 do surface.DrawLine(i, 0, i, h) end
-		draw.SimpleText("Preview", "DermaDefaultBold", 8, 6, Color(255, 255, 255, 120))
+		if themed then
+			local T = RMHTTT.Theme
+			RMHTTT.Controls.Box(0, 0, w, h, T.Col("solid_bg"), T.Radius())
+			local l = T.Col("line")
+			surface.SetDrawColor(l.r, l.g, l.b, l.a)
+			for i = 0, w, S(16) do surface.DrawLine(i, 0, i, h) end
+			draw.SimpleText("Preview", F(13, 700), S(10), S(8), T.Col("dim"))
+		else
+			draw.RoundedBox(6, 0, 0, w, h, Color(45, 50, 58))
+			surface.SetDrawColor(255, 255, 255, 8)
+			for i = 0, w, 16 do surface.DrawLine(i, 0, i, h) end
+			draw.SimpleText("Preview", "DermaDefaultBold", 8, 6, Color(255, 255, 255, 120))
+		end
 
 		local t = RealTime()
 		local cycle = (t % 8) / 8
@@ -187,6 +314,16 @@ local function BuildHudTab(sheet)
 	end
 
 	local c = Form(scroll, "Bar colour")
+	if RMH then
+		local picker = vgui.Create("RMHColorPicker")
+		picker:SetColor(Color(SP.ClInt("hud_r"), SP.ClInt("hud_g"), SP.ClInt("hud_b")))
+		picker.OnChange = function(_, col)
+			RunConsoleCommand("rmh_sprint_cl_hud_r", tostring(col.r))
+			RunConsoleCommand("rmh_sprint_cl_hud_g", tostring(col.g))
+			RunConsoleCommand("rmh_sprint_cl_hud_b", tostring(col.b))
+		end
+		c:AddItem(picker)
+	else
 	local mixer = vgui.Create("DColorMixer")
 	mixer:SetTall(150)
 	mixer:SetPalette(true)
@@ -197,6 +334,7 @@ local function BuildHudTab(sheet)
 	mixer:SetConVarB("rmh_sprint_cl_hud_b")
 	mixer:SetColor(Color(SP.ClInt("hud_r"), SP.ClInt("hud_g"), SP.ClInt("hud_b")))
 	c:AddItem(mixer)
+	end
 	c:ControlHelp("The bar turns red when you are low and pulses when you are exhausted.")
 
 	local r = Form(scroll, "Reset")
@@ -340,11 +478,20 @@ local function BuildCompatTab(sheet)
 	local scroll = Scroll(sheet)
 
 	local function Row(status, title, text)
-		local row = vgui.Create("DPanel", scroll)
+		local row = vgui.Create("DPanel", RMH and scroll:GetCanvas() or scroll)
 		row:Dock(TOP)
-		row:DockMargin(0, 0, 0, 6)
-		row:DockPadding(30, 6, 8, 6)
+		row:DockMargin(0, 0, 0, S(6))
+		row:DockPadding(S(30), S(6), S(8), S(6))
+		local themed = RMH
 		row.Paint = function(self, w, h)
+			if themed then
+				local T = RMHTTT.Theme
+				local stripe = (status == "warn" and Color(230, 150, 30)) or (status == "ok" and Color(70, 180, 90)) or T.Accent()
+				RMHTTT.Controls.Box(0, 0, w, h, T.Col("solid_panel"), T.Radius())
+				surface.SetDrawColor(stripe.r, stripe.g, stripe.b, 255)
+				surface.DrawRect(0, 0, S(4), h)
+				return
+			end
 			draw.RoundedBox(4, 0, 0, w, h, Color(240, 242, 245))
 			if status == "warn" then
 				draw.RoundedBox(4, 0, 0, 4, h, Color(230, 150, 30))
@@ -357,12 +504,12 @@ local function BuildCompatTab(sheet)
 
 		local icon = vgui.Create("DImage", row)
 		icon:SetImage(STATUS_ICONS[status] or STATUS_ICONS.info)
-		icon:SetSize(16, 16)
-		icon:SetPos(9, 7)
+		icon:SetSize(S(16), S(16))
+		icon:SetPos(S(9), S(7))
 
 		local t = vgui.Create("DLabel", row)
 		t:Dock(TOP)
-		t:SetFont("DermaDefaultBold")
+		t:SetFont(RMH and F(15, 700) or "DermaDefaultBold")
 		t:SetDark(true)
 		t:SetText(title)
 		t:SizeToContents()
@@ -373,6 +520,13 @@ local function BuildCompatTab(sheet)
 		d:SetWrap(true)
 		d:SetAutoStretchVertical(true)
 		d:SetText(text)
+		if RMH then
+			d:SetFont(F(14, 400))
+			t.UpdateColours = function(s) return s:SetTextStyleColor(RMHTTT.Theme.Col("text")) end
+			d.UpdateColours = function(s) return s:SetTextStyleColor(RMHTTT.Theme.Col("dim")) end
+			t:ApplySchemeSettings()
+			d:ApplySchemeSettings()
+		end
 
 		row.PerformLayout = function(self)
 			self:SizeToChildren(false, true)
@@ -391,10 +545,9 @@ local function BuildCompatTab(sheet)
 	if cross and cross:GetFloat() <= 0 then
 		local row = Row("warn", "Your crosshair size is 0",
 			"The old TTT Sprint hid the crosshair by setting ttt_crosshair_size to 0 and sometimes left it like that.")
-		local btn = vgui.Create("DButton", row)
+		local btn = Button(row, "Restore crosshair (ttt_crosshair_size 1)")
 		btn:Dock(TOP)
-		btn:DockMargin(0, 6, 0, 0)
-		btn:SetText("Restore crosshair (ttt_crosshair_size 1)")
+		btn:DockMargin(0, S(6), 0, 0)
 		btn.DoClick = function(self)
 			RunConsoleCommand("ttt_crosshair_size", "1")
 			self:SetText("Crosshair restored")
@@ -402,10 +555,9 @@ local function BuildCompatTab(sheet)
 		end
 	end
 
-	local btn = vgui.Create("DButton", scroll)
+	local btn = Button(RMH and scroll:GetCanvas() or scroll, "Print this report to the console")
 	btn:Dock(TOP)
-	btn:DockMargin(0, 6, 0, 0)
-	btn:SetText("Print this report to the console")
+	btn:DockMargin(0, S(6), 0, 0)
 	btn.DoClick = function() RunConsoleCommand("rmh_sprint_status") end
 
 	return scroll
@@ -441,6 +593,7 @@ end
 -- Settings panel (used by the window and by the TTT F1 menu)
 ---------------------------------------------------------------------------
 function SP.BuildSettingsPanel(parent, startTab)
+	RMH = RMHAvailable()
 	-- RMH: themed tabs when the RMH TTT controls are loaded (same DPropertySheet API)
 	local sheet = vgui.Create(vgui.GetControlTable("RMHSheet") and "RMHSheet" or "DPropertySheet", parent)
 	sheet:Dock(FILL)
@@ -475,6 +628,21 @@ end
 function SP.OpenMenu(startTab)
 	if IsValid(SP.MenuFrame) then
 		SP.MenuFrame:Remove()
+	end
+
+	if RMHAvailable() then
+		RMH = true
+		local frame = vgui.Create("RMHFrame")
+		frame:SetTitle("RMH Sprint")
+		frame:SetSubtitle("v" .. SP.Version .. "  -  sprint and stamina settings")
+		frame:SetIcon("icon16/lightning.png")
+		frame:SetSizable(true)
+		frame:SetMinSize(560, 420)
+		frame:SetRemember("sprint", math.min(ScrW(), S(860)), math.min(ScrH(), S(660)))
+		SP.BuildSettingsPanel(frame, startTab)
+		frame:MakePopup()
+		SP.MenuFrame = frame
+		return frame
 	end
 
 	local w = math.min(760, ScrW() - 40)
@@ -534,11 +702,17 @@ hook.Add("TTTSettingsTabs", "RMHSprint_SettingsTab", function(dtabs)
 	holder:StretchToParent(0, 0, dtabs:GetPadding() * 2, 0)
 	holder.Paint = function() end
 
-	local top = vgui.Create("DButton", holder)
+	RMH = RMHAvailable()
+	local top = Button(holder, "Open the full RMH Sprint window (or type !sprint in chat)")
 	top:Dock(TOP)
-	top:SetTall(24)
-	top:DockMargin(0, 0, 0, 4)
-	top:SetText("Open the full RMH Sprint window (or type !sprint in chat)")
+	if RMH then
+		holder.rmh_native = true -- already themed: the RMH F1 window's restyle pass leaves it alone
+		top:SetStyle("primary")
+		top:DockMargin(0, 0, 0, S(6))
+	else
+		top:SetTall(24)
+		top:DockMargin(0, 0, 0, 4)
+	end
 	top.DoClick = function()
 		-- Close TTT's settings window (the top-level panel holding the tabs).
 		local p = dtabs
