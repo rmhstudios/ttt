@@ -574,6 +574,7 @@ hook.Add("TTTSettingsTabs", "RMH_SettingsTab", function(dtabs)
 		holder:SetPaintBackground(false)
 		holder:StretchToParent(0, 0, dtabs:GetPadding() * 2, 0)
 		holder.Paint = function() end
+		holder.rmh_native = true -- RMH: already themed, the F1 window's Themify pass leaves it alone
 
 		local top = vgui.Create("RMHButton", holder)
 		top:Dock(TOP)

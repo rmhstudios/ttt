@@ -27,6 +27,7 @@
 --   RMHSheet (DPropertySheet)        themed tabs; AddSheet() keeps the DPropertySheet signature so third
 --     party code (TTTEquipmentTabs, TTTSettingsTabs) can add tabs to it
 --   RMHTTT.Controls.StyleMenu(dmenu)        themes a DermaMenu (call after adding options, before/after Open)
+--   RMHTTT.Controls.Themify(panel)          restyles plain Derma (DForm, DCheckBox, DButton...) inside a panel
 --   RMHTTT.Controls.Header(parent, text, sub)   docked section header label
 --   RMHTTT.Controls.Help(parent, text)          docked wrapped help text
 --   RMHTTT.Controls.Row(parent, height)         docked transparent row panel
@@ -911,7 +912,8 @@ local function StyleTab(tab)
 		else
 			Box(0, 0, w, h, WithAlpha(T.Col("text"), 10 + 16 * hv), math.min(T.Radius(), 8))
 		end
-		return true
+		-- RMH: no `return true` here: on a DTab that also stops GMod drawing the tab's label text
+		-- (RMHButton paints the same way and keeps its text)
 	end
 	tab.PerformLayout = function(s)
 		s:ApplySchemeSettings()
@@ -1037,3 +1039,158 @@ function C.Label(parent, text, size, weight, col)
 	l:SizeToContents()
 	return l
 end
+
+---------------------------------------------------------------------------
+-- Themify: restyle plain Derma (DForm, DCheckBoxLabel, DNumSlider, DButton...) that other addons put into
+-- RMH windows, e.g. the tabs they add to the F1 window through TTTSettingsTabs. Only colours, backgrounds
+-- and default fonts change; layout and behaviour stay theirs. Safe to call again on the same panel: panels
+-- that were already done are skipped, so it can be re-run to catch children created later.
+---------------------------------------------------------------------------
+local THEMIFY_SKIP = {DColorMixer = true, DModelPanel = true, DHTML = true, HTML = true, DFrame = true,
+	DPropertySheet = true, DListView = true, DTree = true, DImage = true, DImageButton = true, DNumberScratch = true}
+
+-- RMH controls draw themselves; containers (RMHSheet, RMHScroll, RMHFrame) still get their children checked
+local RMH_LEAF = {RMHButton = true, RMHCheckbox = true, RMHSlider = true, RMHCombo = true, RMHTextEntry = true,
+	RMHColorPicker = true}
+
+local function PanelClass(p)
+	local name = p.GetName and p:GetName() or ""
+	if string.sub(name, 1, 3) == "RMH" then return name end
+	return p.ClassName or name
+end
+
+local function Luma(c) return c.r * 0.299 + c.g * 0.587 + c.b * 0.114 end
+
+local function ThemeLabel(l, dim)
+	local col = l:GetTextColor()
+	-- keep colours an addon chose on purpose (status colours etc.), but not dark text meant for a light skin
+	if col and (T.IsLight() or Luma(col) >= 110) then return end
+	l.m_colText = nil
+	l.UpdateColours = function(s)
+		return s:SetTextStyleColor((dim or s:GetWrap()) and T.Col("dim") or T.Col("text"))
+	end
+	local font = l:GetFont()
+	if font == "DermaDefault" then
+		l:SetFont(F(14, 400))
+	elseif font == "DermaDefaultBold" then
+		l:SetFont(F(14, 700))
+	else
+		l:ApplySchemeSettings()
+	end
+end
+
+local function CheckPaint(s, w, h)
+	local on = Anim(s, "rmh_on", s:GetChecked() and 1 or 0, 16)
+	local hv = Anim(s, "rmh_hv", s:IsHovered() and 1 or 0)
+	local r = math.min(S(4), math.floor(h / 2))
+	local off = T.Col("solid_panel")
+	local target = T.IsLight() and color_black or color_white
+	Box(0, 0, w, h, Mix(Mix(off, target, 0.08 * hv, 255), T.Accent(), on, 255), r)
+	if on > 0.5 then
+		local c = TextOn(T.Accent())
+		surface.SetDrawColor(c.r, c.g, c.b, 255 * on)
+		local x1, y1 = math.floor(w * 0.24), math.floor(h * 0.52)
+		local x2, y2 = math.floor(w * 0.42), math.floor(h * 0.72)
+		local x3, y3 = math.floor(w * 0.78), math.floor(h * 0.30)
+		for i = 0, 1 do
+			surface.DrawLine(x1, y1 + i, x2, y2 + i)
+			surface.DrawLine(x2, y2 + i, x3, y3 + i)
+		end
+	end
+	return true
+end
+
+local function SliderPaint(s, w, h)
+	local th = S(4)
+	local ty = math.floor((h - th) / 2)
+	Box(S(4), ty, w - S(8), th, T.Col("solid_panel"), math.floor(th / 2))
+	if IsValid(s.Knob) then
+		local kx = s.Knob.x + s.Knob:GetWide() / 2
+		Box(S(4), ty, math.max(th, kx - S(4)), th, T.Accent(), math.floor(th / 2))
+	end
+	return true
+end
+
+local function KnobPaint(s, w, h)
+	local hv = Anim(s, "rmh_hv", (s:IsHovered() or s.Depressed) and 1 or 0)
+	local k = math.min(w, h, S(12) + math.floor(S(3) * hv))
+	Box(math.floor((w - k) / 2), math.floor((h - k) / 2), k, k, color_white, math.floor(k / 2))
+	return true
+end
+
+local function FormPaint(s, w, h)
+	Box(0, 0, w, h, WithAlpha(T.Col("solid_panel"), 150), T.Radius())
+	return true
+end
+
+local function HeaderPaint(s, w, h)
+	local a = T.Accent()
+	surface.SetDrawColor(a.r, a.g, a.b, 90)
+	surface.DrawRect(S(8), h - 1, w - S(16), 1)
+	return true
+end
+
+local function Themify(p, depth)
+	depth = depth or 0
+	if depth > 24 or not IsValid(p) then return end
+	if p.rmh_native then return end
+	local cls = PanelClass(p)
+	if RMH_LEAF[cls] or THEMIFY_SKIP[cls] then return end
+
+	if not p.rmh_themed and string.sub(cls, 1, 3) ~= "RMH" then
+		p.rmh_themed = true
+		if cls == "DForm" or cls == "DCollapsibleCategory" then
+			p.Paint = FormPaint
+			if p.SetHeaderHeight then p:SetHeaderHeight(S(26)) end
+		elseif cls == "DCategoryHeader" then
+			p.Paint = HeaderPaint
+			p.m_colText = nil
+			p.UpdateColours = function(s) return s:SetTextStyleColor(T.Col("text")) end
+			p:SetFont(F(16, 700))
+			p:SetTextInset(S(10), 0)
+		elseif cls == "DCheckBox" then
+			p.Paint = CheckPaint
+		elseif cls == "DSlider" then
+			p.Paint = SliderPaint
+			if IsValid(p.Knob) then p.Knob.Paint = KnobPaint p.Knob.rmh_themed = true end
+		elseif cls == "DTextEntry" then
+			p.placeholder = p.placeholder or ""
+			p.Paint = TE.Paint
+		elseif cls == "DComboBox" then
+			p.Paint = CO.Paint
+			p.UpdateColours = CO.UpdateColours
+			p.OpenMenu = CO.OpenMenu
+			p.m_colText = nil
+			if p:GetFont() == "DermaDefault" then p:SetFont(F(14, 500)) end
+			if IsValid(p.DropButton) then
+				p.DropButton.rmh_themed = true
+				p.DropButton.Paint = function(s, w, h)
+					local c = T.Col("dim")
+					surface.SetDrawColor(c.r, c.g, c.b, 255)
+					local cx, cy, sz = w / 2, h / 2, S(4)
+					for i = 0, sz do surface.DrawLine(cx - sz + i, cy - sz / 2 + i, cx + sz - i, cy - sz / 2 + i) end
+				end
+			end
+			p:ApplySchemeSettings()
+			return -- the drop button is the only child
+		elseif cls == "DButton" or cls == "DBinder" then
+			p.style = p.style or "normal"
+			p.Paint = BTN.Paint
+			p.BackgroundColor = BTN.BackgroundColor
+			p.UpdateColours = BTN.UpdateColours
+			p.m_colText = nil
+			if p:GetFont() == "DermaDefault" then p:SetFont(F(14, 600)) else p:ApplySchemeSettings() end
+		elseif cls == "DLabel" then
+			ThemeLabel(p)
+		elseif cls == "DPanelList" or cls == "DScrollPanel" or cls == "DCategoryList" then
+			p.Paint = function() end
+			if IsValid(p.VBar) then StyleVBar(p.VBar) end
+		elseif cls == "DPanel" then
+			-- only plain DPanels: one with its own Paint already has a look its addon picked
+			if not rawget(p:GetTable(), "Paint") then p.Paint = function() end end
+		end
+	end
+
+	for _, c in ipairs(p:GetChildren()) do Themify(c, depth + 1) end
+end
+C.Themify = Themify
