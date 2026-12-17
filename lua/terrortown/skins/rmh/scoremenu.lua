@@ -755,7 +755,7 @@ local function ShowReport(self)
 	foot:DockMargin(0, S(8), 0, 0)
 	local save = vgui.Create("RMHButton", foot)
 	save:Dock(LEFT)
-	save:SetText(L("report_save", "Save Log"))
+	save:SetText("Save log") -- RMH: TTT's "report_save" phrase is "Log .txt", which read as "Save Log .txt"
 	save:SetTooltip(L("report_save_tip", "Saves the Event Log to a text file"))
 	save:SetIcon("icon16/disk.png")
 	save.DoClick = function() RunConsoleCommand("ttt_save_events") end

@@ -922,15 +922,28 @@ local function StyleTab(tab)
 			s.Image:SetImageColor(s:IsActive() and color_white or Color(255, 255, 255, 170))
 		end
 	end
-	tab.ApplySchemeSettings = function(s)
+	local function applyScheme(s)
 		local inset = S(14)
 		if IsValid(s.Image) then inset = inset + S(22) end
-		s:SetFont(F(15, 600))
+		local font = F(15, 600)
+		if s.m_FontName ~= font then
+			s.m_FontName = font
+			s:SetFontInternal(font)
+		end
 		s:SetTextInset(inset, 0)
 		s:SetContentAlignment(4)
 		local w = s:GetContentSize()
 		s:SetSize(w + S(14), s:GetTabHeight())
 		DLabel.ApplySchemeSettings(s)
+	end
+	-- RMH: DLabel:SetFont calls ApplySchemeSettings, so calling SetFont from here recursed
+	-- forever (stack overflow). The font is now set directly, with a re-entry guard.
+	tab.ApplySchemeSettings = function(s)
+		if s.rmh_applying then return end
+		s.rmh_applying = true
+		local ok, err = pcall(applyScheme, s)
+		s.rmh_applying = nil
+		if not ok then ErrorNoHalt("[RMH TTT] tab style: " .. tostring(err) .. "\n") end
 	end
 end
 

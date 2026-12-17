@@ -57,7 +57,6 @@ modeltable =
 "models/props_junk/garbage_plasticbottle001a.mdl",
 "models/props_junk/garbage_glassbottle003a.mdl",
 "models/props_c17/doll01.mdl",
-"models/props/cs_italy/orange.mdl",
 "models/Items/BoxBuckshot.mdl",
 "models/Items/BoxMRounds.mdl",
 "models/Items/BoxSRounds.mdl",
@@ -76,6 +75,10 @@ modeltable =
 "models/props_junk/Shoe001a.mdl",
 "models/props_junk/MetalBucket01a.mdl"
 }
+
+-- RMH: was the CS:S de_tides vending turtle, a purple checkerboard for players without CS:S mounted.
+-- The HL2 skull ships with every copy of Garry's Mod.
+local MIMIC_REVEAL_MODEL = "models/Gibs/HGIBS.mdl"
 
 local COOLDOWN_TIME = 1
 local mymodel = ""
@@ -215,7 +218,7 @@ function ENT:Think()
 	local target = self:FindTarget()
 
 if target == NULL then
-if self:GetModel() == "models/props/de_tides/vending_turtle.mdl" then
+if self:GetModel() == MIMIC_REVEAL_MODEL then
 self:SetModel(table.Random(modeltable))
 self:SetColor(Color( 255, 255, 255, 255 ))
 end
@@ -382,7 +385,7 @@ end
 	
 	self:TakePhysicsDamage( dmginfo )
 	
-    self:SetModel( "models/props/de_tides/vending_turtle.mdl" )
+    self:SetModel( MIMIC_REVEAL_MODEL )
 	self:SetColor(Color( 0, 0, 0, 255 ))
 	
 	if self.Dieing then return end
@@ -527,7 +530,7 @@ function ENT:DoDeath()
 	local mypos = self:GetPos()
 local button = ents.Create( "prop_physics_multiplayer" )
 if ( !IsValid( button ) ) then return end // Check whether we successfully made an entity, if not - bail
-button:SetModel("models/props/de_tides/vending_turtle.mdl")
+button:SetModel(MIMIC_REVEAL_MODEL)
 button:SetPos(self:GetPos())
 button:Spawn()
 	
@@ -542,7 +545,7 @@ function ENT:DoDeath2()
 	local mypos = self:GetPos()
 local button = ents.Create( "prop_dynamic" )
 if ( !IsValid( button ) ) then return end // Check whether we successfully made an entity, if not - bail
-button:SetModel("models/props/de_tides/vending_turtle.mdl")
+button:SetModel(MIMIC_REVEAL_MODEL)
 button:SetPos(self:GetPos())
 button:Spawn()
 
@@ -664,7 +667,7 @@ HasVictimLOS = function(TargetAng, selfang)
 end
 
 CanVictimSeeUs = function(TargetAng, selfang)
-if selfang:GetModel() ~= "models/props/de_tides/vending_turtle.mdl" then
+if selfang:GetModel() ~= MIMIC_REVEAL_MODEL then
 if IsValid(TargetAng) then
     local ViewEnt = TargetAng:GetViewEntity()
 	

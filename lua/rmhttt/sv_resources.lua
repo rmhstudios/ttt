@@ -67,6 +67,7 @@ R.WorkshopContent = {
 	"253737867", -- [TTT/2] Traitor Silenced M4A1 (CS:S) (2 files)
 	"253737047", -- [TTT/2|Sandbox] Golden Deagle V1 (29 files)
 	"1433010063", -- [TTT/SB] Fortnite Building Tool (52 files)
+	"1290527288", -- Fortnite - Player Structures (models used by the building tool)
 	"378992622", -- [TTT/Sandbox] Riotshield (28 files)
 	"761896763", -- [TTT/Sandbox] SlowMotion Gun (6 files)
 	"2150978792", -- [TTT/TTT2] Paper Plane (10 files)

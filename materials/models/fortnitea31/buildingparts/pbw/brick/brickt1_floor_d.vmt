@@ -1,0 +1,6 @@
+"VertexlitGeneric"
+{
+	"$basetexture" "models/FortniteA31/BuildingParts/PBW/Brick/BrickT1_Floor_D"
+        "$bumpmap"     "models/FortniteA31/BuildingParts/PBW/Brick/BrickT1_Floor_N"
+	"$nocull" 1
+}

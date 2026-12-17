@@ -2,6 +2,26 @@ util.AddNetworkString("RAM_MapVoteStart")
 util.AddNetworkString("RAM_MapVoteUpdate")
 util.AddNetworkString("RAM_MapVoteCancel")
 util.AddNetworkString("RTV_Delay")
+util.AddNetworkString("RMH_MapVoteThumbs")
+
+-- RMH: map -> Workshop id of the mounted addon that holds it. Players only download a map's addon when
+-- that map is played, so they usually lack the thumbnails of the other maps in the vote. Clients fetch
+-- the Workshop preview image instead. Maps installed by hand can be listed in mapvote/config.txt as
+-- "MapWorkshopIDs": {"ttt_mymap": "123456789"}.
+local map_wsid
+local function MapWorkshopIDs()
+    if map_wsid then return map_wsid end
+    map_wsid = {}
+    for _, a in ipairs(engine.GetAddons() or {}) do
+        if a.mounted ~= false and a.wsid and a.title and a.title ~= "" then
+            for _, f in ipairs(file.Find("maps/*.bsp", a.title) or {}) do
+                local m = string.lower(string.StripExtension(f))
+                if not map_wsid[m] then map_wsid[m] = tostring(a.wsid) end
+            end
+        end
+    end
+    return map_wsid
+end
 
 MapVote.Continued = false
 
@@ -152,6 +172,24 @@ function MapVote.Start(length, current, limit, prefix, callback)
     end
 
     net.WriteUInt(length, 32)
+    net.Broadcast()
+
+    -- RMH: Workshop ids so clients can show a preview for maps they have not downloaded
+    local ok, ids = pcall(MapWorkshopIDs)
+    ids = ok and ids or {}
+    local extra = istable(MapVote.Config.MapWorkshopIDs) and MapVote.Config.MapWorkshopIDs or {}
+    local send = {}
+    for i = 1, #vote_maps do
+        local m = string.lower(vote_maps[i])
+        local id = extra[vote_maps[i]] or extra[m] or ids[m]
+        if id and tonumber(id) then send[#send + 1] = {vote_maps[i], tostring(id)} end
+    end
+    net.Start("RMH_MapVoteThumbs")
+    net.WriteUInt(#send, 16)
+    for _, v in ipairs(send) do
+        net.WriteString(v[1])
+        net.WriteString(v[2])
+    end
     net.Broadcast()
 
     MapVote.Allow = true

@@ -257,7 +257,36 @@ function SWEP:ShiftModelAccordingToRotation(ent)
 			ent.posID = ent.posID - 2 * forward
 		end
 	end
+	self:RMH_KeepInFront(ent)
 	ent:SetNWVector("posID", ent.posID)
+end
+
+-- RMH: the target is snapped to the nearest 205-unit grid line, and floors/stairs/roofs extend from that
+-- line back toward the player, so depending on where you stood in a cell the piece started up to ~60 units
+-- behind you (~125 looking diagonally). If it reaches behind the player, move it one cell forward. This runs
+-- for the server build and for the client preview alike, so the ghost still shows exactly what gets built.
+function SWEP:RMH_KeepInFront(ent)
+	if self.Mode == FORTNITE_WALL or not ent.posID then return end
+	local owner = self:GetOwner()
+	if not IsValid(owner) then return end
+	local facing = Angle(0, owner:EyeAngles().yaw, 0)
+	facing:SnapTo("y", 90)
+	local f = facing:Forward()
+	f = Vector(math.Round(f.x), math.Round(f.y), 0)
+	if f:IsZero() then return end
+	local mn, mx = ent:GetModelBounds()
+	if not mn then return end
+	local pp = owner:GetPos()
+	local near = math.huge
+	for _, x in ipairs({mn.x, mx.x}) do
+		for _, y in ipairs({mn.y, mx.y}) do
+			near = math.min(near, (ent:LocalToWorld(Vector(x, y, 0)) - pp):Dot(f))
+		end
+	end
+	if near < -16 then -- more than half a player width behind the player's centre
+		ent:SetPos(ent:GetPos() + f * 205)
+		ent.posID = ent.posID + f * 2
+	end
 end
 
 function SWEP:ReduceMaterials()

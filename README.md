@@ -441,7 +441,11 @@ With 8 players that works out to about 3–4 special roles per round, and plain 
 | `rmh_workshop_downloads` | 1 | Only when no RMH TTT id is known: players download the original Workshop items' content |
 | `tot_hud`, `tot_shop_skin`, ... `tot_default_skin` | rmh | Skin per UI part (`rmh` or `default`); also in `!rmh` → Skins (admins) |
 
-**Admins** (superadmin, or the CAMI privilege `RMHTTT.Configure`) can change server convars from the `!rmh` menu and the Health Regen menu. Only convars starting with `rmh_ ttt_ tot_ randomat_ ttt2_ healthregen_` can be changed this way.
+**Admins** (superadmin, or the CAMI privilege `RMHTTT.Configure`) can change server convars from the `!rmh` menu and the Health Regen menu.
+
+The **Admin** tab in the F1 menu (also `!rmh` → Admin) has round actions (restart round, start a map vote, reload the map) and the main server settings with their current values: round times, karma, starting credits, role distribution, each role's on/off, chance and player minimum, gameplay switches, Randomat and weapon tuning. It is only shown to admins, and the server re-checks permission for every change.
+
+**Map vote thumbnails:** players only download a map's Workshop addon when that map is played, so they usually lack the other maps' thumbnails. The map vote now shows the map's Workshop preview image instead. Maps installed by hand (not from the Workshop) can be given a Workshop id in `data/mapvote/config.txt`: `"MapWorkshopIDs": {"ttt_mymap": "123456789"}`. Only convars starting with `rmh_ ttt_ tot_ randomat_ ttt2_ healthregen_` can be changed this way.
 
 **Your own balance overrides:** create `garrysmod/data/rmhttt/balance.json`, for example:
 ```json
