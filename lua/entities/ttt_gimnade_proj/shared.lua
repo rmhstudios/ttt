@@ -234,6 +234,8 @@ function ENT:Explode(trace)
 			-- RMH: already floating (the parented player is found too): extend, don't
 			-- ragdoll twice (the 2nd snapshot had no weapons and wiped the restore)
 			FloatingEntities[v.RMH_GravRagdoll].UnfreezeTime = CurTime() + cv_freeze:GetFloat()
+		elseif v:IsPlayer() and v.RMH_Heimlich then
+			-- RMH: in a Heimlich Maneuver (hidden, parented to its ragdoll): the maneuver keeps them
 		elseif v:IsPlayer() and v:Alive() and v:IsTerror() then
 			if v:InVehicle() then
 				local vehicle = v:GetParent()

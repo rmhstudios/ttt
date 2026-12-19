@@ -437,6 +437,7 @@ With 8 players that works out to about 3–4 special roles per round, and plain 
 | `rmh_fix_autoswitch` | 1 | Stops TTT weapons from pulling themselves out when picked up or given |
 | `rmh_balance` | 1 | Applies the balance table below (0 = original values) |
 | `rmh_spartankick_uses` | 3 | Kicks per Spartan Kick (0 = unlimited) |
+| `rmh_heimlich_time` | 15 | Seconds a Heimlich Maneuver lasts before the victim explodes (was 20) |
 | `rmh_katana_speed` | 1.3 | Move speed with Genji's katana (was 1.75) |
 | `rmh_katana_dash_cooldown` | 6 | Seconds for the katana's right-click dash to recharge (a bar under the crosshair shows it) |
 | `rmh_katana_dash_distance` | 380 | How far the dash goes; 0 turns the dash off |
@@ -589,6 +590,7 @@ are one per round. **[BALANCE.md](BALANCE.md)** lists every weapon with its numb
 | Grav Nade | one per round, 6 s (was 10) | Groups helpless for 10 s, buyable without limit |
 | Boogie Bomb | one per round, now in slot 8 | In the grenade slot it couldn't be bought while you carried a floor grenade |
 | Spartan Kick | 3 kicks, one per round | Unlimited instant kills |
+| Heimlich Maneuver (new) | traitor shop, 1 credit, one per round, one use; 15 s (was 20), then the victim explodes; both players can be hurt while it lasts; can also come out of the detective's T-Suitcase | The first version made both players untouchable for 20 s, only halved the victim's health and could be used again and again |
 | Chicken, Eagleflight, Headcrab Launcher, M4 SLAM | one per round | Kill items with unlimited stock |
 | Genji's Katana | 42–70 per slash (was 60–100), 1.3× speed (was 1.75×), one per round | |
 | Melon Launcher | blast 150 dmg / 250 radius (was 120 / 150) | Weak: it only killed within about 25 units |
@@ -672,6 +674,7 @@ Randomat 2.0 was written for Custom Roles. RMH TTT adds a compatibility layer, s
   - Two Eggs Scrambled uses the Swapper.
   - Olympic Sprint and Run For Your Life use RMH Sprint.
   - Grave and Romero use the Infected.
+- **New event, "Heimlich for Everyone"** (`heimlich`): every living player gets a one-use Heimlich Maneuver, whatever their role. Players respawned during the event get one too; players whose slot 8 is already taken are told they didn't get one.
 - **Security fixes:** several event menus could be abused by any player sending network messages:
   - "Choose" let anyone start any event.
   - "Democracy" let anyone kill anyone.
@@ -713,6 +716,7 @@ The UI also passed offline mock tests. Things that need a real player to check:
 - How the new HUD, shop, scoreboard, round report, map vote and death panel look and feel.
 - That the role icons render.
 - Footprint direction, Impostor fog on different maps, and knife and tablet prediction.
+- The Heimlich Maneuver's pose, hip thrust and camera on different player models. Its server logic (grab, damage through the ragdolls, the explosion, early endings) was run against a mock of the game's API, not in the engine.
 - The M9K guns' first-person arms and iron sights. On the server every one of the 86 guns loads its arms model, sounds and icon, fires and reloads without errors.
 
 If something looks wrong, the old interface is one command away: `tot_setskin default` (or `!rmh` → Skins).
