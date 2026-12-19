@@ -70,6 +70,55 @@ end
 
 local entityCount = 0
 
+-- RMH (performance): the ground spawner used to create every gun and ammo box (up to
+-- ttt_floor_weapons_spawner_limit, 300 by default) in a single server tick, right after the map clean-up,
+-- which is a large part of the hitch when a round resets. Spawns now go into a queue that creates
+-- rmh_floor_weapons_per_tick entities per tick (0 = all at once, as before). The same weapons are placed
+-- at the same spots; with 300 entities at 12 per tick they are all down in about 0.4 s of the prep phase.
+local perTickCvar = CreateConVar("rmh_floor_weapons_per_tick", "12", {FCVAR_ARCHIVE},
+    "Floor weapons and ammo boxes created per server tick (0 = all at once)", 0, 1000)
+local spawnQueue, queueHead = {}, 1
+
+local function CreateQueued(job)
+    local ent = ents.Create(job[1])
+    if not IsValid(ent) then
+        entityCount = entityCount - (job[3] and 1 or 0)
+        return
+    end
+    ent:SetPos(job[2])
+    ent:SetAngles(VectorRand():Angle())
+    ent:Spawn()
+    if job[4] then ent:PhysWake() end
+end
+
+local function RunQueue()
+    local per = perTickCvar:GetInt()
+    local last = #spawnQueue
+    local stop = per > 0 and math.min(last, queueHead + per - 1) or last
+    for i = queueHead, stop do
+        local job = spawnQueue[i]
+        spawnQueue[i] = nil
+        CreateQueued(job)
+    end
+    queueHead = stop + 1
+    if queueHead > last then
+        spawnQueue, queueHead = {}, 1
+        hook.Remove("Tick", "RMH_FloorWeaponsQueue")
+    end
+end
+
+-- class, position (already copied), counts toward the limit, wake physics
+local function QueueSpawn(cls, pos, counted, wake)
+    spawnQueue[#spawnQueue + 1] = {cls, pos, counted, wake}
+    if counted then entityCount = entityCount + 1 end
+    if #spawnQueue == queueHead then hook.Add("Tick", "RMH_FloorWeaponsQueue", RunQueue) end
+end
+
+local function ClearQueue()
+    spawnQueue, queueHead = {}, 1
+    hook.Remove("Tick", "RMH_FloorWeaponsQueue")
+end
+
 local function PlaceAmmo(ammoEnt, pos, count)
     if not ammoEnt then return end
     if entityCount >= entityLimitCvar:GetInt() then return end
@@ -77,16 +126,8 @@ local function PlaceAmmo(ammoEnt, pos, count)
 
     -- Spawn as much ammo boxes per gun as set in the convar
     for i = 1, count do
-        local ammo = ents.Create(ammoEnt)
-
-        if IsValid(ammo) then
-            pos.z = pos.z + 2
-            ammo:SetPos(pos)
-            ammo:SetAngles(VectorRand():Angle())
-            ammo:Spawn()
-            ammo:PhysWake()
-            entityCount = entityCount + 1
-        end
+        pos.z = pos.z + 2
+        QueueSpawn(ammoEnt, Vector(pos), true, true)
     end
 end
 
@@ -95,21 +136,20 @@ local function PlaceWeapon(swep, pos)
     local cls = swep and WEPS.GetClass(swep)
     if not cls then return end
     -- Create the weapon, somewhat in the air in case the spot hugs the ground.
-    local ent = ents.Create(cls)
-    if not IsValid(ent) then return end -- RMH
     pos = Vector(pos) -- RMH: never mutate the caller's (table-key) vector
     pos.z = pos.z + 3
-    ent:SetPos(pos)
-    ent:SetAngles(VectorRand():Angle())
-    ent:Spawn()
-    entityCount = entityCount + 1
-    -- Create some associated ammo (if any)
-    PlaceAmmo(ent.AmmoEnt, pos, ammoSpawnCvar:GetInt())
+    QueueSpawn(cls, pos, true, false)
+    -- Create some associated ammo (if any). RMH: read from the SWEP table (the entity is created later);
+    -- AmmoEnt is a class field, so it's the same value the created entity had.
+    local stored = weapons.GetStored(cls)
+    PlaceAmmo(stored and stored.AmmoEnt or swep.AmmoEnt, pos, ammoSpawnCvar:GetInt())
 end
 
 local spawnPoints = {}
 
 local defaultGuns = {"weapon_zm_sledge", "weapon_zm_shotgun", "weapon_zm_rifle", "weapon_zm_mac10", "weapon_ttt_m16", "weapon_zm_revolver", "weapon_zm_pistol", "weapon_ttt_glock"}
+local defaultGunSet = {} -- RMH: set lookup instead of a loop over the list per entity
+for _, cls in ipairs(defaultGuns) do defaultGunSet[cls] = true end
 
 local firstRound = true
 local autoSpawnPistols = {}
@@ -129,6 +169,7 @@ local ammoGunRatio = 1
 local floorWeaponPositions = {}
 
 hook.Add("TTTPrepareRound", "FWGGetSpawnPoints", function()
+    ClearQueue() -- RMH: the map was just cleaned up; anything still queued belongs to the last round
     timer.Simple(0.1, function()
         -- Only runs once a map at the start of the first round
         if firstRound then
@@ -191,33 +232,25 @@ hook.Add("TTTPrepareRound", "FWGGetSpawnPoints", function()
             for _, ent in ipairs(ents.GetAll()) do
                 -- Don't replace guns players have already picked up (i.e. guns that have a parent)
                 if not ent.AutoSpawnable or IsValid(ent:GetParent()) then continue end
-                local class = ent:GetClass()
 
-                for _, defaultGun in ipairs(defaultGuns) do
-                    if class == defaultGun then
-                        local ammoEnt = ent.AmmoEnt
-                        local pos = ent:GetPos()
+                if defaultGunSet[ent:GetClass()] then
+                    local ammoEnt = ent.AmmoEnt
+                    local pos = ent:GetPos()
+                    local ammoGunList
+
+                    if not ammoEnt or not ammoGuns[ammoEnt] then
+                        ammoGunList = ammoGuns.none
+                    else
+                        ammoGunList = ammoGuns[ammoEnt]
+                    end
+
+                    -- RMH: an empty list (no autospawnable gun uses this ammo) gave ents.Create(nil) -> error
+                    if #ammoGunList == 0 then ammoGunList = ammoGuns.none end
+                    if #ammoGunList > 0 then
                         ent:Remove()
-                        local ammoGunList
-
-                        if not ammoEnt or not ammoGuns[ammoEnt] then
-                            ammoGunList = ammoGuns.none
-                        else
-                            ammoGunList = ammoGuns[ammoEnt]
-                        end
-
-                        -- RMH: an empty list (no autospawnable gun uses this ammo) gave ents.Create(nil) -> error
-                        if #ammoGunList == 0 then ammoGunList = ammoGuns.none end
-                        if #ammoGunList == 0 then break end
-
-                        local rdmGun = ents.Create(ammoGunList[math.random(#ammoGunList)])
-                        if IsValid(rdmGun) then
-                            pos.z = pos.z + 3
-                            rdmGun:SetPos(pos)
-                            rdmGun:SetAngles(VectorRand():Angle())
-                            rdmGun:Spawn()
-                        end
-                        break
+                        pos.z = pos.z + 3
+                        -- RMH: queued like the ground spawner's guns; not counted toward the limit (as before)
+                        QueueSpawn(ammoGunList[math.random(#ammoGunList)], pos, false, false)
                     end
                 end
             end
@@ -383,4 +416,5 @@ end)
 hook.Add("TTTEndRound", "FWGStopWeapons", function()
     timer.Remove("FWGGiveWeapons")
     timer.Remove("FWGSpawnWeapons")
+    ClearQueue()
 end)

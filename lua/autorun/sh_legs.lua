@@ -351,7 +351,10 @@ if (CLIENT) then
         cam.End3D()
 	end
 
-	hook.Add("PostDrawTranslucentRenderables", "GML:Render::Foot", function()
+	-- RMH (performance): this hook also runs for the 3D skybox and for depth-only passes, so the legs model was set
+	-- up and drawn 2-3 times per frame. Only the main pass is drawn now; the main pass drew over the others anyway.
+	hook.Add("PostDrawTranslucentRenderables", "GML:Render::Foot", function(bDepth, bSkybox)
+		 if bDepth or bSkybox then return end
 		 if (LocalPlayer() && !LocalPlayer():InVehicle() && !GSHADER) then
 			Legs:DoFinalRender()
         end

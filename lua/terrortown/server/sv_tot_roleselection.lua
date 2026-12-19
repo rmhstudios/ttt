@@ -175,7 +175,8 @@ local function TOTSelectRoles()
 		end
 	end
 
-	SendFullStateUpdate()
+	-- RMH (performance): no SendFullStateUpdate() here. TTT's BeginRound calls SelectRoles() and then
+	-- SendFullStateUpdate() itself, so every round start sent every role list to every player twice in the same tick.
 end
 
 local function ApplyTOTOverride()

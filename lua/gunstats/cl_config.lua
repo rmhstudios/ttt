@@ -84,10 +84,19 @@ GS.GetGunTable = function( ent )
 end
 -- This function retuns the weapon table. Because DarkRP is special.
 
+-- RMH (performance): GS auto-creates (and stores) a table for any missing key, so reading GS.Panels[ent] for
+-- whatever the player was looking at (players, props, the world) created a panel entry and a nested textalpha
+-- table every frame, which the draw hook then deleted again: constant garbage. rawget reads without creating.
+-- "Not formed yet" (textalpha not a number) is exactly what the old auto-created-table test meant.
+local function PanelFormed( ent )
+	local p = rawget( GS.Panels, ent )
+	return p ~= nil and isnumber( rawget( p, "textalpha" ) )
+end
+
 GS.ShouldShowStats = function( ent )
 	if not IsValid( ent ) then return false end
 
-	if ( not GS.Panels[ent] or type( GS.Panels[ent].textalpha ) == "table" )
+	if not PanelFormed( ent )
 		and GS.Gamemode == "darkrp"
 		and ent:GetClass() == "spawned_weapon" then
 		return true
@@ -95,8 +104,8 @@ GS.ShouldShowStats = function( ent )
 
 	if not ent:IsWeapon() or not ent:IsScripted() then return false end
 
-	if not GS.Panels[ent] or type( GS.Panels[ent].textalpha ) == "table"
-		and LocalPlayer():GetPos():Distance( ent:GetPos() ) < GS.Distance
+	if not PanelFormed( ent )
+		and LocalPlayer():GetPos():DistToSqr( ent:GetPos() ) < GS.Distance * GS.Distance
 		then
 		return true
 	end

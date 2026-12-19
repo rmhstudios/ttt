@@ -39,54 +39,21 @@ end
 
 CreateConVar("smod_adminonly","0",{FCVAR_NOTIFY , FCVAR_ARCHIVE}); --CreateConVar("smod_adminonly","0",FCVAR_NOTIFY | FCVAR_ARCHIVE);
 
-local SVal = GetConVarNumber("smod_adminonly");
-
+-- RMH (performance): both hooks below did nothing useful at a high cost.
+--  * smod.RestrictPickup ran on every PlayerCanPickupWeapon call (every tick for every weapon a player
+--    touches), with a GetConVarNumber and a table.HasValue, and its only action was commented out. It is kept as
+--    a function (other code may call it) but no longer hooked.
+--  * smod.Think polled the convar every tick to chat an empty string to everyone when it changed; a change
+--    callback does the same.
 function smod.RestrictPickup(Player,Weapon)
-
-	if GetConVarNumber("smod_adminonly") then
-
-		if IsValid(Player) && IsValid(Weapon) then
-
-			if table.HasValue(smod.Weapons,Weapon:GetClass()) then
-
-				--if !Player:IsAdmin() then
-
-				--	return false;
-
-				--end
-
-			end
-
-		end
-
-	end
-
 end
-hook.Add("PlayerCanPickupWeapon","smod.RestrictPickup",smod.RestrictPickup);
 
 function smod.Think()
-
-	local CVal = GetConVarNumber("smod_adminonly");
-
-	if CVal != SVal then
-
-		local Text = "";
-
-		if CVal == 1 then
-
-			Text = "";
-
-		end
-
-		for _,Player in pairs(player.GetAll()) do
-
-			Player:ChatPrint(Text);
-
-		end
-
-		SVal = CVal;
-
-	end
-
 end
-hook.Add("Think","smod.Think",smod.Think);
+
+cvars.AddChangeCallback("smod_adminonly", function(_, old, new)
+	if tonumber(old) == tonumber(new) then return end
+	for _,Player in player.Iterator() do
+		Player:ChatPrint("");
+	end
+end, "smod.AdminOnlyNotify")

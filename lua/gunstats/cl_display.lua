@@ -1,6 +1,9 @@
-hook.Add( "PostDrawTranslucentRenderables", "GS_Panels", function()
+local cvShow -- RMH: cached (was GetConVar every frame)
+hook.Add( "PostDrawTranslucentRenderables", "GS_Panels", function( bDepth, bSkybox )
+	if bDepth or bSkybox then return end -- RMH: the panels were also drawn in the skybox and depth passes
+	cvShow = cvShow or GetConVar( "gs_show" )
 	if not ( IsValid( LocalPlayer() ) and GS.Gamemode )
-		or not GetConVar( "gs_show" ):GetBool() then
+		or not ( cvShow and cvShow:GetBool() ) then
 		return
 	end
 
@@ -80,4 +83,3 @@ surface.CreateFont( "GS_Medium", {
 	antialias 	= true,
 	bold 		= true,
 } )
-

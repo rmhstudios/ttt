@@ -3,17 +3,24 @@
 if engine.ActiveGamemode() ~= "terrortown" then return end
 
 -- Fixes spectators being visible at the start of the round
+-- RMH (performance): runs 6 times per prep phase; players already in the right state are skipped instead of being
+-- written again (each write is networked, and Fire("alpha") queues an entity input every time).
+local SPEC_MAT = "models/effects/vol_light001"
 local function FixVisibleSpectators()
-    for _, ply in ipairs(player.GetAll()) do
+    for _, ply in player.Iterator() do
         if ply:IsSpec() then
+            if ply:GetNoDraw() and ply:GetMaterial() == SPEC_MAT and ply:GetRenderMode() == RENDERMODE_TRANSALPHA
+                and ply:GetColor().a == 0 then continue end
             ply:SetNoDraw(true)
             ply:SetRenderMode(RENDERMODE_TRANSALPHA)
-            ply:SetMaterial("models/effects/vol_light001")
+            ply:SetMaterial(SPEC_MAT)
 
             if SERVER then
                 ply:Fire("alpha", 0, 0)
             end
         else
+            if not ply:GetNoDraw() and ply:GetMaterial() == "" and ply:GetRenderMode() == RENDERMODE_NORMAL
+                and ply:GetColor().a == 255 then continue end
             ply:SetNoDraw(false)
             ply:DrawShadow(true)
             ply:SetMaterial("")

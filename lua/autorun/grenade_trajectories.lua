@@ -6,9 +6,10 @@ grenade_list = grenade_list or {"weapon_tttbasegrenade",}
 
 -- Utility functions
 
-local function PositionFromPhysicsParams(P, V, G, T)
+local function PositionFromPhysicsParams(P, V, G, T, A)
     -- D = Vi * t + 1/2 * a * t ^ 2
-    local A = G * physenv.GetGravity()
+    -- RMH (performance): A (gravity * G) can be passed in; it was fetched from the engine for each of ~100 steps a frame
+    A = A or G * physenv.GetGravity()
     return P + (V * T + 0.5 * A * T ^ 2)
 end
 
@@ -53,7 +54,8 @@ local function DrawDefaultThrowPath(wep_self,wep, ply)
         render.SetColorMaterial()
         cam.Start3D(EyePos(), EyeAngles())
             local step = 0.01
-            local lastpos = PositionFromPhysicsParams(P, V, G, step)
+            local A = G * physenv.GetGravity()
+            local lastpos = PositionFromPhysicsParams(P, V, G, step, A)
 
             local frac = (SysTime() % 1) / 1 * 2
 
@@ -62,7 +64,7 @@ local function DrawDefaultThrowPath(wep_self,wep, ply)
             local filter = traj_tr.filter
             filter[1], filter[2] = ply, wep
             for T = step * 2, 1, step do
-                local pos = PositionFromPhysicsParams(P, V, G, T)
+                local pos = PositionFromPhysicsParams(P, V, G, T, A)
                 traj_tr.start = lastpos
                 traj_tr.endpos = pos
                 local t = util.TraceLine(traj_tr)
