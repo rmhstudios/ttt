@@ -202,11 +202,16 @@ function SWEP:Think()
 			end
 			
 			if self.Owner:KeyDown(IN_ATTACK) then
-				if (SERVER) then
+				-- RMH: this ran every tick, sending a sound and an effect to everyone 66 times a second while the
+				-- trigger was held; 10 sounds and 30 effects a second look and sound the same
+				local now = CurTime()
+				if (SERVER) and (self.rmh_m2_snd or 0) <= now then
+					self.rmh_m2_snd = now + 0.1
 					self.Owner:EmitSound( "ambient/fire/mtov_flame2.wav", math.random(27,35), math.random(32,152) )
 				end
-				local trace = self.Owner:GetEyeTrace()
-				if (SERVER) then
+				if (SERVER) and (self.rmh_m2_fx or 0) <= now then
+					self.rmh_m2_fx = now + 0.033
+					local trace = self.Owner:GetEyeTrace()
 					local flamefx = EffectData()
 					flamefx:SetOrigin(trace.HitPos)
 					flamefx:SetStart(self.Owner:GetShootPos())

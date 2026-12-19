@@ -320,9 +320,11 @@ function ENT:PhysicsCollide( data, phys )
 	
 	
 	if data.Speed > 900 then
-	
-		self:TakeDamage( 0.2 * ( data.Speed - 900 ), data.HitEntity, data.HitEntity )
-	
+		-- RMH: deferred out of the physics callback: the chicken can die from this (explosion damage, ents.Create)
+		local amount, hit = 0.2 * ( data.Speed - 900 ), data.HitEntity
+		timer.Simple(0, function()
+			if IsValid(self) then self:TakeDamage(amount, IsValid(hit) and hit or game.GetWorld(), IsValid(hit) and hit or game.GetWorld()) end
+		end)
 	end
 
 	
@@ -353,7 +355,15 @@ function ENT:PhysicsCollide( data, phys )
 			end
 		end
 
-        data.HitEntity:TakeDamageInfo(dmginfo)
+		-- RMH: deferred out of the physics callback: a kill here builds the corpse inside it (crash risk)
+		local victim = data.HitEntity
+		timer.Simple(0, function()
+			if IsValid(victim) then
+				if not IsValid(dmginfo:GetInflictor()) then dmginfo:SetInflictor(game.GetWorld()) end
+				if not IsValid(dmginfo:GetAttacker()) then dmginfo:SetAttacker(game.GetWorld()) end
+				victim:TakeDamageInfo(dmginfo)
+			end
+		end)
 		self.Attacking = false
 	end
 
@@ -579,6 +589,7 @@ else
 	local mypos = self:GetPos()
 	local targpos = self.Target:EyePos()
 	local disp = targpos - mypos
+	if disp:LengthSqr() < 1 then return end -- RMH: right on the target: 0/0 gives a NaN velocity (physics crash)
 	
 
 	local proj = vel - ( disp:Dot( vel ) / disp:Dot( disp ) ) * disp
@@ -586,6 +597,7 @@ else
 
 	local dest = targpos + proj * 0.6
 	local dist = mypos:Distance( dest )
+	if dist < 1 then return end -- RMH: same, divide by zero
 	
 
 	vel = ( dest - mypos ) * ( JUMP_HORIZ_SPEED / dist )

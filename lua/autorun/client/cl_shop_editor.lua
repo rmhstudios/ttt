@@ -9,11 +9,7 @@ local SelectedWeapon = nil
 local SelectedRole = nil
 local SelectedRoleFolder = nil
 
-net.Receive("updatedshoplist", function()
-	local weapon_class = net.ReadString()
-	local role_id = tonumber(net.ReadString())
-	net.ReadBool() -- is_live, unused client-side
-
+local function AddShopItem(weapon_class, role_id)
 	local wep = weapons.GetStored(weapon_class)
 	if not wep then return end
 
@@ -41,6 +37,22 @@ net.Receive("updatedshoplist", function()
 	if not wep.Kind then wep.Kind = WEAPON_EQUIP1 end
 	if not wep.Slot then wep.Slot = 7 end
 	if not wep.PrintName then wep.PrintName = weapon_class end
+end
+
+net.Receive("updatedshoplist", function()
+	local weapon_class = net.ReadString()
+	local role_id = tonumber(net.ReadString())
+	net.ReadBool() -- is_live, unused client-side
+	AddShopItem(weapon_class, role_id)
+end)
+
+-- RMH (network): the whole saved shop list on join, a few messages instead of one per item
+net.Receive("updatedshoplist_bulk", function()
+	for _ = 1, net.ReadUInt(16) do
+		local weapon_class = net.ReadString()
+		local role_id = tonumber(net.ReadString())
+		AddShopItem(weapon_class, role_id)
+	end
 end)
 
 net.Receive("removedshoplist", function()

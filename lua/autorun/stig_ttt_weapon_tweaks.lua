@@ -830,15 +830,19 @@ hook.Add("PreRegisterSENT", "StigSpecialWeaponChangesEntities", function(ENT, cl
                     end
                 end)
 
-                zay.f.CreateNetEffect("shell_explosion", self:GetPos())
+                -- RMH: the blast is dealt on the next tick, outside the physics callback: it often kills several
+                -- players, and TTT builds their corpses (ents.Create, collision changes) where the damage happens
+                local pos, attacker = self:GetPos(), self:GetPhysicsAttacker()
+                timer.Simple(0, function()
+                zay.f.CreateNetEffect("shell_explosion", pos)
 
-                for _, ent in pairs(ents.FindInSphere(self:GetPos(), GetConVar("ttt_artillery_range"):GetFloat())) do
-                    if IsValid(ent) then
+                for _, ent in pairs(ents.FindInSphere(pos, GetConVar("ttt_artillery_range"):GetFloat())) do
+                    if IsValid(ent) and ent ~= self then
                         local Trace = {}
-                        Trace.start = self:GetPos()
+                        Trace.start = pos
                         Trace.endpos = ent:GetPos()
 
-                        Trace.filter = {self, ent}
+                        Trace.filter = IsValid(self) and {self, ent} or {ent}
 
                         Trace.mask = MASK_SHOT
                         Trace.collisiongroup = COLLISION_GROUP_PROJECTILE
@@ -852,12 +856,13 @@ hook.Add("PreRegisterSENT", "StigSpecialWeaponChangesEntities", function(ENT, cl
 
                         local d = DamageInfo()
                         d:SetDamage(damage)
-                        d:SetAttacker(self:GetPhysicsAttacker())
-                        d:SetInflictor(self)
+                        d:SetAttacker(IsValid(attacker) and attacker or game.GetWorld())
+                        d:SetInflictor(IsValid(self) and self or game.GetWorld())
                         d:SetDamageType(DMG_BLAST)
                         ent:TakeDamageInfo(d)
                     end
                 end
+                end)
 
                 local deltime = FrameTime() * 2
 

@@ -48,7 +48,14 @@ function ENT:Explode()
 end
 
 function ENT:PhysicsCollide(data, physobj)
-	self:Explode()
-	self:SetMoveType(MOVETYPE_NONE)
-	self:SetSolid(SOLID_NONE)
+	-- RMH: SetMoveType/SetSolid change collision rules, which inside a physics callback can crash the server;
+	-- done on the next tick instead, once (it ran on every collision)
+	if self.Sprayed or self.RMH_Collided then return end
+	self.RMH_Collided = true
+	timer.Simple(0, function()
+		if not IsValid(self) then return end
+		self:Explode()
+		self:SetMoveType(MOVETYPE_NONE)
+		self:SetSolid(SOLID_NONE)
+	end)
 end

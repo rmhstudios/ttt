@@ -735,7 +735,7 @@ local function HandleVote(ply, message)
     for _, v in pairs(votableplayers) do
         if IsPlayer(v) and v:Nick() == votee then
             playersvoted[ply] = v
-            playervotes[votee] = playervotes[votee] + 1
+            playervotes[votee] = (playervotes[votee] or 0) + 1 -- RMH: name not in the tally yet
             num = playervotes[votee]
 
             if GetConVar("randomat_election_show_votes"):GetBool() then

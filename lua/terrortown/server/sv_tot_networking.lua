@@ -173,6 +173,9 @@ hook.Add("Initialize", "TOTOverrideRoleNetworking", function()
 		-- RMH: vanilla's late-join/reconnect request only knew traitors and detectives
 		local function RequestRoleList(ply)
 			if not IsValid(ply) or GetRoundState() == ROUND_WAIT then return end
+			-- RMH: each request answers with several reliable messages; a bound key could flood the channel
+			if (ply.rmh_cd_rolelist or 0) > CurTime() then return end
+			ply.rmh_cd_rolelist = CurTime() + 2
 
 			SendRoleReset(ply)
 			SendDetectiveList(ply)

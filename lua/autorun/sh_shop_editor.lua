@@ -4,6 +4,7 @@ if engine.ActiveGamemode() ~= "terrortown" then return end
 if SERVER then
 	util.AddNetworkString("OpenShopEditor")
 	util.AddNetworkString("updatedshoplist")
+	util.AddNetworkString("updatedshoplist_bulk")
 	util.AddNetworkString("ShopEditor_AddWeapon")
 	util.AddNetworkString("ShopEditor_RemoveWeapon")
 	util.AddNetworkString("ShopEditor_SendWeapons")

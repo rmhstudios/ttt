@@ -119,6 +119,9 @@ function SP.CheckPermission(ply, callback)
 end
 
 net.Receive("RMHSprint_Perm", function(_, ply)
+	-- RMH: CAMI lookups can be costly (some admin mods hit a database); one ask per second is plenty
+	if not IsValid(ply) or (ply.rmh_cd_sprperm or 0) > CurTime() then return end
+	ply.rmh_cd_sprperm = CurTime() + 1
 	SP.CheckPermission(ply, function(allowed)
 		if not IsValid(ply) then return end
 		net.Start("RMHSprint_Perm")

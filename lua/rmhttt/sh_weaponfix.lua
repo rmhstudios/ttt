@@ -35,8 +35,23 @@ local function FixSWEP(swep)
 end
 
 -- weapons registered after this file loads (everything in lua/weapons + gamemode weapons)
-hook.Add("PreRegisterSWEP", "RMHTTT_WeaponFix", function(swep)
+-- TTT's base Reload calls self:GetOwner():GetAmmoCount(), which errors when the weapon is reloaded with no player
+-- holding it (an NPC, a dropped weapon reloaded by an addon): seen 3 times in a fuzz run. Every TTT gun that doesn't
+-- override Reload inherits this.
+local function GuardBaseReload(swep)
+	local orig = swep.Reload
+	if not isfunction(orig) or swep.RMH_ReloadGuard then return end
+	swep.RMH_ReloadGuard = true
+	swep.Reload = function(self, ...)
+		local owner = self:GetOwner()
+		if not IsValid(owner) or not owner:IsPlayer() then return end
+		return orig(self, ...)
+	end
+end
+
+hook.Add("PreRegisterSWEP", "RMHTTT_WeaponFix", function(swep, class)
 	FixSWEP(swep)
+	if class == "weapon_tttbase" and istable(swep) then GuardBaseReload(swep) end
 end)
 
 -- and anything already registered / modified by other addons' Initialize code

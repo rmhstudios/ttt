@@ -209,14 +209,35 @@ if SERVER then
 		end
 	end
 
+	-- RMH: any client could request this without limit, and every request re-ran file.Find + include() on every
+	-- ability file (recompiling Lua from disk): built once now, and one request per player per second
+	local abilities_cache, ability_names
+	local function Abilities()
+		if not abilities_cache then
+			abilities_cache = LoadInfectedAbilities()
+			ability_names = {}
+			for _, v in pairs(abilities_cache) do ability_names[v.Name] = true end -- clients send ABILITY.Name
+		end
+		return abilities_cache
+	end
+
 	net.Receive("TTTInfectedmenuServer", function(len, ply)
+		if (ply.rmh_cd_infmenu or 0) > CurTime() then return end
+		ply.rmh_cd_infmenu = CurTime() + 1
 		net.Start("TTTInfectedmenu")
-		net.WriteTable(LoadInfectedAbilities())
+		net.WriteTable(Abilities())
 		net.Send(ply)
 	end)
 
+	-- RMH: the client's choice is networked to everyone; only real ability names, only on change, 4 per second
 	net.Receive("infectedabilitieclient", function(len, ply)
-		ply:SetNWString("infectedabilitie", net.ReadString())
+		if (ply.rmh_cd_infpick or 0) > CurTime() then return end
+		ply.rmh_cd_infpick = CurTime() + 0.25
+		local pick = net.ReadString()
+		Abilities()
+		if not ability_names[pick] then return end
+		if ply:GetNWString("infectedabilitie", "") == pick then return end
+		ply:SetNWString("infectedabilitie", pick)
 	end)
 
 	ROLE.PlayerLoadout = function(ply)

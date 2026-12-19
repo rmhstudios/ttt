@@ -145,14 +145,20 @@ function ENT:PhysicsCollide(data, phys)
 
 			self:EmitSound(self.FleshHit[math.random(1,#self.FleshHit)])
 			self:Disable()
-			phys:SetVelocity(data.OurOldVelocity / 4)
-			
-			Ent:TakeDamage(pain, damager, self.Entity)
+			-- RMH: deferred out of the physics callback. Damage that kills a player makes TTT build the corpse here
+			-- (ents.Create + collision changes), and the engine warned "Changing collision rules within a callback
+			-- is likely to cause crashes!" 57 times in a fuzz run.
+			local vel = data.OurOldVelocity / 4
+			timer.Simple(0, function()
+				if IsValid(phys) then phys:SetVelocity(vel) end
+				if IsValid(Ent) and IsValid(self) then Ent:TakeDamage(pain, IsValid(damager) and damager or self, self) end
+			end)
 			
 		end
 	end
 
-	self.Entity:SetOwner(NULL) -- RMH: was the undefined global 'NUL' (nil)
+	-- RMH: was the undefined global 'NUL' (nil). SetOwner changes collision rules: not inside the callback.
+	timer.Simple(0, function() if IsValid(self) then self:SetOwner(NULL) end end)
 end
 
 /*---------------------------------------------------------

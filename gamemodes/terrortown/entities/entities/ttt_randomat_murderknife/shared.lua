@@ -43,7 +43,13 @@ if SERVER then
             dmg:SetAttacker(IsValid(owner) and owner or self)
             dmg:SetInflictor(self)
             dmg:SetDamageType(DMG_SLASH)
-            victim:TakeDamageInfo(dmg)
+            -- RMH: next tick, outside the physics callback (this kills, and TTT builds the corpse where it happens)
+            timer.Simple(0, function()
+                if not IsValid(victim) then return end
+                if not IsValid(dmg:GetInflictor()) then dmg:SetInflictor(game.GetWorld()) end
+                if not IsValid(dmg:GetAttacker()) then dmg:SetAttacker(game.GetWorld()) end
+                victim:TakeDamageInfo(dmg)
+            end)
 
             self:EmitSound("physics/flesh/flesh_squishy_impact_hard" .. math.random(1, 4) .. ".wav")
         else

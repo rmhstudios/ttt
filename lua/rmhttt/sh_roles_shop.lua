@@ -91,8 +91,11 @@ if SERVER then
 		timer.Simple(2, function() R.SafeCall("BuildRoleShopMirror", R.BuildRoleShopMirror) end)
 	end)
 
-	hook.Add("PlayerInitialSpawn", "RMH_RoleShopMirror", function(ply)
-		timer.Simple(3, function() if IsValid(ply) then Send(ply) end end)
+	-- sent once the client can receive net messages; a fixed 3 s after PlayerInitialSpawn was missed by slow loaders
+	gameevent.Listen("player_activate")
+	hook.Add("player_activate", "RMH_RoleShopMirror", function(data)
+		local ply = Player(data.userid)
+		timer.Simple(0, function() if IsValid(ply) then Send(ply) end end)
 	end)
 
 	concommand.Add("rmh_roles_rebuild_shops", function(ply)

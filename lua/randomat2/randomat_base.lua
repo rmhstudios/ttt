@@ -1669,6 +1669,7 @@ function Randomat:SpawnBee(ply, color, height)
     bee:SetModel("models/lucian/props/stupid_bee.mdl")
     bee:SetPos(spos)
     bee:SetParent(headBee)
+    headBee:DeleteOnRemove(bee) -- RMH: the bee model was left behind (one edict per bee) when its manhack died
     if color and type(color) == "table" then
         bee:SetColor(color)
     end

@@ -148,6 +148,7 @@ net.Receive("RdmtHerdImmunityPlayerVoted", function(ln, ply)
 
     local vote = net.ReadString()
     if #vote == 0 or #vote > 64 then return end -- RMH: bound what gets echoed to everyone
+    if not mapping[vote] then return end -- RMH: only the offered damage types
     if not votes[vote] then
         votes[vote] = 0
     end

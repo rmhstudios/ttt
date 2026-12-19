@@ -178,7 +178,7 @@ end
 hook.Add("Think","TTTGIMNade",CheckEntities)
 local function DamageRagdoll(entity,dmg)
 	local t = FloatingEntities[entity]
-	if t then
+	if t and t.Health then -- RMH: floating props (not ragdolls) have no Health entry: 263 errors in a fuzz run
 		t.Health = t.Health - dmg:GetDamage()
 		
 		local _dmg = DamageInfo()

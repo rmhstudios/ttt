@@ -101,7 +101,7 @@ hook.Add( "AllowPlayerPickup", "SatchelCharge_CantPickUp", SatchelChargeCantPick
 
 -- RMH: lit satchels exploded inside game.CleanUpMap (CallOnRemove) at round restart; disarm them first
 if SERVER then
-	hook.Add( "PreCleanupMap", "RMH_SatchelCharge_NoCleanupExplode", function()
+	local function Disarm()
 		for _, ent in ipairs( ents.FindByClass( "prop_physics" ) ) do
 			if ent:GetNWBool( "TTTSatchelCharge" ) then
 				ent.RMH_NoExplode = true
@@ -110,7 +110,10 @@ if SERVER then
 				ent:StopSound( "Weapon_FlareGun.Burn" )
 			end
 		end
-	end )
+	end
+	hook.Add( "PreCleanupMap", "RMH_SatchelCharge_NoCleanupExplode", Disarm )
+	-- the same on a map change: removing every entity at shutdown would otherwise spawn explosions mid-shutdown
+	hook.Add( "ShutDown", "RMH_SatchelCharge_NoCleanupExplode", Disarm )
 end
 
 game.AddAmmoType( {

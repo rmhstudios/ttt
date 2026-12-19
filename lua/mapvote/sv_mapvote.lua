@@ -49,7 +49,7 @@ end
 
 -- RMH: a thumbnail image somewhere on the server: any mounted addon (map packs, other map addons, a map vote
 -- addon's icons) or the server's own garrysmod folder. Players who don't have the map get it from the server.
-local THUMB_MAX = 2 * 1024 * 1024
+local THUMB_MAX = 1024 * 1024 -- RMH: was 2 MB; a thumbnail that big would hold a player's channel for many seconds
 local THUMB_PATHS = {"maps/thumb/%s.png", "maps/%s.png", "maps/thumb/%s.jpg", "maps/%s.jpg",
     "materials/mapvote/%s.png", "materials/mapvote/%s.jpg", "materials/maps/%s.png", "materials/maps/thumb/%s.png"}
 local thumb_files = {}
@@ -77,8 +77,14 @@ local function ServerThumb(map)
     return nil
 end
 
--- requested thumbnails go out in pieces, a few per tick, so a vote doesn't overflow anyone's net buffer
-local THUMB_CHUNK = 24000
+-- requested thumbnails go out in pieces, paced to about half of each player's own rate setting, so the vote
+-- doesn't fill the reliable channel and delay game state (the old pace was a 24 KB piece every tick)
+local THUMB_CHUNK = 16000
+local function ThumbRate(ply)
+    local rate = tonumber(ply:GetInfo("rate")) or 0
+    if rate <= 0 then rate = 80000 end
+    return math.Clamp(rate * 0.5, 20000, 128000)
+end
 local thumb_queue = {} -- ply -> list of {map, t, pos}
 net.Receive("RMH_MapThumbReq", function(_, ply)
     if not (MapVote.Allow and istable(MapVote.CurrentMaps)) then return end
@@ -100,10 +106,11 @@ end)
 
 hook.Add("Think", "RMH_MapThumbSend", function()
     if next(thumb_queue) == nil then return end
+    local now = RealTime()
     for ply, q in pairs(thumb_queue) do
         if not IsValid(ply) or #q == 0 then
             thumb_queue[ply] = nil
-        else
+        elseif (ply.rmh_thumb_next or 0) <= now then
             local job = q[1]
             local data = job.t.data
             local piece = string.sub(data, job.pos, job.pos + THUMB_CHUNK - 1)
@@ -116,6 +123,7 @@ hook.Add("Think", "RMH_MapThumbSend", function()
             net.WriteUInt(#piece, 16)
             net.WriteData(piece, #piece)
             net.Send(ply)
+            ply.rmh_thumb_next = now + #piece / ThumbRate(ply)
             job.pos = job.pos + #piece
             if job.pos > #data then table.remove(q, 1) end
         end
