@@ -449,7 +449,7 @@ The **Admin** page of the F1 menu has round actions (restart round, start a map 
 
 **After the round ends** players can hurt and kill each other until the next round starts (`rmh_postround_dm`, on by default, also on the Admin page). Karma isn't affected.
 
-**Slower gunfights:** bullet damage to players is ×0.8 (`rmh_gun_damage_scale`), so guns take about 25 % longer to kill. The AWP, which now kills with any hit, and other one-shot guns are excluded.
+**Gun damage scale:** `rmh_gun_damage_scale` multiplies bullet damage to players. It is 1 (off) by default; 0.8 makes guns take about 25 % longer to kill. The AWP, which now kills with any hit, and other one-shot guns are never scaled. The H.U.G.E-249 does 10 damage per bullet (was 7).
 
 **Gun balance:** the floor guns from the gun packs (M9K, TTT Weapon Collection, Mini Uzi, R8, BAR, Tommy Gun) are balanced against vanilla TTT, whose guns are themselves Counter-Strike: Source guns scaled for TTT. Each gun uses the CS:S damage of its nearest CS:S counterpart, and a fire rate that keeps it in its class (pistols kill in 4 shots, assault rifles in 5 at 120–150 DPS, and so on). BALANCE.md lists every gun. Classic Weapons Remade (Lykrast's TTT pack) and the vanilla guns are unchanged. `rmh_balance_guns 0` turns this off.
 

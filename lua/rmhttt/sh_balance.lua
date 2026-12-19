@@ -24,6 +24,9 @@ R.Balance = {
 	-- Was 125 dmg x 2 shots. One guaranteed kill = 1 credit. Also covers TTT Weapon Collection's AWP (same class).
 	weapon_ttt_awp = {Primary = {Damage = 1000, ClipSize = 1, DefaultClip = 1},
 		EquipMenuData = {desc = "AWP sniper rifle.\n\nOne shot, and it kills wherever it hits\n(arms, legs and through body armour).\n\nOnly has 1 bullet."}},
+	-- H.U.G.E-249: 7 -> 10 per bullet (117 -> 167 DPS, 15 -> 10 body shots). Still the 0.06 s fire rate and the
+	-- wide 0.09 cone, so it shreds up close and sprays at range
+	weapon_zm_sledge = {Primary = {Damage = 10}},
 	-- "It's High Noon": locks on to everyone in view (+66 dmg/s each, up to 6 targets) after a global warning
 	weapon_ttt_peacekeeper = {credits = 2},
 	-- one 1000-dmg shot + 10 s slow motion. RMH: back to 1 credit - a single kill, like the 1-credit AWP/knife
@@ -74,7 +77,7 @@ R.Balance = {
 -- doesn't have) on the same scale as the vanilla anchor; the fire delay then keeps the class's DPS band:
 --   pistols 4 body shots (~1.1 s), magnums 3 (~1.2-1.9 s), SMGs ~150-185 DPS, assault rifles ~130-150 DPS
 --   (5 shots, ~0.6-0.75 s), battle rifles 4 shots, DMRs / semi snipers 3 shots with a one-shot headshot,
---   bolt snipers 2 shots, shotguns 8 pellets ~100-130 DPS, LMGs ~115 DPS with 150 rounds.
+--   bolt snipers 2 shots, shotguns 8 pellets ~100-130 DPS, LMGs ~160 DPS with a wide cone (the H.U.G.E, now 10 damage).
 -- Classic Weapons Remade (Lykrast's TTT weapon pack, already balanced for TTT) and vanilla TTT guns are left as
 -- they are: they are the reference. BALANCE.md has every gun with its old and new numbers.
 -- Turn this part off with rmh_balance_guns 0 (map change).
@@ -171,9 +174,9 @@ R.BalanceGuns = {
 	m9k_browningauto5 = {Primary = {Damage = 8, Delay = 0.5, Cone = 0.08, Recoil = 5, NumShots = 8}},
 	m9k_striker12 = {Primary = {Damage = 7, Delay = 0.45, Cone = 0.075, Recoil = 5, NumShots = 8}},
 	-- LMG
-	m9k_m249lmg = {Primary = {Damage = 7, Delay = 0.06, Cone = 0.09, Recoil = 1.9}, HeadshotMultiplier = 2.2},
-	m9k_m60 = {Primary = {Damage = 8, Delay = 0.07, Cone = 0.09, Recoil = 2.1}, HeadshotMultiplier = 2.2},
-	m9k_pkm = {Primary = {Damage = 8, Delay = 0.07, Cone = 0.08, Recoil = 2.1}, HeadshotMultiplier = 2.2},
+	m9k_m249lmg = {Primary = {Damage = 10, Delay = 0.06, Cone = 0.09, Recoil = 1.9}, HeadshotMultiplier = 2.2},
+	m9k_m60 = {Primary = {Damage = 11, Delay = 0.07, Cone = 0.09, Recoil = 2.1}, HeadshotMultiplier = 2.2},
+	m9k_pkm = {Primary = {Damage = 11, Delay = 0.07, Cone = 0.08, Recoil = 2.1}, HeadshotMultiplier = 2.2},
 	-- Shop (traitor)
 	m9k_m416 = {Primary = {Damage = 20, Delay = 0.12, Cone = 0.016, Recoil = 1.4}},
 	m9k_val = {Primary = {Damage = 20, Delay = 0.12, Cone = 0.02, Recoil = 1.4}},
@@ -274,11 +277,11 @@ end
 -- runs after ToT/Stig/Weapon Stats Changer have finished their own Initialize tweaks
 R.AfterInit("balance", R.ApplyBalance, 1)
 
--- RMH: slower fights. Bullet damage to players is scaled by rmh_gun_damage_scale (0.8 = guns take about 25 %
--- longer to kill: 1 / 1.25). The AWP and guns built to kill in one shot (100+ damage per bullet: Slow-Mo Gun,
+-- RMH: slower fights. Bullet damage to players is scaled by rmh_gun_damage_scale (1 = off, the default; 0.8 =
+-- guns take about 25 % longer to kill). The AWP and guns built to kill in one shot (100+ damage per bullet: Slow-Mo Gun,
 -- S&W 500, the Sheriff's revolver...) are left alone, and so is everything that isn't a bullet (melee,
 -- explosions, fire). Applied on the server before TTT's own karma and armour scaling.
-local cv_gunscale = R.CVar("rmh_gun_damage_scale", 0.8, "Bullet damage multiplier for guns (0.8 = about 25% longer to kill; 1 = off)", 0.1, 1)
+local cv_gunscale = R.CVar("rmh_gun_damage_scale", 1, "Bullet damage multiplier for guns (1 = off; 0.8 = about 25% longer to kill)", 0.1, 1)
 R.GunScaleExempt = R.GunScaleExempt or {weapon_ttt_awp = true}
 
 if SERVER then

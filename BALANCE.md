@@ -82,7 +82,7 @@ It is not part of the built addon (`addon.json` ignores `*.md`). README.md has t
 |---|---|---|---|---|
 | M16 (vanilla) | 23 / 0.19 s, HS ×2.7 | 0.76 s / 0.19 s | fine | All-round rifle |
 | MAC-10 (vanilla) | 12 / 0.065 s, cone 0.03 | 0.52 s / 0.20 s | fine | Close-range spray |
-| H.U.G.E-249 (vanilla) | 7 / 0.06 s, 150 rounds | 0.84 s / 0.36 s | fine | Suppression |
+| H.U.G.E-249 | **10** (was 7) / 0.06 s, 150 rounds, cone 0.09 | 0.54 s / 0.18 s | buffed: 7 damage made it the weakest floor gun | Close-range shredder, spray at range |
 | Shotgun (vanilla) | 8 × 11 / 0.8 s | 0.8 s (point blank) | fine | Close range |
 | Rifle (vanilla) | 50 / 1.5 s, HS ×4 | 1.5 s / 0 | fine | Long range |
 | Pistol (vanilla) | 25 / 0.38 s | 1.14 s / 0.38 s | fine | Sidearm |
@@ -94,9 +94,9 @@ It is not part of the built addon (`addon.json` ignores `*.md`). README.md has t
 
 The floor MAC-10 out-DPSes the shop's Silenced M4A1, but it is loud and inaccurate past close range. That is vanilla TTT's own tradeoff, so it was left alone.
 
-## Slower gunfights: `rmh_gun_damage_scale` (0.8)
+## Gun damage scale: `rmh_gun_damage_scale` (off by default)
 
-Bullet damage to players is multiplied by **0.8**, so every gun takes about **25 % longer to kill** (1 / 1.25 = 0.8). Because shots come in whole numbers, a gun's real increase can be a bit more or less than that. Examples:
+Bullet damage to players can be multiplied by this setting. It is **1** (no change) by default. At **0.8** every gun takes about **25 % longer to kill** (1 / 1.25 = 0.8). Because shots come in whole numbers, a gun's real increase can be a bit more or less than that. Examples at 0.8:
 
 * The M16 goes from 5 to 6 body shots (0.76 → 0.95 s).
 * The pistol goes from 4 to 5 shots (1.14 → 1.52 s).
@@ -135,7 +135,7 @@ The server collection adds about 130 guns from 12 gun packs. Their numbers were 
 | Sniper, semi | rifle | 3 shots, one-shot headshot |
 | Sniper, bolt | rifle 50 / 1.5 s, HS ×4 | 2 shots, one-shot headshot |
 | Shotgun | shotgun 8 × 11 / 0.8 s | about 100–130 DPS point blank; auto shotguns trade pellet damage for speed |
-| LMG | H.U.G.E 7 / 0.06 s | about 115 DPS, 150 rounds, wide cone |
+| LMG | H.U.G.E 10 / 0.06 s | about 160 DPS, 150 rounds, wide cone |
 
 **Shop guns** from the packs that out-damaged every floor gun (HK 416, AS VAL, Honey Badger, MP5SD, the Collection's AK-47 and Silent Fox, the detective P90) are brought down to the RMH Silenced M4A1's level, about 160–185 DPS. Shop items should still be about one kill per credit.
 
@@ -230,9 +230,9 @@ The **TTK** columns assume every bullet hits the body; shotguns assume every pel
 | Shotgun (auto) | `m9k_spas12` | M9K Heavy Weapons, M9K Weapons | 8 x 11 / 0.5 s (176 DPS, 2 shots, 0.50 s) | 8 x 8 / 0.5 s (128 DPS, 2 shots, 0.50 s) | ×2.7 (1 to kill) | CS:S XM1014 6 x 22 / 0.25 |
 | Shotgun (auto) | `m9k_browningauto5` | M9K Heavy Weapons, M9K Weapons | 8 x 11 / 0.5 s (176 DPS, 2 shots, 0.50 s) | 8 x 8 / 0.5 s (128 DPS, 2 shots, 0.50 s) | ×2.7 (1 to kill) | CS:S XM1014 6 x 22 / 0.25 |
 | Shotgun (auto) | `m9k_striker12` | M9K Heavy Weapons, M9K Weapons | M9K Heavy Weapons: 8 x 11 / 0.5 s (176 DPS, 2 shots, 0.50 s)<br>M9K Weapons: 8 x 12 / 0.5 s (192 DPS, 2 shots, 0.50 s) | 8 x 7 / 0.45 s (124 DPS, 2 shots, 0.45 s) | ×2.7 (1 to kill) | CS:S XM1014 6 x 22 / 0.25 |
-| LMG | `m9k_m249lmg` | M9K Heavy Weapons, M9K Weapons | 10 / 0.06 s (167 DPS, 10 shots, 0.54 s) | 7 / 0.06 s (117 DPS, 15 shots, 0.84 s) | ×2.2 (7 to kill) | CS:S M249 = vanilla H.U.G.E |
-| LMG | `m9k_m60` | M9K Weapons | 10 / 0.06 s (167 DPS, 10 shots, 0.54 s) | 8 / 0.07 s (114 DPS, 13 shots, 0.84 s) | ×2.2 (6 to kill) | CS:S M249 (7.62: slower, harder) |
-| LMG | `m9k_pkm` | M9K Weapons | 13 / 0.1 s (130 DPS, 8 shots, 0.70 s) | 8 / 0.07 s (114 DPS, 13 shots, 0.84 s) | ×2.2 (6 to kill) | CS:S M249 (7.62: slower, harder) |
+| LMG | `m9k_m249lmg` | M9K Heavy Weapons, M9K Weapons | 10 / 0.06 s (167 DPS, 10 shots, 0.54 s) | 10 / 0.06 s (167 DPS, 10 shots, 0.54 s) | ×2.2 (5 to kill) | CS:S M249 = H.U.G.E |
+| LMG | `m9k_m60` | M9K Weapons | 10 / 0.06 s (167 DPS, 10 shots, 0.54 s) | 11 / 0.07 s (157 DPS, 10 shots, 0.63 s) | ×2.2 (5 to kill) | CS:S M249 (7.62: slower, harder) |
+| LMG | `m9k_pkm` | M9K Weapons | 13 / 0.1 s (130 DPS, 8 shots, 0.70 s) | 11 / 0.07 s (157 DPS, 10 shots, 0.63 s) | ×2.2 (5 to kill) | CS:S M249 (7.62: slower, harder) |
 | Shop (traitor) | `m9k_m416` | M9K Assault Rifles, M9K Weapons | M9K Assault Rifles: 30 / 0.15 s (no delay set: TTT default) (200 DPS, 4 shots, 0.45 s)<br>M9K Weapons: 24 / 0.13 s (185 DPS, 5 shots, 0.52 s) | 20 / 0.12 s (167 DPS, 5 shots, 0.48 s) | ×2.7 (2 to kill) | CS:S M4A1, shop: +10% over floor |
 | Shop (traitor) | `m9k_val` | M9K Assault Rifles, M9K Weapons | M9K Assault Rifles: 27 / 0.15 s (no delay set: TTT default) (180 DPS, 4 shots, 0.45 s)<br>M9K Weapons: 23 / 0.13 s (177 DPS, 5 shots, 0.52 s) | 20 / 0.12 s (167 DPS, 5 shots, 0.48 s) | ×2.7 (2 to kill) | CS:S M4A1, silenced 9x39 |
 | Shop (traitor) | `m9k_honeybadger` | M9K Small Arms, M9K Weapons | M9K Small Arms: 24 / 0.15 s (no delay set: TTT default) (160 DPS, 5 shots, 0.60 s)<br>M9K Weapons: 23 / 0.13 s (177 DPS, 5 shots, 0.52 s) | 20 / 0.12 s (167 DPS, 5 shots, 0.48 s) | ×2.7 (2 to kill) | CS:S M4A1, silenced .300 |
