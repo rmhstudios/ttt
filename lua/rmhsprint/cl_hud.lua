@@ -128,10 +128,30 @@ local function RMHHudLayout()
 	return nil
 end
 
+-- RMH: anchor 5 puts stamina inside the RMH HUD (lua/terrortown/skins/rmh/hud.lua draws it as a row). The
+-- floating widget is then only drawn where that HUD is not (another HUD skin, spectating): above it, like 1.
+SP.ANCHOR_RMHHUD = 5
+
+function SP.HudIntegrated()
+	return SP.IsActive() and SP.ClBool("hud") and SP.ClInt("hud_anchor") == SP.ANCHOR_RMHHUD and Theme() ~= nil
+end
+
+-- the stamina bar colour (accent, red when low, pulsing when exhausted); a reused Color, don't keep it
+function SP.StaminaColor(frac, exhausted, base) return BarColor(frac, exhausted, base or DEFAULT_BASE) end
+
+-- players still on the old default (above the health panel) move to the built-in row, once
+hook.Add("InitPostEntity", "RMHSprint_HudIntegrated", function()
+	if file.Exists("rmhttt/sprint_hud_builtin.txt", "DATA") then return end
+	local cv = GetConVar("rmh_sprint_cl_hud_anchor")
+	if cv and cv:GetInt() == 1 then RunConsoleCommand("rmh_sprint_cl_hud_anchor", tostring(SP.ANCHOR_RMHHUD)) end
+	if not file.IsDir("rmhttt", "DATA") then file.CreateDir("rmhttt") end
+	file.Write("rmhttt/sprint_hud_builtin.txt", "1")
+end)
+
 function SP.GetRawWidgetCenter(anchor, w, h)
 	local sw, sh = ScrW(), ScrH()
 
-	if anchor == 1 then
+	if anchor == 1 or anchor == SP.ANCHOR_RMHHUD then
 		-- RMH: above the RMH HUD when it is drawn
 		local L = RMHHudLayout()
 		if L then
@@ -373,11 +393,16 @@ hook.Add("HUDPaint", "RMHSprint_HUD", function()
 	opts.alpha = opts.alpha * fade
 
 	local anchor = SP.ClInt("hud_anchor")
+	if anchor == SP.ANCHOR_RMHHUD then
+		-- the RMH HUD drew the stamina row itself this frame
+		local L = RMHHudLayout()
+		if L and L.stamina_frame and L.stamina_frame >= FrameNumber() - 2 then return end
+	end
 	local cx, cy = SP.GetWidgetCenter(anchor, opts.style, opts.scale)
 	SP.DrawWidget(cx, cy, stamina, sprinting, exhausted, opts)
 
 	-- RMH: tell other RMH HUD elements (radar bar) that this space above the HUD is taken
-	if anchor == 1 and RMHHudLayout() then
+	if (anchor == 1 or anchor == SP.ANCHOR_RMHHUD) and RMHHudLayout() then
 		local L = RMHTTT.Skin.Layout
 		local _, h = SP.GetWidgetSize(opts.style, opts.scale)
 		L.sprint_h, L.sprint_frame = h + 8, FrameNumber()

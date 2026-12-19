@@ -787,6 +787,213 @@ function ShopMeta:MoveSelection(dx, dy)
 end
 
 ---------------------------------------------------------------------------
+-- Transfer tab, drawn with RMH controls. The gamemode's own CreateTransferMenu is still built (hidden): its
+-- list says who may receive credits and its button sends them, so the rules and the console command stay the
+-- gamemode's (and any fork's) own.
+---------------------------------------------------------------------------
+local function FindVanillaTransfer(root)
+	local combo, send
+	local function walk(p, depth)
+		if depth > 10 or not IsValid(p) then return end
+		local cls = p.ClassName
+		if cls == "DComboBox" and not combo then
+			combo = p
+			return
+		elseif cls == "DButton" and not send then
+			send = p
+		end
+		for _, c in ipairs(p:GetChildren()) do walk(c, depth + 1) end
+	end
+	walk(root, 0)
+	return combo, send
+end
+
+local function PlayerFor(data)
+	data = tostring(data)
+	for _, p in ipairs(player.GetAll()) do
+		if tostring(p:SteamID64()) == data or p:SteamID() == data or tostring(p:UserID()) == data then return p end
+	end
+end
+
+local function TransferHelp()
+	local lp = LocalPlayer()
+	local ok, txt = pcall(function()
+		local role = lp.GetRoleString and lp:GetRoleString() or "team"
+		if LANG and LANG.GetRawTranslation and LANG.GetRawTranslation("xfer_help") then
+			return LANG.GetParamTranslation("xfer_help", {role = SK.Try(role)})
+		end
+	end)
+	return ok and txt or "You can only send credits to living players on your team."
+end
+
+local function BuildTransfer(parent)
+	local pnl = vgui.Create("Panel", parent)
+	pnl.rmh_native = true
+	local vanilla = vgui.Create("Panel", pnl)
+	vanilla:SetVisible(false)
+	local state = {rows = {}, sig = nil, selected = nil, combo = nil, send = nil, note = nil, note_until = 0}
+
+	-- summary card: credits left and the rule
+	local head = vgui.Create("Panel", pnl)
+	head:Dock(TOP)
+	head:SetTall(S(92))
+	head:DockMargin(0, 0, 0, S(12))
+	head.Paint = function(s, w, h)
+		local r = T.Radius()
+		C.Box(0, 0, w, h, T.Col("bg2"), r)
+		local acc = T.Accent()
+		local cr = LocalPlayer():GetCredits()
+		local big = SK.F(40, 800)
+		local num = SK.Num(cr)
+		local bw = math.max(S(64), SK.TextSize(num, big) + S(28))
+		C.Box(S(14), S(14), bw, h - S(28), acc, math.min(r, S(12)))
+		draw.SimpleText(num, big, S(14) + bw / 2, h / 2, SK.TextOn(acc), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		local tx = S(14) + bw + S(16)
+		draw.SimpleText(cr == 1 and "credit to give" or "credits to give", SK.F(20, 700), tx, h / 2 - S(12), T.Col("text"), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		local help = SK.Fit(TransferHelp(), SK.F(15, 500), w - tx - S(14))
+		draw.SimpleText(help, SK.F(15, 500), tx, h / 2 + S(14), T.Col("text"), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+	end
+
+	-- send bar at the bottom
+	local bar = vgui.Create("Panel", pnl)
+	bar:Dock(BOTTOM)
+	bar:SetTall(S(40))
+	bar:DockMargin(0, S(12), 0, 0)
+	local send = vgui.Create("RMHButton", bar)
+	send:Dock(RIGHT)
+	send:SetStyle("primary")
+	send:SetFontSize(16, 700)
+	send:SetIcon("icon16/coins.png")
+	bar.Paint = function(s, w, h)
+		if state.note and state.note_until > RealTime() then
+			draw.SimpleText(state.note, SK.F(15, 700), 0, h / 2, T.Good, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		end
+	end
+
+	-- recipients
+	C.Header(pnl, "Send to", "Pick who gets the credit"):SetParent(pnl)
+	local list = vgui.Create("RMHScroll", pnl)
+	list:Dock(FILL)
+	local empty = vgui.Create("Panel", pnl)
+	empty:Dock(FILL)
+	empty:SetVisible(false)
+	empty.Paint = function(s, w, h)
+		local r = T.Radius()
+		C.Box(0, 0, w, math.min(h, S(110)), T.Col("bg2"), r)
+		local msg = LocalPlayer():GetCredits() < 1 and "You have no credits left to give."
+			or "Nobody can receive credits from you right now."
+		draw.SimpleText(msg, SK.F(17, 700), w / 2, S(42), T.Col("text"), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		draw.SimpleText("Only living players on your team can receive them.", SK.F(14, 500), w / 2, S(70), T.Col("dim"), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+	end
+
+	local function UpdateSend()
+		local row = state.selected
+		local name = IsValid(row) and row.name or nil
+		send:SetText(name and ("Send 1 credit to " .. name) or "Send 1 credit")
+		send:SetEnabled(name ~= nil and LocalPlayer():GetCredits() >= 1 and IsValid(state.send))
+		send:SetWide(send:GetLabelWidth() + S(40))
+	end
+
+	local function Select(row)
+		state.selected = row
+		UpdateSend()
+	end
+
+	local function Rebuild()
+		vanilla:Clear()
+		state.combo, state.send = nil, nil
+		local ok, d = pcall(CreateTransferMenu, vanilla)
+		if ok and IsValid(d) then state.combo, state.send = FindVanillaTransfer(d) end
+		local choices = {}
+		local combo = state.combo
+		if IsValid(combo) then
+			for id, name in pairs(combo.Choices or {}) do
+				choices[#choices + 1] = {id = id, name = tostring(name), data = combo.Data and combo.Data[id]}
+			end
+			table.sort(choices, function(a, b) return a.id < b.id end)
+		end
+		local sig = {}
+		for _, c in ipairs(choices) do sig[#sig + 1] = c.name .. "=" .. tostring(c.data) end
+		sig = table.concat(sig, "|")
+		if sig == state.sig then return end
+		state.sig = sig
+
+		local keep = IsValid(state.selected) and state.selected.data
+		list:GetCanvas():Clear()
+		state.rows, state.selected = {}, nil
+		for _, c in ipairs(choices) do
+			local row = vgui.Create("DButton")
+			list:AddItem(row)
+			row:Dock(TOP)
+			row:DockMargin(0, 0, S(6), S(6))
+			row:SetTall(S(52))
+			row:SetText("")
+			row.id, row.name, row.data = c.id, c.name, c.data
+			local ply = PlayerFor(c.data)
+			if IsValid(ply) then
+				local av = vgui.Create("AvatarImage", row)
+				av:SetSize(S(36), S(36))
+				av:SetPos(S(10), S(8))
+				av:SetPlayer(ply, 64)
+				av:SetMouseInputEnabled(false)
+			end
+			row.Paint = function(s, w, h)
+				local r = math.min(T.Radius(), S(12))
+				local on = state.selected == s
+				local hv = C.Anim(s, "hv", s:IsHovered() and 1 or 0)
+				C.Box(0, 0, w, h, T.Col("bg2"), r)
+				if on then
+					C.Box(0, 0, w, h, SK.Alpha(T.Accent(), 70), r)
+					SK.ROutline(0, 0, w, h, T.Accent(), r, 2)
+				elseif hv > 0.01 then
+					C.Box(0, 0, w, h, SK.Scratch(255, 255, 255, 18 * hv), r)
+				end
+				draw.SimpleText(s.name, SK.F(17, 700), S(58), h / 2, T.Col("text"), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+				-- radio mark on the right
+				local d = S(18)
+				local cx, cy = w - S(18) - d / 2, h / 2
+				C.Box(cx - d / 2, cy - d / 2, d, d, on and T.Accent() or SK.A("text", 60), math.floor(d / 2))
+				if on then
+					local k = S(8)
+					C.Box(cx - k / 2, cy - k / 2, k, k, SK.TextOn(T.Accent()), math.floor(k / 2))
+				end
+			end
+			row.DoClick = function(s)
+				Select(s)
+				surface.PlaySound("ui/buttonclick.wav")
+			end
+			row.DoDoubleClick = function(s) Select(s) send:DoClick() end
+			state.rows[#state.rows + 1] = row
+			if keep ~= nil and tostring(keep) == tostring(c.data) then state.selected = row end
+		end
+		if not state.selected and #state.rows == 1 then state.selected = state.rows[1] end
+		list:SetVisible(#state.rows > 0)
+		empty:SetVisible(#state.rows == 0)
+		UpdateSend()
+	end
+
+	send.DoClick = function()
+		local row = state.selected
+		if not IsValid(row) or not IsValid(state.combo) or not IsValid(state.send) then return end
+		if LocalPlayer():GetCredits() < 1 then return end
+		state.combo:ChooseOptionID(row.id)
+		state.send:DoClick()
+		state.note, state.note_until = "Sent 1 credit to " .. row.name, RealTime() + 4
+		surface.PlaySound("ui/buttonclickrelease.wav")
+		timer.Simple(0.3, function() if IsValid(pnl) then UpdateSend() end end)
+	end
+
+	pnl.Think = function(s)
+		if (s.nextcheck or 0) > RealTime() then return end
+		s.nextcheck = RealTime() + 1
+		Rebuild()
+		UpdateSend()
+	end
+	Rebuild()
+	return pnl
+end
+
+---------------------------------------------------------------------------
 -- Build
 ---------------------------------------------------------------------------
 local function RoleTitle(role)
@@ -994,7 +1201,7 @@ function Shop.Open(ply)
 	end
 	if ply:GetCredits() > 0 and CreateTransferMenu then
 		SafeTab("transfer", function()
-			local d = CreateTransferMenu(sheet)
+			local d = BuildTransfer(sheet)
 			sheet:AddSheet(L("xfer_name", "Transfer"), d, "icon16/group_gear.png", false, false, L("equip_tooltip_xfer", "Transfer credits"))
 		end)
 	end

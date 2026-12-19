@@ -130,6 +130,7 @@ if CLIENT then
 	}
 
 	SP.HudAnchors = {
+		{ id = 5, label = "Built into the RMH HUD (bottom left)" },
 		{ id = 1, label = "Above the TTT health panel" },
 		{ id = 2, label = "Bottom centre" },
 		{ id = 3, label = "Bottom right" },
@@ -146,7 +147,7 @@ if CLIENT then
 
 		{ id = "hud",              default = 1 },
 		{ id = "hud_style",        default = 1 },
-		{ id = "hud_anchor",       default = 1 },
+		{ id = "hud_anchor",       default = 5 }, -- 5: a row inside the RMH HUD (falls back to 1 without it)
 		{ id = "hud_x",            default = 0.5 },
 		{ id = "hud_y",            default = 0.85 },
 		{ id = "hud_scale",        default = 1 },

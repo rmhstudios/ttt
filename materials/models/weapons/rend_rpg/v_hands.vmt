@@ -2,7 +2,6 @@ VertexLitGeneric
 {
 	"$basetexture" "models/weapons/rend_rpg/v_hands"
 	"$bumpmap" "models/weapons/rend_rpg/v_hands_normal"
-	"$envmapmask" "models/weapons/rend_rpg/v_hands_spec"
 	"$envmap" "env_cubemap"
 	"$envmapcontrast" 1
 	"$envmaptint" "[0.2	0.2 0.35]"

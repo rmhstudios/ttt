@@ -3,6 +3,9 @@
 
 AddCSLuaFile()
 
+-- RMH TTT runs only in Trouble in Terrorist Town: in any other gamemode RMHTTT and weapon_tttbase do not exist
+if not RMHTTT then return end
+
 DEFINE_BASECLASS("weapon_tttbase")
 
 local B2 = RMHTTT.B2

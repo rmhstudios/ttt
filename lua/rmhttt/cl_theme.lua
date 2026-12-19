@@ -26,7 +26,7 @@ local cv_font = CreateClientConVar("rmh_ui_font", "Roboto", true, false, "Font f
 -- the corner-radius setting rounder, and panels get a light hairline border.
 T.Presets = {
 	glass = {bg = Color(28, 36, 50), bg2 = Color(255, 255, 255), panel = Color(255, 255, 255), line = Color(255, 255, 255, 70), text = Color(255, 255, 255), dim = Color(214, 222, 234), accent = Color(255, 90, 95),
-		solid = {bg = Color(30, 37, 50), bg2 = Color(44, 52, 66), panel = Color(58, 66, 82)}, glass = {bg = 0.5, bg2 = 0.1, panel = 0.14}, radius_mul = 2.5},
+		solid = {bg = Color(30, 37, 50), bg2 = Color(44, 52, 66), panel = Color(58, 66, 82)}, glass = {bg = 0.6, bg2 = 0.1, panel = 0.14}, radius_mul = 2.5},
 	midnight = {bg = Color(16, 19, 26), bg2 = Color(24, 28, 38), panel = Color(32, 37, 50), line = Color(255, 255, 255, 18), text = Color(236, 240, 245), dim = Color(150, 158, 172), accent = Color(86, 156, 255)},
 	slate = {bg = Color(30, 33, 38), bg2 = Color(40, 44, 51), panel = Color(50, 55, 63), line = Color(255, 255, 255, 20), text = Color(240, 240, 240), dim = Color(160, 165, 172), accent = Color(0, 188, 212)},
 	crimson = {bg = Color(22, 14, 16), bg2 = Color(34, 20, 24), panel = Color(46, 27, 32), line = Color(255, 220, 220, 18), text = Color(246, 236, 236), dim = Color(176, 150, 154), accent = Color(232, 65, 80)},
@@ -423,8 +423,27 @@ function UI.Mix(a, b, t)
 	return Color(Lerp(t, a.r, b.r), Lerp(t, a.g, b.g), Lerp(t, a.b, b.b), Lerp(t, a.a or 255, b.a or 255))
 end
 
+-- true when dark text reads better than white on this colour: compares the WCAG contrast ratio of both
+-- (a plain brightness cut-off put white text on mid greens, reds and yellows). Cached per RGB.
+local darkbest = {}
+local function Lin(c)
+	c = c / 255
+	return c <= 0.04045 and c / 12.92 or ((c + 0.055) / 1.055) ^ 2.4
+end
+function T.DarkTextOn(col)
+	local key = math.floor(col.r) * 65536 + math.floor(col.g) * 256 + math.floor(col.b)
+	local v = darkbest[key]
+	if v ~= nil then return v end
+	local L = 0.2126 * Lin(col.r) + 0.7152 * Lin(col.g) + 0.0722 * Lin(col.b)
+	-- dark text (~0.008 luminance) vs white: contrast (L + 0.05) / 0.058 against 1.05 / (L + 0.05)
+	v = (L + 0.05) / 0.058 > 1.05 / (L + 0.05)
+	darkbest[key] = v
+	return v
+end
+
+local ui_dark, ui_light = Color(20, 20, 24), Color(255, 255, 255)
 function UI.ReadableOn(col)
-	return (col.r * 0.299 + col.g * 0.587 + col.b * 0.114) > 160 and Color(20, 20, 24) or Color(255, 255, 255)
+	return T.DarkTextOn(col) and ui_dark or ui_light
 end
 
 hook.Add("OnScreenSizeChanged", "RMHTheme", function() T.Rebuild() end)

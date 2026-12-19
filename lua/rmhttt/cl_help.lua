@@ -49,8 +49,7 @@ local function Check(canvas, label, cvar, tip)
 	cb:SetText(label)
 	if tip and tip ~= "" then
 		cb:SetTooltip(tip)
-		-- short tips also show under the label; long ones only as the hover tooltip (the line does not wrap)
-		if #tip <= 80 then cb:SetDescription(tip) end
+		cb:SetDescription(tip) -- shown under the label, wrapped
 	end
 	cb:SetConVar(cvar)
 	return Add(canvas, cb)
@@ -74,98 +73,255 @@ local function Tip(key)
 end
 
 ---------------------------------------------------------------------------
--- Tutorial tab
+-- Tutorial tab: six pages drawn with the RMH theme (they were TTT's old pictures)
 ---------------------------------------------------------------------------
-local TUT_PAGES = 6
-local TUT_PATH = "vgui/ttt/help/tut0%d"
--- the art sits in the top-left 606x330 of each 1024x512 texture (TTT's old window showed exactly that area)
-local TUT_U, TUT_V = 606 / 1024, 330 / 512
-local TUT_ASPECT = 606 / 330
+local function RoleColor(which)
+	local SK = R.Skin
+	local id = ({innocent = ROLE_INNOCENT or 0, traitor = ROLE_TRAITOR or 1, detective = ROLE_DETECTIVE or 2})[which]
+	if SK and SK.RoleCol and id then return SK.RoleCol(id) end
+	return ({innocent = Color(46, 204, 113), traitor = Color(231, 76, 60), detective = Color(52, 152, 219)})[which]
+		or R.Theme.Accent()
+end
+
+local TUT = {
+	{
+		title = "Traitor versus Innocent",
+		sub = "What a round of Trouble in Terrorist Town is about",
+		cards = {
+			{col = "traitor", icon = "icon16/user_red.png", title = "A few players are Traitors",
+				text = "At the start of each round a small group is picked at random. Traitors know each other and work together to kill everyone else before the time runs out."},
+			{col = "innocent", icon = "icon16/user_green.png", title = "Everyone else is Innocent",
+				text = "Innocents don't know who the Traitors are. They win by killing every Traitor, or by staying alive until the round timer runs out."},
+			{col = "accent", icon = "icon16/eye.png", title = "Trust no one",
+				text = "Traitors are outnumbered, so they need stealth and lies. Innocents have to watch who does what, and decide who to trust."},
+		},
+	},
+	{
+		title = "Roles",
+		sub = "Your role is shown at the start of the round, in the bottom-left corner",
+		cards = {
+			{col = "innocent", icon = "icon16/user_green.png", title = "Innocent",
+				text = "No shop and no special tools. Look for evidence, stay with people you trust and shoot whoever you're sure is a Traitor."},
+			{col = "detective", icon = "icon16/user_suit.png", title = "Detective",
+				text = "Known to everyone and on the Innocent side. Detectives get credits and their own shop with tools for finding Traitors."},
+			{col = "traitor", icon = "icon16/user_red.png", title = "Traitor",
+				text = "Sees the other Traitors, gets credits and a shop full of deadly equipment. Can talk to the team privately."},
+			{col = "accent", icon = "icon16/group.png", title = "More roles",
+				text = "RMH TTT adds many more roles with their own goals and abilities. When you get one, the start of the round tells you whose side you are on and what you can do."},
+		},
+	},
+	{
+		title = "Equipment and credits",
+		sub = "Traitors and Detectives buy special gear",
+		cards = {
+			{col = "accent", icon = "icon16/cart.png", title = "Open the shop with {+menu_context|C}",
+				text = "Roles with a shop spend credits on weapons and items there. Each item says what it does and what it costs."},
+			{col = "accent", icon = "icon16/coins.png", title = "Credits",
+				text = "You start the round with some credits and earn more as it goes on. Traitors can send spare credits to each other in the shop's Transfer tab."},
+			{col = "accent", icon = "icon16/gun.png", title = "Weapons lying around",
+				text = "Everyone can pick up the guns and ammo spread around the map. Drop the weapon you're holding with {+menu|Q} to make room for another."},
+		},
+	},
+	{
+		title = "Bodies and evidence",
+		sub = "The dead tell you more than you think",
+		cards = {
+			{col = "accent", icon = "icon16/magnifier.png", title = "Search bodies with {+use|E}",
+				text = "Searching a body shows who it was, which side they were on, how they died and sometimes clues about the killer. It also lets everyone know they died."},
+			{col = "detective", icon = "icon16/zoom.png", title = "Detectives dig deeper",
+				text = "A Detective's search finds more, and the DNA scanner can follow traces from a body or a weapon back to the person who left them."},
+			{col = "traitor", icon = "icon16/exclamation.png", title = "Watch what people do",
+				text = "Someone who shoots a confirmed Innocent, hides bodies or acts strangely is worth keeping an eye on. Accuse carefully: shooting Innocents costs you karma."},
+		},
+	},
+	{
+		title = "Karma",
+		sub = "Play fair or deal less damage",
+		cards = {
+			{col = "innocent", icon = "icon16/heart.png", title = "Everyone starts at 1000",
+				text = "Your karma is shown on the scoreboard. With full karma your weapons do full damage."},
+			{col = "traitor", icon = "icon16/heart_delete.png", title = "Hurting your own side costs karma",
+				text = "Damaging or killing players on your own team lowers it, and lower karma means you deal less damage next round."},
+			{col = "accent", icon = "icon16/arrow_refresh.png", title = "It comes back",
+				text = "Karma slowly recovers each round you play clean, so one mistake doesn't ruin your evening."},
+		},
+	},
+	{
+		title = "Controls",
+		sub = "The keys you need, as they are bound on your game",
+		keys = {
+			{"+menu_context", "C", "Open the shop (roles with a shop)"},
+			{"+use", "E", "Use things, search bodies"},
+			{"+menu", "Q", "Drop the weapon you are holding"},
+			{"+speed", "SHIFT", "Sprint; as a Traitor also talks to your team"},
+			{"+voicerecord", "X", "Voice chat"},
+			{"messagemode2", "U", "Team chat"},
+			{"+showscores", "TAB", "Scoreboard, karma and roles you know"},
+			{"gm_showhelp", "F1", "This help and settings window"},
+		},
+	},
+}
+
+local function KeyName(bind, fallback)
+	local k = input.LookupBinding(bind, true)
+	return string.upper(k or fallback or "?")
+end
+
+-- "{+use|E}" in a card title becomes the key that is bound to it
+local function Keys(text)
+	return (string.gsub(text, "{([^|}]+)|([^}]+)}", function(bind, fallback) return KeyName(bind, fallback) end))
+end
+
+local function TutCard(parent, card)
+	local T, C = R.Theme, R.Controls
+	local p = vgui.Create("Panel", parent)
+	p:Dock(TOP)
+	p:DockMargin(0, 0, 0, S(10))
+	p:SetTall(S(80))
+	local function Body(w) return C.WrapText(card.text, F(15, 400), w - S(76) - S(16)) end
+	local icon = Material(card.icon or "icon16/information.png", "smooth")
+	p.PerformLayout = function(s, w)
+		if w <= S(120) then return end
+		C.FitTall(s, math.max(S(72), S(44) + #Body(w) * C.LineHeight(F(15, 400)) + S(14)))
+	end
+	p.Paint = function(s, w, h)
+		local r = T.Radius()
+		local col = card.col == "accent" and T.Accent() or RoleColor(card.col)
+		C.Box(0, 0, w, h, T.Col("bg2"), r)
+		-- icon tile in the card's colour
+		local ts = S(48)
+		C.Box(S(14), S(14), ts, ts, col, math.min(r, S(12)))
+		if not icon:IsError() then
+			local is = S(24)
+			surface.SetMaterial(icon)
+			surface.SetDrawColor(255, 255, 255, 255)
+			surface.DrawTexturedRect(S(14) + (ts - is) / 2, S(14) + (ts - is) / 2, is, is)
+		end
+		local x = S(76)
+		draw.SimpleText(Keys(card.title), F(18, 700), x, S(14), T.Col("text"), TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+		local bf = F(15, 400)
+		local lh = C.LineHeight(bf)
+		local tc = T.Col("text")
+		for i, line in ipairs(Body(w)) do
+			draw.SimpleText(line, bf, x, S(42) + (i - 1) * lh, tc, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+		end
+	end
+	return p
+end
+
+local function TutKeys(parent, keys)
+	local T, C = R.Theme, R.Controls
+	for _, k in ipairs(keys) do
+		local row = vgui.Create("Panel", parent)
+		row:Dock(TOP)
+		row:DockMargin(0, 0, 0, S(8))
+		row:SetTall(S(46))
+		row.Paint = function(s, w, h)
+			local r = T.Radius()
+			C.Box(0, 0, w, h, T.Col("bg2"), r)
+			local name = KeyName(k[1], k[2])
+			local kf = F(16, 800)
+			surface.SetFont(kf)
+			local kw = math.max(S(48), surface.GetTextSize(name) + S(22))
+			local acc = T.Accent()
+			C.Box(S(8), S(8), kw, h - S(16), acc, math.min(r, S(8)))
+			draw.SimpleText(name, kf, S(8) + kw / 2, h / 2, C.TextOn(acc), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+			draw.SimpleText(k[3], F(16, 600), S(8) + kw + S(14), h / 2, T.Col("text"), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		end
+	end
+end
 
 local function BuildTutorial(parent)
 	local T, C = R.Theme, R.Controls
 	local pnl = vgui.Create("Panel", parent)
+	pnl.rmh_native = true
 	pnl.page = 1
-	pnl.mats = {}
+	local count = #TUT
 
 	local bar = vgui.Create("Panel", pnl)
 	bar:Dock(BOTTOM)
-	bar:SetTall(S(34))
-	bar:DockMargin(0, S(8), 0, 0)
+	bar:SetTall(S(36))
+	bar:DockMargin(0, S(10), 0, 0)
 
 	local prev = vgui.Create("RMHButton", bar)
 	prev:Dock(LEFT)
-	prev:SetWide(S(120))
+	prev:SetWide(S(130))
 	prev:SetText(L("prev", "Previous"))
 	prev:SetIcon("icon16/resultset_previous.png")
 
 	local nextb = vgui.Create("RMHButton", bar)
 	nextb:Dock(RIGHT)
-	nextb:SetWide(S(120))
+	nextb:SetWide(S(130))
 	nextb:SetStyle("primary")
 	nextb:SetText(L("next", "Next"))
 
+	local holder = vgui.Create("Panel", pnl)
+	holder:Dock(FILL)
+	local pages = {}
+
+	local function Page(i)
+		if IsValid(pages[i]) then return pages[i] end
+		local data = TUT[i]
+		local scroll = vgui.Create("RMHScroll", holder)
+		scroll:Dock(FILL)
+		local canvas = scroll:GetCanvas()
+		canvas:DockPadding(0, 0, S(10), S(6))
+		local head = vgui.Create("Panel", canvas)
+		head:Dock(TOP)
+		head:SetTall(S(64))
+		head:DockMargin(0, 0, 0, S(6))
+		head.Paint = function(s, w, h)
+			draw.SimpleText(data.title, F(26, 800), 0, S(4), T.Col("text"), TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+			draw.SimpleText(data.sub, F(15, 500), 0, S(38), T.Col("dim"), TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+			local a = T.Accent()
+			surface.SetDrawColor(a.r, a.g, a.b, 120)
+			surface.DrawRect(0, h - 1, w, 1)
+		end
+		for _, card in ipairs(data.cards or {}) do TutCard(canvas, card) end
+		if data.keys then TutKeys(canvas, data.keys) end
+		scroll.OnMouseWheeled = function(s, d)
+			if s.VBar and s.VBar.Enabled then return s.VBar:OnMouseWheeled(d) end
+		end
+		pages[i] = scroll
+		return scroll
+	end
+
 	local function Go(n)
-		pnl.page = math.Clamp(n, 1, TUT_PAGES)
+		pnl.page = math.Clamp(n, 1, count)
+		for i, p in pairs(pages) do if IsValid(p) then p:SetVisible(i == pnl.page) end end
+		Page(pnl.page):SetVisible(true)
+		holder:InvalidateLayout()
 		prev:SetEnabled(pnl.page > 1)
-		nextb:SetEnabled(pnl.page < TUT_PAGES)
+		nextb:SetEnabled(pnl.page < count)
 	end
 	prev.DoClick = function() Go(pnl.page - 1) surface.PlaySound("ui/buttonclick.wav") end
 	nextb.DoClick = function() Go(pnl.page + 1) surface.PlaySound("ui/buttonclick.wav") end
-	Go(1)
 
 	-- page dots, clickable
 	local dots = vgui.Create("Panel", bar)
 	dots:Dock(FILL)
 	dots.Paint = function(s, w, h)
 		local d, gap = S(10), S(10)
-		local total = TUT_PAGES * d + (TUT_PAGES - 1) * gap
+		local total = count * d + (count - 1) * gap
 		local x0 = math.floor((w - total) / 2)
 		local mx, my = s:CursorPos()
 		s.hot = nil
-		for i = 1, TUT_PAGES do
+		for i = 1, count do
 			local x = x0 + (i - 1) * (d + gap)
-			local y = math.floor((h - d) / 2)
+			local y = math.floor(h / 2 - d) - S(2)
 			local hot = mx >= x - 3 and mx <= x + d + 3 and my >= 0 and my <= h
 			if hot then s.hot = i end
-			local col = i == pnl.page and T.Accent() or (hot and T.Col("text") or T.Col("solid_panel"))
+			local col = i == pnl.page and T.Accent() or (hot and T.Col("text") or R.Skin.A("text", 70))
 			C.Box(x, y, d, d, col, math.floor(d / 2))
 		end
-		draw.SimpleText(pnl.page .. " / " .. TUT_PAGES, F(13, 600), w / 2, h - S(1), T.Col("dim"), TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
+		draw.SimpleText(pnl.page .. " / " .. count, F(13, 700), w / 2, h - S(1), T.Col("text"), TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
 	end
 	dots:SetCursor("hand")
 	dots.OnMousePressed = function(s)
 		if s.hot then Go(s.hot) surface.PlaySound("ui/buttonclick.wav") end
 	end
 
-	-- the picture, scaled to fit and centred
-	local view = vgui.Create("Panel", pnl)
-	view:Dock(FILL)
-	view.Paint = function(s, w, h)
-		C.Box(0, 0, w, h, T.Col("solid_bg"), T.Radius())
-		local mat = pnl.mats[pnl.page]
-		if mat == nil then
-			mat = Material(string.format(TUT_PATH, pnl.page))
-			if mat:IsError() then mat = false end
-			pnl.mats[pnl.page] = mat
-		end
-		if not mat then
-			draw.SimpleText("Tutorial image missing", F(16, 600), w / 2, h / 2, T.Col("dim"), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-			return
-		end
-		local pad = S(8)
-		local aw, ah = w - pad * 2, h - pad * 2
-		local iw, ih = aw, aw / TUT_ASPECT
-		if ih > ah then ih = ah iw = ah * TUT_ASPECT end
-		iw, ih = math.floor(iw), math.floor(ih)
-		surface.SetMaterial(mat)
-		surface.SetDrawColor(255, 255, 255, 255)
-		surface.DrawTexturedRectUV(math.floor((w - iw) / 2), math.floor((h - ih) / 2), iw, ih, 0, 0, TUT_U, TUT_V)
-	end
-
-	-- arrow keys / mouse wheel flip pages while the pointer is over the tab
-	pnl.OnMouseWheeled = function(_, d) Go(pnl.page - d) return true end
-	view.OnMouseWheeled = pnl.OnMouseWheeled
+	Go(1)
 	return pnl
 end
 
@@ -294,6 +450,12 @@ local function CollectToolMenu()
 	local cats, order = {}, {}
 	local record = function(tab, category, class, name, cmd, config, cpanel)
 		if not isfunction(cpanel) then return end
+		-- GMod's own Sandbox panels (Utilities > User/Admin: cleanup, undo, physgun, sandbox and player model
+		-- settings) need the sandbox spawn menu and only threw errors or stayed empty here
+		local info = debug.getinfo(cpanel, "S")
+		local src = string.lower(string.gsub(info and info.short_src or "", "\\", "/"))
+		if src == "lua/autorun/utilities_menu.lua" or string.find(src, "lua/includes/", 1, true)
+			or string.find(src, "gamemodes/sandbox/", 1, true) then return end
 		local cat = tostring(category or tab or "Other")
 		if not cats[cat] then
 			cats[cat] = {name = cat, options = {}}

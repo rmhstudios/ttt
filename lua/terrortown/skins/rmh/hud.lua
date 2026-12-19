@@ -121,8 +121,40 @@ end
 SK.TimerText = TimerText
 
 ---------------------------------------------------------------------------
--- glass layout (rmh_ui_preset glass): a health ring tile, then a column with role and timer pills, an ammo
--- tile and chips for credits and owned equipment. Same data and rules as the classic layout below.
+-- RMH Sprint stamina, when it is shown inside this HUD (rmh_sprint_cl_hud_anchor 5, the default)
+---------------------------------------------------------------------------
+local function Stamina(client)
+	local SP = RMHSprint
+	if not (SP and SP.HudIntegrated and SP.GetState and SP.HudIntegrated()) then return nil end
+	local st = SP.GetState(client)
+	if not st then return nil end
+	return math.Clamp((st.stamina or 0) / (SP.MAX_STAMINA or 100), 0, 1), st.sprinting, st.exhausted, st.stamina or 0
+end
+
+local STAMINA_TXT = {normal = "STAMINA", sprint = "SPRINTING", tired = "EXHAUSTED"}
+
+-- a stamina bar inside a panel: label on the left, value on the right (both over the fill, with a shadow)
+local function DrawStaminaRow(x, y, w, h, frac, sprinting, exhausted, value, glass)
+	local SP = RMHSprint
+	local half = math.floor(h / 2)
+	if glass then SK.Panel(x, y, w, h, T.Col("bg"), half) end
+	local inset = glass and S(3) or 0
+	local bx, by, bw, bh = x + inset, y + inset, w - inset * 2, h - inset * 2
+	local br = math.floor(bh / 2)
+	if not glass then SK.Box(bx, by, bw, bh, SK.A("solid_panel", 200), br) end
+	if frac > 0 then
+		SK.Box(bx, by, math.max(bh, math.floor(bw * frac)), bh, SP.StaminaColor(frac, exhausted, T.Accent()), br)
+	end
+	local f = SK.F(11, 800)
+	local label = exhausted and STAMINA_TXT.tired or (sprinting and STAMINA_TXT.sprint or STAMINA_TXT.normal)
+	SK.Text(label, f, bx + S(9), by + bh / 2, col_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+	SK.Text(SK.Num(value), f, bx + bw - S(9), by + bh / 2, col_white, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+	SK.Layout.stamina_frame = FrameNumber()
+end
+
+---------------------------------------------------------------------------
+-- glass layout (rmh_ui_preset glass): a health ring tile, then a column with role, timer and credits pills,
+-- an ammo tile, the stamina bar and chips for owned equipment. Same data and rules as the classic layout below.
 ---------------------------------------------------------------------------
 local col_ring_bg = Color(255, 255, 255, 55)
 local col_ring_low = Color(255, 110, 100)
@@ -170,9 +202,11 @@ local function DrawGlass(client, role_data)
 
 	local items = OwnedEquipment(client)
 	local credits = (active and HasShop(client)) and client:GetCredits() or 0
-	local has_chips = credits > 0 or #items > 0
+	local has_chips = #items > 0
+	local stam, sprinting, exhausted, stamval = Stamina(client)
+	local stam_h = S(20)
 
-	local colh = pill_h + (has_ammo and (gap + ammo_h) or 0) + (has_chips and (gap + chip_h) or 0)
+	local colh = pill_h + (has_ammo and (gap + ammo_h) or 0) + (stam and (gap + stam_h) or 0) + (has_chips and (gap + chip_h) or 0)
 	local h = math.max(tile, colh)
 	local bottom = ScrH() - m
 	local x = m
@@ -191,15 +225,20 @@ local function DrawGlass(client, role_data)
 	local frac = hp / maxhp
 	R.UI.Ring("rmh_hud_hp", rx, ry, rr, rt, 0, 1, col_ring_bg)
 	R.UI.Ring("rmh_hud_hp", rx, ry, rr, rt, 0, math.min(1, frac), frac < 0.25 and col_ring_low or col_white)
-	local sub, subcol = SK.Lang("hud_health", "Health"), T.Col("dim")
+	-- the number sits in the middle of the ring; a second line only for overheal or the optional status word
+	local sub, subcol
 	if hp > maxhp then
 		R.UI.Ring("rmh_hud_hp", rx, ry, rr, rt, 0, math.Clamp((hp - maxhp) / maxhp, 0, 1), col_gold)
 		sub, subcol = OverText(hp - maxhp), col_gold
 	elseif cv_label:GetBool() then
-		sub = SK.HealthStatus(hp, maxhp)
+		sub, subcol = SK.HealthStatus(hp, maxhp), T.Col("dim")
 	end
-	SK.Text(SK.Num(hp), SK.F(34, 800), rx, ry - S(5), col_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-	SK.Text(sub, SK.F(12, 600), rx, ry + S(19), subcol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+	if sub then
+		SK.Text(SK.Num(hp), SK.F(34, 800), rx, ry - S(6), col_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		SK.Text(sub, SK.F(12, 700), rx, ry + S(18), subcol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+	else
+		SK.Text(SK.Num(hp), SK.F(34, 800), rx, ry, col_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+	end
 
 	-- role (or round state) pill + timer pill
 	local cy = bottom - colh
@@ -233,6 +272,16 @@ local function DrawGlass(client, role_data)
 	else
 		SK.Text(ttext, tf, tx + tw / 2, cy + half, tc, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 	end
+	-- credits pill (accent colour) right of the timer
+	if credits > 0 then
+		local ct = CreditText(credits)
+		local cf = SK.F(15, 700)
+		local cw = SK.TextSize(ct, cf) + S(26)
+		local crx = tx + tw + S(8)
+		local acc = T.Accent()
+		SK.Box(crx, cy, cw, pill_h, acc, half)
+		draw.SimpleText(ct, cf, crx + cw / 2, cy + half, SK.TextOn(acc), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+	end
 	cy = cy + pill_h + gap
 
 	-- ammo tile
@@ -255,20 +304,18 @@ local function DrawGlass(client, role_data)
 		cy = cy + ammo_h + gap
 	end
 
-	-- chips: credits (accent colour), then owned passive equipment
+	-- stamina (RMH Sprint) under the weapon card
+	if stam then
+		DrawStaminaRow(cx0, cy, colw, stam_h, stam, sprinting, exhausted, stamval, true)
+		cy = cy + stam_h + gap
+	end
+
+	-- chips: owned passive equipment
 	if has_chips then
 		local cx = cx0
 		local maxx = cx0 + colw
 		local cf = SK.F(13, 700)
 		local chalf = math.floor(chip_h / 2)
-		if credits > 0 then
-			local ct = CreditText(credits)
-			local cw = SK.TextSize(ct, cf) + S(22)
-			local acc = T.Accent()
-			SK.Box(cx, cy, cw, chip_h, acc, chalf)
-			draw.SimpleText(ct, cf, cx + cw / 2, cy + chalf, SK.TextOn(acc), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-			cx = cx + cw + S(6)
-		end
 		-- named chips when they all fit, otherwise icon-only chips (initials for items without an icon)
 		local is = S(16)
 		local named = true
@@ -328,7 +375,9 @@ TOT_RegisterHUDSkin("rmh", function(client, role_data)
 	end
 	local has_ammo = clip ~= -1
 
-	local h = head_h + pad + hp_h + pad + (has_ammo and (ammo_h + S(18) + pad) or 0)
+	local stam, sprinting, exhausted, stamval = Stamina(client)
+	local stam_h = S(16)
+	local h = head_h + pad + hp_h + pad + (has_ammo and (ammo_h + S(18) + pad) or 0) + (stam and (stam_h + pad) or 0)
 	local x = m
 	local y = ScrH() - m - h
 
@@ -427,5 +476,10 @@ TOT_RegisterHUDSkin("rmh", function(client, role_data)
 		SK.Text(atxt, SK.F(16, 800), x + pad + bw, ay + S(6), empty and col_red or T.Col("text"), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
 		local frac = clipmax > 0 and clip / clipmax or 0
 		SK.Bar(x + pad, ay + S(16), bw, ammo_h - S(6), frac, col_ammo, col_ammo_bg)
+	end
+
+	-- stamina (RMH Sprint) at the bottom of the panel
+	if stam then
+		DrawStaminaRow(x + pad, y + h - pad - stam_h, bw, stam_h, stam, sprinting, exhausted, stamval, false)
 	end
 end)
