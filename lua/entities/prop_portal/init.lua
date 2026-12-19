@@ -221,7 +221,9 @@ end
 --Mahalis code
 function ENT:CanPort(ent)
 	local c = ent:GetClass()
-	if ent:IsPlayer() or (ent != nil && ent:IsValid() && !ent.isClone && ent:GetPhysicsObject() && c != "noportal_pillar" && c != "prop_dynamic" && c != "rpg_missile" && string.sub(c,1,5) != "func_" && string.sub(c,1,9) != "prop_door") then
+	-- RMH: GetPhysicsObject() always returns an object (truthy even when invalid), so grenades, weapons and model-less
+	-- entities all got a prop_physics clone (with an empty or ragdoll model); require a real physics object and model
+	if ent:IsPlayer() or (ent != nil && ent:IsValid() && !ent.isClone && IsValid(ent:GetPhysicsObject()) && (ent:GetModel() or "") != "" && c != "noportal_pillar" && c != "prop_dynamic" && c != "rpg_missile" && string.sub(c,1,5) != "func_" && string.sub(c,1,9) != "prop_door") then
 		return true
 	else
 		return false
@@ -310,8 +312,12 @@ function ENT:StartTouch(ent)
 		umsg.Entity( ent )
 		umsg.End()
 		ent.InPortal = self
-		constraint.AdvBallsocket( ent, game.GetWorld(), 0, 0, Vector(0,0,0), Vector(0,0,0), 0, 0,  -180, -180, -180, 180, 180, 180,  0, 0, 0, 1, 1 )
-		self:MakeClone(ent)
+		-- RMH: the constraint and the clone (an ents.Create + Spawn) are made on the next tick, outside touch processing
+		timer.Simple(0, function()
+			if not (IsValid(self) and IsValid(ent)) or ent.InPortal ~= self then return end
+			constraint.AdvBallsocket( ent, game.GetWorld(), 0, 0, Vector(0,0,0), Vector(0,0,0), 0, 0,  -180, -180, -180, 180, 180, 180,  0, 0, 0, 1, 1 )
+			self:MakeClone(ent)
+		end)
 	elseif ent:IsPlayer() then
 		
 		if not self:PlayerWithinBounds(ent) then return end
@@ -648,11 +654,14 @@ end
 
 -- RMH (performance): this ran for every player every tick, doing ents.FindByClass plus a page of view maths whose
 -- result was never used (only the AddOriginToPVS line at the end did anything). Same effect, without the rest.
+-- RMH (network): it also added every linked portal to every player's view, so each player was sent the entities
+-- around all portals on the map. A player needs the far side of a portal only when they can see the near side.
 hook.Add("SetupPlayerVisibility", "Add portalPVS", function(ply,ve)
 	for portal in PortalIterate() do
 		local other = portal:GetNWEntity("Potal:Other")
-		if IsValid(other) then
-			AddOriginToPVS(portal:GetPos()+portal:GetForward()*20)
+		-- tested 20 units out from the surface: the portal's own origin sits in the wall
+		if IsValid(other) and ply:TestPVS(portal:GetPos()+portal:GetForward()*20) then
+			AddOriginToPVS(other:GetPos()+other:GetForward()*20)
 		end
 	end
 end)

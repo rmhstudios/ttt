@@ -248,6 +248,7 @@ function EVENT:CheckRound()
 end
 
 function EVENT:HandleRound(steam64, chosen)
+    if not IsValid(ply1) or not IsValid(ply2) then return end -- RMH: a duelist disconnected
     if ply1:SteamID64() == steam64 then
         if ply1_last_chosen ~= CHOSEN_NONE then
             ply1:PrintMessage(HUD_PRINTTALK, "You have already played this round!")

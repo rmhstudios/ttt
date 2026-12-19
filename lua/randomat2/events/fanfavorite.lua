@@ -184,7 +184,8 @@ net.Receive("FanFavoritePlayerVoted", function(ln, ply)
     local votee = net.ReadString()
     local num
     if votee == noneLabel then
-        playervotes[votee] = playervotes[votee] + 1
+        playersvoted[ply] = noneLabel -- RMH: wasn't recorded, so one player could vote "None of the Above" without limit
+        playervotes[votee] = (playervotes[votee] or 0) + 1
         num = playervotes[votee]
     else
         for k, v in pairs(votableplayers) do

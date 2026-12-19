@@ -34,7 +34,10 @@ function EFFECT:Think()
 		return
 	end
 
-	if not (IsValid(self.Owner) and IsValid(self.Dummy)) then return false end
+	if not (IsValid(self.Owner) and IsValid(self.Dummy)) then
+		SafeRemoveEntity(self.Dummy) -- RMH: the clientside model leaked when the player left mid-teleport
+		return false
+	end
 
 	if self.BeamDownTime >= CurTime() then
 		local pos = self:GetPos()

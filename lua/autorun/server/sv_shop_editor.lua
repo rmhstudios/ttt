@@ -258,17 +258,26 @@ hook.Add("player_activate", "TOT_SyncShopsOnSpawn", function(data)
 	timer.Simple(0, function()
 		if not IsValid(ply) then return end
 
+		-- RMH (network): batched, up to 200 items a message, instead of one message per item
+		local items = {}
 		for role_folder, weapon_list in pairs(ShopEditor_LoadShops()) do
 			local role_id = GetRoleIDFromFolder(role_folder)
 			if not role_id then continue end
 
 			for _, weapon_class in ipairs(weapon_list) do
-				net.Start("updatedshoplist")
-				net.WriteString(weapon_class)
-				net.WriteString(tostring(role_id))
-				net.WriteBool(false)
-				net.Send(ply)
+				if isstring(weapon_class) then items[#items + 1] = {weapon_class, tostring(role_id)} end
 			end
+		end
+
+		for first = 1, #items, 200 do
+			local last = math.min(first + 199, #items)
+			net.Start("updatedshoplist_bulk")
+			net.WriteUInt(last - first + 1, 16)
+			for i = first, last do
+				net.WriteString(items[i][1])
+				net.WriteString(items[i][2])
+			end
+			net.Send(ply)
 		end
 	end)
 end)

@@ -128,6 +128,7 @@ net.Receive("RdmtHedgeBetsPlayerBet", function(ln, ply)
     end
 
     local bet_name = net.ReadString()
+    if #bet_name == 0 or #bet_name > 64 then return end -- RMH: echoed back in chat
     local bet_sid = nil
     for _, v in player.Iterator() do
         if v:Nick() == bet_name then

@@ -757,6 +757,9 @@ function EVENT:Begin()
     net.Receive("Rdmt_Murder_Taunt", function(len, ply)
         if not Randomat:IsEventActive("murder") then return end
         if not IsValid(ply) or not ply:Alive() or ply:IsSpec() then return end
+        -- RMH: no limit before: a client could play a taunt to everyone nearby every tick
+        if (ply.rmh_cd_taunt or 0) > CurTime() then return end
+        ply.rmh_cd_taunt = CurTime() + 1.5
 
         local tauntID = net.ReadString()
         local tauntCategory = taunts[string.lower(tauntID or "")]

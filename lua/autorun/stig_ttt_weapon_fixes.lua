@@ -436,7 +436,7 @@ hook.Add("PreRegisterSWEP", "StigTTTWeaponFixes", function(SWEP, class)
             local tracedata2 = {}
             tracedata2.start = trace.HitPos
             tracedata2.endpos = trace.HitPos + Vector(0, 0, -50000)
-            tracedata2.filter = ents.GetAll()
+            tracedata2.mask = MASK_NPCWORLDSTATIC -- RMH: world only; was filter = ents.GetAll() (a 1000+ entity filter list)
             local trace2 = util.TraceLine(tracedata2)
             wep.glow = ents.Create("env_lightglow")
             wep.glow:SetKeyValue("rendercolor", "255 255 255")
@@ -1676,6 +1676,8 @@ hook.Add("PreRegisterSENT", "StigTTTWeaponFixes", function(ENT, class)
 
             timer.Simple(1.6, function()
                 if not IsValid(toucher) then return end
+                -- RMH: the round ended (or reset) during the 1.6 s: let the player go instead of killing them in the next round
+                if GetRoundState() ~= ROUND_ACTIVE then toucher:Freeze(false) return end
                 local effectData = EffectData()
                 effectData:SetOrigin(toucher:GetPos())
                 effectData:SetScale(20)
@@ -1688,7 +1690,7 @@ hook.Add("PreRegisterSENT", "StigTTTWeaponFixes", function(ENT, class)
                 shark:Spawn()
 
                 timer.Simple(0.5, function()
-                    shark:SetLocalVelocity(Vector(0, 0, -300))
+                    if IsValid(shark) then shark:SetLocalVelocity(Vector(0, 0, -300)) end -- RMH: IsValid
                 end)
 
                 --- Dmg Info ---
@@ -1706,6 +1708,8 @@ hook.Add("PreRegisterSENT", "StigTTTWeaponFixes", function(ENT, class)
                 ------
                 toucher:TakeDamageInfo(dmg)
                 toucher:Freeze(false)
+                -- RMH: the inflictor entity only names the kill; it was never spawned or removed (one leaked edict per kill)
+                SafeRemoveEntity(inflictor)
 
                 timer.Simple(2.5, function()
                     if IsValid(shark) then

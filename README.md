@@ -368,6 +368,7 @@ RMH TTT contains these. Players still download their models and sounds automatic
   - Each item shows its price and whether you own it, can't afford it, have no free slot, or it's out of stock.
 - **Bought weapons no longer pull themselves out.** If you want the old behaviour, set `rmh_cl_buy_autoswitch 1`. `-1` (the default) follows the server.
 - **Veteran:** `bind <key> rmh_veteran_alert` triggers an alert without switching weapons.
+- **Fortnite building tool:** while it's in your hands, Z, X, C and V pick wall, floor, stairs and roof, and those keys do nothing else (no shop, no voice) while you hold it. Right click changes the material, R rotates. F1 to F4 no longer switch to the tool, so F1 always opens the RMH menu.
 - **Sound.** Every sound follows the game's Volume slider. Music and jingles (weapon songs, the Randomat jingle, Randomat event music) also follow the game's Music volume slider (`snd_musicvolume`). Client settings (Sound page):
 
 | Convar | Default | What it does |
@@ -530,6 +531,20 @@ The **Admin** page of the F1 menu has round actions (restart round, start a map 
   - Fortnite building pieces no longer re-parent their glow every think.
   - Doors and stamina aren't written twice at the reset.
   - The portal gun's visibility hook asks the engine for portals by class instead of checking every entity, for every player, every tick.
+- **Stability (crash and error fixes found by a 24-bot fuzz test that cycles every TTT weapon and fires Randomat events):**
+  - Physics collision and touch callbacks no longer change collisions, deal damage or create entities inside the callback (the engine warns this "is likely to cause crashes"): harpoon, chicken and Minifier test chicken, spitball acid, artillery shell, Randomat murder knife and portals. That work now happens one tick later.
+  - Grav Nade ragdolls, `weapon_tttbase` reloads without a valid owner, shark-trap timers after the round ends, teleport effects whose owner left, bees whose head bee is removed, and satchel charges at map change no longer error or leak entities.
+  - The orbital cannon's trace no longer builds a filter of every entity on the map.
+  - The riot shield no longer scales models to 0, which can break bone setup.
+  - Fortnite building stops placing pieces when the server is close to the entity limit (7600 of 8192).
+  - Portals only clone and weld entities that have physics and a model, one tick after touching.
+- **Network handlers hardened.** Messages and console commands that any client can send are now checked and rate-limited: Infected abilities and menu, Type Racer phrase admin commands (admin only, length-capped), Fan Favorite, Pump You Up, Herd Immunity, Election, Bets, Rock Paper Scissors, the Murder taunt, sprint permission checks and the role-list request (once per 2 s). The map config reply stays under the 64 KB net message limit.
+- **Less bandwidth:**
+  - Map-vote thumbnails are paced to about half of each player's own `rate`, instead of a 24 KB piece every tick, and are capped at 1 MB.
+  - The M2 flamethrower sends 10 sounds and 30 effects a second while firing, not 66 of each.
+  - The RPG rocket's flight sound is started every 0.25 s instead of every tick.
+  - Linked portals add the far side to a player's view only when that player can see the near side, instead of sending every portal's surroundings to everyone.
+  - The saved shop list goes to a joining player in a few messages instead of one per item; the role shop mirror is sent when the client is ready.
 
 | Convar | Default | What it does |
 |---|---|---|

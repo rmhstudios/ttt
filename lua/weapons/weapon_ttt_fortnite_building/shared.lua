@@ -12,7 +12,7 @@ local ttt_startResources = 0
 local sb_startMaterials = 0
 local infiniteResources = 0
 local hideHudWhenOnOtherWeapon = CreateConVar("fortnite_hide_hud_on_other_weapons", 0, {FCVAR_SERVER_CAN_EXECUTE, FCVAR_ARCHIVE, FCVAR_REPLICATED}, "Should the HUD be hidden when another weapon is in use")
-local oldControls = CreateConVar("fortnite_old_controls", 0, {FCVAR_SERVER_CAN_EXECUTE, FCVAR_ARCHIVE, FCVAR_REPLICATED}, "Should the old controls get used")
+-- RMH: the fortnite_old_controls convar is gone; right click is always the material key and R always rotates
 
 
 local fortntite_buildingSounds = CreateConVar("fortnite_building_sounds", 1, {FCVAR_SERVER_CAN_EXECUTE, FCVAR_ARCHIVE, FCVAR_REPLICATED}, "Should the buildings do the typical Fortnite sounds when they are about to be built")
@@ -48,8 +48,9 @@ if(GAMEMODE_NAME == "terrortown") then
 	SWEP.EquipMenuData = {
 		type = "item_weapon", 
 		desc = [[Build just like in Fortnite!
-				Farm materials by hitting things
-				with your crowbar.]]
+Farm materials by hitting things with your crowbar.
+Z wall, X floor, C stairs, V roof.
+Right click: material. R: rotate.]]
 	}
 
 	SWEP.Slot				= 7
@@ -80,7 +81,7 @@ else
 	
 	if CLIENT then
 		SWEP.Purpose = "Fortnite like building"
-		SWEP.Instructions			= "Build just like in Fortnite! Farm materials by hitting things with your crowbar."
+		SWEP.Instructions			= "Build just like in Fortnite! Farm materials by hitting things with your crowbar. Z wall, X floor, C stairs, V roof. Right click: material. R: rotate."
 		SWEP.Slot				= 1
 		SWEP.SlotPos			= 2
 		SWEP.Category = "Fortnite Weapons"
@@ -324,6 +325,17 @@ function SWEP:ReduceMaterials()
 	self:SetNWInt("Fortnite_Metal", self.Metal)
 	
 	self:SetNWInt("Fortnite_Material", self.Material)
+end
+
+-- RMH: build keys while the builder is held: Z wall, X floor, C stairs, V roof
+FORTNITE_BUILD_KEYS = {[KEY_Z] = 0, [KEY_X] = 1, [KEY_C] = 2, [KEY_V] = 3}
+
+-- the bind and the button hook can both see one key press; picking the mode you already have does nothing
+function SWEP:PickBuildMode(mode)
+	if self.Mode == mode then return end
+	self.Mode = mode
+	self:SetNewMode()
+	RunConsoleCommand( "fortnite_switchModeto", tostring(mode) )
 end
 
 function SWEP:SetNewMode()
@@ -607,7 +619,14 @@ function SWEP:Initialize()
 	-- end
 	
 	
-	hook.Add( "PlayerBindPress", "fortnite_commands" .. tostring(self), function( ply, bind, pressed )
+	-- RMH: keys that are not bound to anything never reach PlayerBindPress, so they are read here too
+	hook.Add( "PlayerButtonDown", "fortnite_buildkeys" .. tostring(self), function( ply, button )
+		if !IsValid(self) || ply != LocalPlayer() || !IsFirstTimePredicted() then return end
+		if FORTNITE_BUILD_KEYS[button] == nil || ply:GetActiveWeapon() != self || ply:InVehicle() || !ply:Alive() then return end
+		self:PickBuildMode(FORTNITE_BUILD_KEYS[button])
+	end )
+
+	hook.Add( "PlayerBindPress", "fortnite_commands" .. tostring(self), function( ply, bind, pressed, code )
 		if ( ply:InVehicle() || ply != LocalPlayer() || !ply:Alive()) then self.SelectModels = false return end
 		
 		--print(bind)
@@ -625,77 +644,10 @@ function SWEP:Initialize()
 				end
 				self.SelectModels = false
 			end
-		elseif(bind == "gm_showhelp" && pressed && ply:HasWeapon("weapon_ttt_fortnite_building") && ply:GetWeapon("weapon_ttt_fortnite_building") == self) then
-			if(!self.SelectModels) then
-				self.LastWeapon = ply:GetActiveWeapon()
-				input.SelectWeapon(self)
-				
-				self.Mode = 0
-				self:SetNewMode()
-				RunConsoleCommand( "fortnite_switchModeto", tostring(self.Mode) )
-				
-				self.SelectModels = true
-			else
-				if IsValid(ply:GetWeapons()[1]) then
-					input.SelectWeapon(ply:GetWeapons()[1])
-				end
-				
-				self.SelectModels = false
-			end
-			return true
-		elseif(bind == "gm_showteam" && pressed && ply:HasWeapon("weapon_ttt_fortnite_building") && ply:GetWeapon("weapon_ttt_fortnite_building") == self) then
-			if(!self.SelectModels) then
-				self.LastWeapon = ply:GetActiveWeapon()
-				input.SelectWeapon(self)
-				
-				self.Mode = 1
-				self:SetNewMode()
-				RunConsoleCommand( "fortnite_switchModeto", tostring(self.Mode) )
-				
-				self.SelectModels = true
-			else
-				if IsValid(ply:GetWeapons()[2]) then
-					input.SelectWeapon(ply:GetWeapons()[2])
-				end
-				
-				self.SelectModels = false
-			end
-			return true
-		elseif(bind == "gm_showspare1" && pressed && ply:HasWeapon("weapon_ttt_fortnite_building") && ply:GetWeapon("weapon_ttt_fortnite_building") == self) then
-			if(!self.SelectModels) then
-				self.LastWeapon = ply:GetActiveWeapon()
-				input.SelectWeapon(self)
-				
-				self.Mode = 2
-				self:SetNewMode()
-				RunConsoleCommand( "fortnite_switchModeto", tostring(self.Mode) )
-				
-				self.SelectModels = true
-			else
-				if IsValid(ply:GetWeapons()[3]) then
-					input.SelectWeapon(ply:GetWeapons()[3])
-				end
-				
-				self.SelectModels = false
-			end
-			return true
-		elseif(bind == "gm_showspare2" && pressed && ply:HasWeapon("weapon_ttt_fortnite_building") && ply:GetWeapon("weapon_ttt_fortnite_building") == self) then
-			if(!self.SelectModels) then
-				self.LastWeapon = ply:GetActiveWeapon()
-				input.SelectWeapon(self)
-				
-				self.Mode = 3
-				self:SetNewMode()
-				RunConsoleCommand( "fortnite_switchModeto", tostring(self.Mode) )
-				
-				self.SelectModels = true
-			else
-				if IsValid(ply:GetWeapons()[4]) then
-					input.SelectWeapon(ply:GetWeapons()[4])
-				end
-				
-				self.SelectModels = false
-			end
+		elseif(code && FORTNITE_BUILD_KEYS[code] != nil && ply:GetActiveWeapon() == self) then
+			-- RMH: Z X C V pick wall / floor / stairs / roof while the builder is out (was F1-F4, from any weapon).
+			-- Swallowing the bind stops whatever the key normally does (context menu, voice, ...) while building.
+			if pressed then self:PickBuildMode(FORTNITE_BUILD_KEYS[code]) end
 			return true
 		elseif(!IsValid( ply:GetActiveWeapon() ) || ply:GetActiveWeapon() != self ) then self.SelectModels = false return end
 		
@@ -954,6 +906,9 @@ function SWEP:PrimaryAttack()
 	
 	unifiedHitPos = Vector(math.floor(unifiedHitPos.x / 205 + 0.5) * 205, math.floor(unifiedHitPos.y / 205 + 0.5) * 205, math.floor(unifiedHitPos.z / 155 + 0.5) * 155)
 	
+	-- RMH: building is unlimited by default; near the engine's entity limit (8192, a server crash when reached) stop
+	-- placing pieces instead
+	if ents.GetEdictCount() > 7600 then return end
 	local fortnite_woodenstairs = ents.Create("ent_fortnitestructure")
 	if ( !IsValid( fortnite_woodenstairs ) ) then return end
 	
@@ -1069,9 +1024,11 @@ function SWEP:PrimaryAttack()
 end
 
 function SWEP:SecondaryAttack()
+	-- RMH: right click always changes the material; it had no delay, so holding it cycled every tick
+	self:SetNextSecondaryFire(CurTime() + 0.25)
 	if not IsFirstTimePredicted() then return end
- 	
-	if(!oldControls:GetBool()) then
+
+	do
 	
 		self.Material = (self.Material + 1) % 3
 		if SERVER then self:SetNWInt("Fortnite_Material", self.Material) end
@@ -1092,9 +1049,6 @@ function SWEP:SecondaryAttack()
 			end
 		end
 	
-	else 
-		self.Mode = (self.Mode + 1) % 4
-		self:SetNewMode()
 	end
 end
 
@@ -1102,33 +1056,13 @@ function SWEP:Reload()
 	if not IsFirstTimePredicted() then return end
 	if self.ReloadingTime > CurTime() then return end
 	
-	if(!oldControls:GetBool()) then
+	-- RMH: R always rotates (right click is the material key)
+	do
 		self.RotationOffset =  self.RotationOffset	+ 90
 		if(self.RotationOffset == 270) then
 			self.RotationOffset = -90
 		end
 		if game.SinglePlayer() then self:SetNWInt("Fortnite_RotationOffest", self.RotationOffset) end
-	
-	else
-		self.Material = (self.Material + 1) % 3
-		
-		if SERVER then self:SetNWInt("Fortnite_Material", self.Material) end
-		self.Owner:GetViewModel():SetSkin(self.Material + 1)
-		self:SetSkin(self.Material + 1)
-		
-		
-		
-		if CLIENT then
-			chat.PlaySound()
-			self.c_Model:SetModel(GetCurrentModel(self.Mode, self.Material))
-			self.c_Model.Mode = self.Mode
-			
-			if(self.Material == FORTNITE_WOOD && self.Wood < 10 || self.Material == FORTNITE_STONE && self.Bricks < 10 || self.Material == FORTNITE_METAL && self.Metal < 10) then
-				self.c_Model:SetMaterial("models/building_wrong", true)
-			else 
-				self.c_Model:SetMaterial("models/building_correct", true)
-			end
-		end
 	
 	end
 	
@@ -1240,6 +1174,7 @@ function SWEP:OnRemove()
 	hook.Remove("KeyRelease", "Fortnite_HarvestMaterials_Release" .. tostring(self))
 	hook.Remove("PlayerPostThink", "Fortnite_HarvestMaterials_Think" .. tostring(self))
 	hook.Remove( "PlayerBindPress", "fortnite_commands" .. tostring(self))
+	hook.Remove( "PlayerButtonDown", "fortnite_buildkeys" .. tostring(self))
 	
 	if game.SinglePlayer() then
 		hook.Remove("Think", "Fortnite_SinglePlayerUpdateHUD" .. tostring(self))

@@ -136,6 +136,9 @@ end
 net.Receive("PumpYouUpPlayerVoted", function(ln, ply)
     -- RMH: these receivers are permanent; only accept votes while the event runs
     if not IsValid(ply) or not Randomat:IsEventActive("pumpyouup") then return end
+    -- RMH: vote changes were unlimited, and each one sends a chat line and two broadcasts to everyone
+    if (ply.rmh_cd_pyu or 0) > CurTime() then return end
+    ply.rmh_cd_pyu = CurTime() + 1
     local votee = net.ReadString()
     if not GetConVar("randomat_pumpyouup_allow_self_vote"):GetBool() and ply:Nick() == votee then
         ply:PrintMessage(HUD_PRINTTALK, "You can't vote for yourself.")
@@ -149,7 +152,7 @@ net.Receive("PumpYouUpPlayerVoted", function(ln, ply)
         -- Find which player was voted for
         if IsPlayer(v) and v:Nick() == votee then
             -- If this player already voted, find their previous vote and remove it
-            if playersvoted[ply] then
+            if IsPlayer(playersvoted[ply]) then -- RMH: the previous choice may have left
                 prev_vote = playersvoted[ply]:Nick()
                 -- If this player's vote didn't change, just don't do anything
                 if v:Nick() == prev_vote then
@@ -157,7 +160,7 @@ net.Receive("PumpYouUpPlayerVoted", function(ln, ply)
                 end
 
                 for k2, v2 in pairs(votableplayers) do
-                    if v2:Nick() == prev_vote then
+                    if IsPlayer(v2) and v2:Nick() == prev_vote then -- RMH: IsPlayer (left players errored)
                         playervotes[k2] = playervotes[k2] - 1
                         prev_vote_num = playervotes[k2]
                         break

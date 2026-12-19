@@ -119,9 +119,16 @@ local function SaveCustomValues()
     typeracer_data:Close()
 end
 
+-- RMH: these had no permission check: any player could add/remove the phrases shown to everyone (and each call
+-- rewrote the file). Admins (or the server console) only; phrases up to 64 characters, at most 200 of them.
+local function TypeRacerAdmin(ply)
+    return not IsValid(ply) or (Randomat.RMHCanAdmin and Randomat:RMHCanAdmin(ply)) or ply:IsSuperAdmin()
+end
 concommand.Add("randomat_typeracer_add_phrase", function(ply, cmd, args, argStr)
+    if not TypeRacerAdmin(ply) then return end
     local phrase = string.Trim(argStr):lower()
-    if table.HasValue(custom_values, argStr) or table.HasValue(ROLE_STRINGS, argStr) then
+    if phrase == "" or #phrase > 64 or #custom_values >= 200 then return end
+    if table.HasValue(custom_values, phrase) or table.HasValue(ROLE_STRINGS, phrase) then
         print("Phrase already exists: '" .. phrase .. "'")
     else
         print("Adding phrase: '" .. phrase .. "'")
@@ -131,10 +138,11 @@ concommand.Add("randomat_typeracer_add_phrase", function(ply, cmd, args, argStr)
     CallHook("TTTRandomatCommand", nil, ply, cmd, args)
 end)
 concommand.Add("randomat_typeracer_remove_phrase", function(ply, cmd, args, argStr)
+    if not TypeRacerAdmin(ply) then return end
     local phrase = string.Trim(argStr):lower()
-    if table.HasValue(custom_values, argStr) then
+    if table.HasValue(custom_values, phrase) then
         print("Removing phrase: '" .. phrase .. "'")
-        table.RemoveByValue(custom_values, argStr)
+        table.RemoveByValue(custom_values, phrase)
     else
         print("Phrase not found: '" .. phrase .. "'")
     end
@@ -142,6 +150,7 @@ concommand.Add("randomat_typeracer_remove_phrase", function(ply, cmd, args, argS
     CallHook("TTTRandomatCommand", nil, ply, cmd, args)
 end)
 concommand.Add("randomat_typeracer_list_phrases", function(ply, cmd, args, argStr)
+    if not TypeRacerAdmin(ply) then return end
     print("Custom Phrases:")
     PrintTable(custom_values)
     CallHook("TTTRandomatCommand", nil, ply, cmd, args)

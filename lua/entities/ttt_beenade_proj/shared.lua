@@ -106,6 +106,7 @@ end
 			Bee:SetPos(spos)
 			Bee:SetAngles(Angle(0,0,0))
 			Bee:SetParent(headBee)
+			headBee:DeleteOnRemove(Bee) -- RMH: the bee model was left behind (one edict per bee) when its manhack died
 
 
 			--headBee:SetCollisionGroup(COLLISION_GROUP_WEAPON)

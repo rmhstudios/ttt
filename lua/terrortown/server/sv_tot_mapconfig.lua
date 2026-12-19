@@ -75,11 +75,20 @@ net.Receive("totmapconfig_request", function(len, ply)
 
 	local files = file.Find(SAVE_DIR .. "/*.json", "DATA") or {}
 
-	net.Start("totmapconfig_data")
-	net.WriteUInt(#files, 16)
+	-- RMH: a net message holds 64 KB; with many saved maps the old version errored and sent nothing at all
+	local out, bytes = {}, 0
 	for _, fname in ipairs(files) do
-		net.WriteString(string.StripExtension(fname))
-		net.WriteString(file.Read(SAVE_DIR .. "/" .. fname, "DATA") or "")
+		local name, body = string.StripExtension(fname), file.Read(SAVE_DIR .. "/" .. fname, "DATA") or ""
+		bytes = bytes + #name + #body + 2
+		if bytes > 60000 then break end
+		out[#out + 1] = {name, body}
+	end
+
+	net.Start("totmapconfig_data")
+	net.WriteUInt(#out, 16)
+	for _, e in ipairs(out) do
+		net.WriteString(e[1])
+		net.WriteString(e[2])
 	end
 	net.Send(ply)
 end)

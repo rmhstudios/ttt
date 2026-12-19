@@ -184,7 +184,7 @@ function ragdollify(ent,ply)
 			ragdoll:GetPhysicsObject():SetVelocity(Vector(speed.x*knockbackMagnitude,speed.y*knockbackMagnitude,speed.z*knockbackMagnitude/2))
 		end
 		
-		ent:SetModelScale(0,0)
+		ent:SetModelScale(0.01,0) --[[ RMH: scale 0 gives degenerate bone matrices; 0.01 looks the same ]]
 		ent:SetParent(ragdoll)
 		if ent:IsPlayer() then
 			if TTT then
@@ -491,7 +491,7 @@ function SWEP:OnDrop()
 end
 
 function SWEP:Deploy()
-	self:SetModelScale(0,0)
+	self:SetModelScale(0.01,0) --[[ RMH: scale 0 gives degenerate bone matrices; 0.01 looks the same ]]
 	-- RMH: show this shield's own durability on the owner's HUD
 	local owner = self:GetOwner()
 	if SERVER and IsValid(owner) then owner:SetNWFloat("durability", self.RMH_Durability or maxdurability) end
@@ -535,7 +535,7 @@ function SWEP:PrimaryAttack(worldsnd)
 		ragdoll:Activate()
 		ragdoll:GetPhysicsObject():SetVelocity(Vector(speed.x*5,speed.y*5,speed.z*2.5))
 		
-		ply:SetModelScale(0,0)
+		ply:SetModelScale(0.01,0) --[[ RMH: scale 0 gives degenerate bone matrices; 0.01 looks the same ]]
 		ply:SetParent(ragdoll)
 		if TTT then
 			ply:SetActiveWeapon("holstered")

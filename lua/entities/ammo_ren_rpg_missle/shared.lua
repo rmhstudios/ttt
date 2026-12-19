@@ -75,7 +75,12 @@ end
 		self.Entity:SetNWBool("smoke", false)
 		self.Entity:Remove()
 	else
-		self.Entity:EmitSound("weapons/rpg/ren_rpg_flight.wav", 70, 90)
+		-- RMH: the 0.3 s flight sound was started again every tick (66 overlapping copies a second, each one a
+		-- network message); once every 0.25 s keeps it continuous
+		if (self.rmh_flight_snd or 0) <= CurTime() then
+			self.rmh_flight_snd = CurTime() + 0.25
+			self.Entity:EmitSound("weapons/rpg/ren_rpg_flight.wav", 70, 90)
+		end
 		self.Entity:SetPos(self.Entity:GetPos() + self.flightvector)
 		self.flightvector = self.flightvector - self.flightvector/((147*39.37)/66) + self.Entity:GetForward()*2 + Vector(math.Rand(-0.3,0.3), math.Rand(-0.3,0.3), math.Rand(-0.1,0.1)) + Vector(0,0,-0.111)
 		self.Entity:SetAngles(self.flightvector:Angle() + Angle(0,0,0))
