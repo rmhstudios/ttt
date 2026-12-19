@@ -26,7 +26,7 @@ It is not part of the built addon (`addon.json` ignores `*.md`). README.md has t
 | Weeping Angel (`ttt_weeping_angel`) | 7 | 2, one per round | 2 angels, 500-dmg stab when the target looks away | Slow, but certain | fine | Two delayed kills | Victims can stall by watching it |
 | Blue Firework (`weapon_blue_firework`) | 7 | **1 → 2**, one per round | 2 hitscan shots; each launches the victim and explodes (magnitude 220) | Each hit is a certain kill, plus splash | **OP** | Two quick, flashy kills | Two guaranteed hitscan kills for 1 credit beat every other 1-credit item |
 | M2 Flamethrower (`weapon_ttt_m2`) | **3 → 7** | 2, one per round | 150 fuel, ~150 dmg/s area + ignite, 520 range | Under 1 s up close | fine | Clearing a corridor or room at short range | Slot moved from heavy (rifle slot) to equipment: as a heavy weapon it couldn't be bought while you carried a rifle, shotgun or SMG |
-| RPG (`ttt_weapon_rpg`) | 7 | 1, one per round | rockets **3 → 2** (1 loaded + `rmh_rpg_spare_rockets` 1); 175 dmg / r200 at point blank, +125 dmg / +225 radius per second of flight | Kill radius ~86 units at point blank, ~140 at 0.3 s flight | **OP** | Hitting a group at range | Three group kills for 1 credit. Two is still the best value per blast |
+| RPG (`ttt_weapon_rpg`) | 7 | 1, one per round | rockets **3 → 1** (tube starts empty, 1 rocket in reserve: reload before the first shot; `rmh_rpg_spare_rockets`); 175 dmg / r200 at point blank, +125 dmg / +225 radius per second of flight | Kill radius ~86 units at point blank, ~140 at 0.3 s flight | **OP** | Hitting a group at range | Three group kills for 1 credit. Two is still the best value per blast |
 | Genji's Katana (`genji_melee`) | 7 | 1, one per round | 7 × (6–10) = 42–70 per 0.6 s slash, 1.3× speed (`rmh_katana_speed`) | 0.6 s (76 %) or 1.2 s | fine | Fast melee hunting | Earlier pass. The value now actually applies (see the fix above) |
 | Taser (`stungun`) | 7 | 1, one per round | 3 charges, 400 range; paralysis **10 → 6 s** (`rmh_stungun_paralyze`), mute **12 → 8 s** (`rmh_stungun_mute`) | Not a kill itself | **OP** | Silencing and disabling witnesses | Three 10 s ragdolls were three free kills. 6 s still gives you a kill, not a free one. Modern TTT2 tasers stun for a few seconds |
 | Banana Bomb (`weapon_banana`) | 8 | 2, one per round | 15 sub-bombs × 90 dmg, r230 | Room wipe | fine | Clearing a room after a fuse | Earlier pass |
@@ -115,7 +115,7 @@ The damage, TTK and headshot numbers in the tables on this page are **before** t
 The server collection adds about 130 guns from 12 gun packs. Their numbers were all over the place:
 
 * **TTT M9K Assault Rifles** sets no fire delay, so every gun in it fired at TTT's default 0.15 s. Its M4A1 did 40 damage per bullet: 3 shots and 0.3 s to kill.
-* **TTT M9K Weapons** and the other three M9K packs define the **same classes** (`m9k_m4a1`, `m9k_ak47`...) with **different numbers**. Which one you got depended on the order the addons were mounted.
+* **TTT M9K Weapons** and the other three M9K packs define the **same classes** (`m9k_m4a1`, `m9k_ak47`...) with **different numbers**. Which one you got depended on the order the addons were mounted. RMH TTT now bundles TTT M9K Weapons (plus the G36, S&W 500 and Minigun from the other three) and the four TTT M9K items come out of the collection, so there is one version of each gun. The guns that were traitor items in the TTT M9K packs stay in the traitor shop (`rmh_m9k_traitor_shop`).
 * The worst outliers: the Uzi and MP7 (300 DPS, a kill in 0.3 s), the Glock (200 DPS) and a 50-damage R8 that killed in two shots.
 
 **Method.** Vanilla TTT's guns are Counter-Strike: Source guns rescaled for TTT's slower fights: M16 ← M4A1, MAC-10, H.U.G.E-249 ← M249, shotgun ← M3, rifle ← Scout, Deagle, Five-seveN, Glock. Each pack gun is put in one of those classes, and its vanilla gun is the anchor:
@@ -143,7 +143,9 @@ The server collection adds about 130 guns from 12 gun packs. Their numbers were 
 
 * **Classic Weapons Remade** (`weapon_ap_*`, `weapon_sp_*`, `weapon_pp_*`, `weapon_hp_*`, `weapon_rp_*`). It is a remake of Lykrast's TTT weapon pack, which was built and balanced for TTT, so like the vanilla guns it serves as a reference. Its own `ttt_*_dmg` convars still work.
 * **H&K XM8** (27 / 0.23 s, 117 DPS) and the **A-3000** already fit their classes.
-* The shop snipers, LMG and auto shotguns (`m9k_aw50`, `m9k_barret_m82`, `m9k_intervention`, `m9k_minigun`, `m9k_ares_shrike`, `m9k_jackhammer`, `m9k_usas`), the Winchester 1887, the Contender and the detective's S&W 500 are not stronger than one kill per credit.
+* The Minigun (traitor shop): 10 damage every 0.06 s, the same as the H.U.G.E-249.
+
+The guns that used to be left alone here (the shop snipers, Ares Shrike and auto shotguns, the Winchester 1887 and 1873, the Contender, the Double Barrel, the KAC PDW, the MP9 and the Remington 7615P) now have numbers in their classes too, because RMH TTT bundles the TTT M9K Weapons versions of them.
 * The vanilla guns.
 
 The **TTK** columns assume every bullet hits the body; shotguns assume every pellet hits (point blank). "HS" is the headshot multiplier (TTT's default is ×2.7), followed by the number of headshots needed to kill. `rmh_balance_guns 0` turns this whole section off (map change). Single values can still be changed with `data/rmhttt/balance.json` or TTT Weapon Stats Changer's `<class>_damage` etc.
@@ -221,12 +223,16 @@ The **TTK** columns assume every bullet hits the body; shotguns assume every pel
 | Sniper (semi) | `m9k_svu` | M9K Weapons | 50 / 1.5 s (33 DPS, 2 shots, 1.50 s) | 45 / 0.8 s (56 DPS, 3 shots, 1.60 s) | ×3 (1 to kill) | CS:S G3SG1 80 -> 45, slower |
 | Sniper (bolt) | `m9k_m24` | M9K Heavy Weapons, M9K Weapons | 50 / 1.5 s (33 DPS, 2 shots, 1.50 s) | 50 / 1.5 s (33 DPS, 2 shots, 1.50 s) | ×4 (1 to kill) | vanilla Rifle = CS:S Scout 75 -> 50 |
 | Sniper (bolt) | `m9k_m98b` | M9K Weapons | 50 / 1.4 s (36 DPS, 2 shots, 1.40 s) | 55 / 1.6 s (34 DPS, 2 shots, 1.60 s) | ×4 (1 to kill) | .338: CS:S Scout -> 55 |
+| Sniper (bolt) | `m9k_contender` | M9K Weapons | 50 / 1.5 s (33 DPS, 2 shots, 1.50 s) | 50 / 1.5 s (33 DPS, 2 shots, 1.50 s) | ×4 (1 to kill) | single shot in the pistol slot: vanilla Rifle 50 |
+| Sniper (semi) | `m9k_remington7615p` | M9K Weapons | 8 x 11 / 1.4 s (63 DPS, 2 shots, 1.40 s) | 45 / 1.1 s (41 DPS, 3 shots, 2.20 s) | ×3 (1 to kill) | pump-action .308 rifle (was 8 buckshot pellets), .357 ammo |
 | Shotgun (pump) | `m9k_m3` | M9K Heavy Weapons, M9K Weapons | M9K Heavy Weapons: 8 x 11 / 0.9 s (98 DPS, 2 shots, 0.90 s)<br>M9K Weapons: 8 x 11 / 0.7 s (126 DPS, 2 shots, 0.70 s) | 8 x 11 / 0.85 s (104 DPS, 2 shots, 0.85 s) | ×2.7 (1 to kill) | CS:S M3 = vanilla shotgun |
 | Shotgun (pump) | `m9k_remington870` | M9K Heavy Weapons, M9K Weapons | 8 x 11 / 0.9 s (98 DPS, 2 shots, 0.90 s) | 8 x 11 / 0.85 s (104 DPS, 2 shots, 0.85 s) | ×2.7 (1 to kill) | CS:S M3 = vanilla shotgun |
 | Shotgun (pump) | `m9k_mossberg590` | M9K Heavy Weapons, M9K Weapons | 8 x 11 / 1.3 s (68 DPS, 2 shots, 1.30 s) | 8 x 11 / 0.85 s (104 DPS, 2 shots, 0.85 s) | ×2.7 (1 to kill) | CS:S M3 = vanilla shotgun |
 | Shotgun (pump) | `weapon_ttt_pump` | TTT Weapon Collection | 8 x 14 / 1.2 s (93 DPS, 1 shots, 0.00 s) | 8 x 11 / 0.85 s (104 DPS, 2 shots, 0.85 s) | ×2.7 (1 to kill) | CS:S M3 = vanilla shotgun |
 | Shotgun (pump) | `m9k_ithacam37` | M9K Weapons | 8 x 11 / 1.1 s (80 DPS, 2 shots, 1.10 s) | 8 x 11 / 0.8 s (110 DPS, 2 shots, 0.80 s) | ×2.7 (1 to kill) | CS:S M3 (slam-fire: a bit faster) |
 | Shotgun (pump) | `m9k_1897winchester` | M9K Heavy Weapons, M9K Weapons | M9K Heavy Weapons: 5 x 9 / 0.8 s (56 DPS, 3 shots, 1.60 s)<br>M9K Weapons: 9 x 9 / 0.8 s (101 DPS, 2 shots, 0.80 s) | 8 x 11 / 0.8 s (110 DPS, 2 shots, 0.80 s) | ×2.7 (1 to kill) | CS:S M3 (slam-fire: a bit faster) |
+| Shotgun (pump) | `m9k_1887winchester` | M9K Weapons | 9 x 9 / 0.8 s (101 DPS, 2 shots, 0.80 s) | 8 x 11 / 0.8 s (110 DPS, 2 shots, 0.80 s) | ×2.7 (1 to kill) | CS:S M3 (lever: like the 1897) |
+| Shotgun (pump) | `m9k_dbarrel` | M9K Weapons | 8 x 11 / 0.8 s (110 DPS, 2 shots, 0.80 s) | 8 x 11 / 0.35 s (251 DPS, 2 shots, 0.35 s) | ×2.7 (1 to kill) | CS:S M3 pellets, two barrels then a reload |
 | Shotgun (auto) | `m9k_spas12` | M9K Heavy Weapons, M9K Weapons | 8 x 11 / 0.5 s (176 DPS, 2 shots, 0.50 s) | 8 x 8 / 0.5 s (128 DPS, 2 shots, 0.50 s) | ×2.7 (1 to kill) | CS:S XM1014 6 x 22 / 0.25 |
 | Shotgun (auto) | `m9k_browningauto5` | M9K Heavy Weapons, M9K Weapons | 8 x 11 / 0.5 s (176 DPS, 2 shots, 0.50 s) | 8 x 8 / 0.5 s (128 DPS, 2 shots, 0.50 s) | ×2.7 (1 to kill) | CS:S XM1014 6 x 22 / 0.25 |
 | Shotgun (auto) | `m9k_striker12` | M9K Heavy Weapons, M9K Weapons | M9K Heavy Weapons: 8 x 11 / 0.5 s (176 DPS, 2 shots, 0.50 s)<br>M9K Weapons: 8 x 12 / 0.5 s (192 DPS, 2 shots, 0.50 s) | 8 x 7 / 0.45 s (124 DPS, 2 shots, 0.45 s) | ×2.7 (1 to kill) | CS:S XM1014 6 x 22 / 0.25 |
@@ -237,6 +243,15 @@ The **TTK** columns assume every bullet hits the body; shotguns assume every pel
 | Shop (traitor) | `m9k_val` | M9K Assault Rifles, M9K Weapons | M9K Assault Rifles: 27 / 0.15 s (no delay set: TTT default) (180 DPS, 4 shots, 0.45 s)<br>M9K Weapons: 23 / 0.13 s (177 DPS, 5 shots, 0.52 s) | 20 / 0.12 s (167 DPS, 5 shots, 0.48 s) | ×2.7 (2 to kill) | CS:S M4A1, silenced 9x39 |
 | Shop (traitor) | `m9k_honeybadger` | M9K Small Arms, M9K Weapons | M9K Small Arms: 24 / 0.15 s (no delay set: TTT default) (160 DPS, 5 shots, 0.60 s)<br>M9K Weapons: 23 / 0.13 s (177 DPS, 5 shots, 0.52 s) | 20 / 0.12 s (167 DPS, 5 shots, 0.48 s) | ×2.7 (2 to kill) | CS:S M4A1, silenced .300 |
 | Shop (traitor) | `m9k_mp5sd` | M9K Small Arms, M9K Weapons | M9K Small Arms: 30 / 0.15 s (no delay set: TTT default) (200 DPS, 4 shots, 0.45 s)<br>M9K Weapons: 23 / 0.13 s (177 DPS, 5 shots, 0.52 s) | 15 / 0.085 s (176 DPS, 7 shots, 0.51 s) | ×2 (4 to kill) | CS:S MP5, silenced |
+| Shop (traitor) | `m9k_kac_pdw` | M9K Weapons | 23 / 0.13 s (177 DPS, 5 shots, 0.52 s) | 16 / 0.09 s (178 DPS, 7 shots, 0.54 s) | ×2 (4 to kill) | CS:S MP5 class, silenced, shop: +10% |
+| Shop (traitor) | `m9k_mp9` | M9K Weapons | 23 / 0.13 s (177 DPS, 5 shots, 0.52 s) | 13 / 0.075 s (173 DPS, 8 shots, 0.53 s) | ×2 (4 to kill) | CS:S TMP, silenced |
+| Shop (traitor) | `m9k_winchester73` | M9K Weapons | 55 / 0.8 s (69 DPS, 2 shots, 0.80 s) | 35 / 0.55 s (64 DPS, 3 shots, 1.10 s) | own (distance falloff) | .44-40 lever action, silenced; close-range headshot bonus like the shotgun |
+| Shop (traitor) | `m9k_aw50` | M9K Weapons | 50 / 2 s (25 DPS, 2 shots, 2.00 s) | 70 / 2 s (35 DPS, 2 shots, 2.00 s) | ×4 (1 to kill) | .50 BMG: 2 shots like every bolt rifle, hits harder |
+| Shop (traitor) | `m9k_barret_m82` | M9K Weapons | 50 / 1.8 s (28 DPS, 2 shots, 1.80 s) | 70 / 1.8 s (39 DPS, 2 shots, 1.80 s) | ×4 (1 to kill) | .50 BMG semi-auto |
+| Shop (traitor) | `m9k_intervention` | M9K Weapons | 50 / 1.5 s (33 DPS, 2 shots, 1.50 s) | 60 / 1.5 s (40 DPS, 2 shots, 1.50 s) | ×4 (1 to kill) | .408 CheyTac |
+| Shop (traitor) | `m9k_ares_shrike` | M9K Weapons | 15 / 0.12 s (125 DPS, 7 shots, 0.72 s) | 11 / 0.07 s (157 DPS, 10 shots, 0.63 s) | ×2.2 (5 to kill) | LMG class (like the M60) |
+| Shop (traitor) | `m9k_jackhammer` | M9K Weapons | 8 x 11 / 0.65 s (135 DPS, 2 shots, 0.65 s) | 8 x 9 / 0.4 s (180 DPS, 2 shots, 0.40 s) | ×2.7 (1 to kill) | auto shotgun: CS:S XM1014 class |
+| Shop (traitor) | `m9k_usas` | M9K Weapons | 8 x 11 / 0.7 s (126 DPS, 2 shots, 0.70 s) | 8 x 9 / 0.4 s (180 DPS, 2 shots, 0.40 s) | ×2.7 (1 to kill) | auto shotgun: CS:S XM1014 class |
 | Shop (traitor) | `weapon_ttt_ak47` | TTT Weapon Collection | 24 / 0.1 s (240 DPS, 5 shots, 0.40 s) | 22 / 0.13 s (169 DPS, 5 shots, 0.52 s) | ×2.7 (2 to kill) | CS:S AK-47 36 -> 25 |
 | Shop (traitor) | `weapon_ttt_tmp_s` | TTT Weapon Collection | 16 / 0.07 s (229 DPS, 7 shots, 0.42 s) | 13 / 0.075 s (173 DPS, 8 shots, 0.53 s) | ×2 (4 to kill) | CS:S TMP 26 / 0.07, silenced |
 | Shop (detective) | `weapon_ttt_p90` | TTT Weapon Collection | 14 / 0.065 s (215 DPS, 8 shots, 0.46 s) | 12 / 0.065 s (185 DPS, 9 shots, 0.52 s) | ×2 (5 to kill) | CS:S P90 26 / 0.07 |
@@ -277,7 +292,7 @@ Randomat event weapons (`weapon_ttt_randomat*` knives, club, magnum, murder hand
 
 | Convar | Default | Original | Weapon |
 |---|---|---|---|
-| `rmh_rpg_spare_rockets` | 1 | 2 (3 rockets total) | RPG |
+| `rmh_rpg_spare_rockets` | 1 (the only rocket, in reserve; the tube starts empty) | 3 rockets total, 1 loaded | RPG |
 | `rmh_stungun_paralyze` | 6 | 10 | Taser |
 | `rmh_stungun_mute` | 8 | 12 | Taser (never shorter than the paralysis) |
 | `rmh_superdiscomb_force` | 650 | 3000 | Super Discombobulator |

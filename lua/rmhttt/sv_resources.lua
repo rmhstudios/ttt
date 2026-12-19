@@ -87,6 +87,14 @@ R.WorkshopContent = {
 	"3014979716", -- [TTT] Zap Grenade (20 files)
 	"654767702", -- ttt_Taser (For Traitors) (7 files)
 	"1517464837", -- ttt_cigarette (22 files)
+	-- TTT M9K Weapons (bundled): its models, textures and sounds come from these
+	"253647726", -- TTT M9K Assault Rifles
+	"254364811", -- TTT M9K Heavy Weapons
+	"257522321", -- TTT M9K Small Arms
+	"128089118", -- M9K Assault Rifles
+	"128091208", -- M9K Heavy Weapons
+	"128093075", -- M9K Small Arms
+	"3451239016", -- Support C_hands for M9K (the player-arms viewmodels)
 }
 
 -- RMH TTT's own assets (role icons, UI art, sounds); sent directly in fallback mode so the new roles never
