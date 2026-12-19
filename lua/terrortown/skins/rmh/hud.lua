@@ -125,31 +125,121 @@ SK.TimerText = TimerText
 ---------------------------------------------------------------------------
 local function Stamina(client)
 	local SP = RMHSprint
-	if not (SP and SP.HudIntegrated and SP.GetState and SP.HudIntegrated()) then return nil end
+	if not (SP and SP.HudIntegrated and SP.GetState and SP.GetHudOptions and SP.HudIntegrated()) then return nil end
 	local st = SP.GetState(client)
 	if not st then return nil end
-	return math.Clamp((st.stamina or 0) / (SP.MAX_STAMINA or 100), 0, 1), st.sprinting, st.exhausted, st.stamina or 0
+	-- claimed even while faded out, so the floating widget never draws in its place
+	SK.Layout.stamina_frame = FrameNumber()
+	local fade = math.Clamp(SP.HudFade or 1, 0, 1)
+	if fade <= 0.01 then return nil end
+	local frac = math.Clamp((st.stamina or 0) / (SP.MAX_STAMINA or 100), 0, 1)
+	return frac, st.sprinting, st.exhausted, st.stamina or 0, SP.GetHudOptions(), fade
 end
 
 local STAMINA_TXT = {normal = "STAMINA", sprint = "SPRINTING", tired = "EXHAUSTED"}
+local STYLE_SLIM, STYLE_RING = 2, 3
 
--- a stamina bar inside a panel: label on the left, value on the right (both over the fill, with a shadow)
-local function DrawStaminaRow(x, y, w, h, frac, sprinting, exhausted, value, glass)
-	local SP = RMHSprint
+local stam_fill = Color(0, 0, 0, 0)
+local stam_track = Color(0, 0, 0, 0)
+local stam_bg = Color(0, 0, 0, 0)
+local stam_txt = Color(255, 255, 255, 255)
+
+-- colours for one frame of the stamina display: the option's colour (RMH accent, or the custom colour), its
+-- opacity and the fade-out multiply into every part
+local function StaminaColours(frac, exhausted, o, a)
+	local c = RMHSprint.StaminaColor(frac, exhausted, o.color)
+	stam_fill.r, stam_fill.g, stam_fill.b, stam_fill.a = c.r, c.g, c.b, 255 * a
+	local bg = T.Col("bg")
+	stam_bg.r, stam_bg.g, stam_bg.b, stam_bg.a = bg.r, bg.g, bg.b, bg.a * a
+	stam_txt.a = 255 * a
+	return stam_fill, stam_bg, stam_txt
+end
+
+local function StaminaLabel(sprinting, exhausted)
+	return exhausted and STAMINA_TXT.tired or (sprinting and STAMINA_TXT.sprint or STAMINA_TXT.normal)
+end
+
+-- height of the stamina row for a style and size (the ring style takes no row in the glass layout)
+local function StaminaRowH(o, glass)
+	local sc = math.Clamp(o.scale or 1, 0.5, 3)
+	if o.style == STYLE_RING and glass then return 0 end
+	if o.style == STYLE_SLIM or o.style == STYLE_RING then
+		local bar = math.Clamp(math.floor(S(6) * sc), S(3), S(14))
+		local textline = (o.text or o.label) and math.max(S(13), math.floor(S(14) * math.min(sc, 1.6))) or 0
+		return (glass and S(6) * 2 or 0) + textline + bar
+	end
+	return math.Clamp(math.floor((glass and S(20) or S(16)) * sc), S(12), S(48))
+end
+
+-- with "fade out when full" the row's space closes as it fades, so the HUD does not keep an empty gap
+local function StaminaSlot(h, gap, fade)
+	if h <= 0 then return 0 end
+	local t = fade * fade * (3 - 2 * fade)
+	return math.floor((h + gap) * t + 0.5)
+end
+
+
+-- the stamina bar in its row: style 1 a bar with label and number on it, style 2 (and 3 where there is no
+-- ring) a slim bar with label and number above it. Panel (glass) or a track (classic) behind it.
+local function DrawStaminaRow(x, y, w, h, frac, sprinting, exhausted, value, o, fade, glass)
+	local a = math.Clamp((o.alpha or 255) / 255, 0, 1) * fade
+	local fill, bg, txt = StaminaColours(frac, exhausted, o, a)
+	local sc = math.Clamp(o.scale or 1, 0.5, 3)
+	local label = o.label and StaminaLabel(sprinting, exhausted)
+	local num = o.text and SK.Num(math.floor(value + 0.5))
+
+	if o.style == STYLE_SLIM or o.style == STYLE_RING then
+		local inset = glass and S(6) or 0
+		if glass then SK.Panel(x, y, w, h, bg, math.min(T.Radius(), math.floor(h / 2)), fade >= 1 and nil or false) end
+		local bx, bw = x + inset + (glass and S(4) or 0), w - (inset + (glass and S(4) or 0)) * 2
+		local bh = math.Clamp(math.floor(S(6) * sc), S(3), S(14))
+		local by = y + h - inset - bh
+		if label or num then
+			local f = SK.F(math.Clamp(math.floor(11 * math.min(sc, 1.6)), 10, 18), 800)
+			local ty = y + inset + (by - y - inset) / 2 - S(1)
+			if label then SK.Text(label, f, bx, ty, txt, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER) end
+			if num then SK.Text(num, f, bx + bw, ty, txt, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER) end
+		end
+		stam_track.r, stam_track.g, stam_track.b, stam_track.a = 255, 255, 255, 45 * a
+		SK.Bar(bx, by, bw, bh, frac, fill, glass and stam_track or SK.Alpha(SK.A("solid_panel", 200), 200 * a))
+		return
+	end
+
 	local half = math.floor(h / 2)
-	if glass then SK.Panel(x, y, w, h, T.Col("bg"), half) end
-	local inset = glass and S(3) or 0
+	if glass then SK.Panel(x, y, w, h, bg, half, fade >= 1 and nil or false) end
+	local inset = glass and math.max(S(2), math.floor(S(3) * math.min(sc, 1.5))) or 0
 	local bx, by, bw, bh = x + inset, y + inset, w - inset * 2, h - inset * 2
 	local br = math.floor(bh / 2)
-	if not glass then SK.Box(bx, by, bw, bh, SK.A("solid_panel", 200), br) end
-	if frac > 0 then
-		SK.Box(bx, by, math.max(bh, math.floor(bw * frac)), bh, SP.StaminaColor(frac, exhausted, T.Accent()), br)
+	if not glass then
+		local tr = SK.A("solid_panel", 200)
+		stam_track.r, stam_track.g, stam_track.b, stam_track.a = tr.r, tr.g, tr.b, tr.a * a
+		SK.Box(bx, by, bw, bh, stam_track, br)
 	end
-	local f = SK.F(11, 800)
-	local label = exhausted and STAMINA_TXT.tired or (sprinting and STAMINA_TXT.sprint or STAMINA_TXT.normal)
-	SK.Text(label, f, bx + S(9), by + bh / 2, col_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-	SK.Text(SK.Num(value), f, bx + bw - S(9), by + bh / 2, col_white, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
-	SK.Layout.stamina_frame = FrameNumber()
+	if frac > 0 then SK.Box(bx, by, math.max(bh, math.floor(bw * frac)), bh, fill, br) end
+	if (label or num) and bh >= S(10) then
+		local f = SK.F(math.Clamp(math.floor(bh * 0.62 / T.Scale()), 9, 22), 800)
+		local pad = math.max(S(6), br)
+		if label then SK.Text(label, f, bx + pad, by + bh / 2, txt, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER) end
+		if num then SK.Text(num, f, bx + bw - pad, by + bh / 2, txt, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER) end
+	end
+end
+
+-- ring style in the glass layout: a second ring inside the health ring
+local function DrawStaminaRing(rx, ry, r, frac, exhausted, o, fade)
+	local a = math.Clamp((o.alpha or 255) / 255, 0, 1) * fade
+	local fill = StaminaColours(frac, exhausted, o, a)
+	local th = math.Clamp(math.floor(S(4) * math.Clamp(o.scale or 1, 0.5, 3)), S(2), S(9))
+	stam_track.r, stam_track.g, stam_track.b, stam_track.a = 255, 255, 255, 35 * a
+	R.UI.Ring("rmh_hud_stam", rx, ry, r, th, 0, 1, stam_track)
+	R.UI.Ring("rmh_hud_stam", rx, ry, r, th, 0, frac, fill)
+end
+
+-- draws the row clipped to its (closing) slot
+local function DrawStaminaSlot(x, y, w, h, slot, gap, ...)
+	local clip = slot < h + gap
+	if clip then render.SetScissorRect(x - 2, y - 2, x + w + 2, y + math.max(0, slot - gap), true) end
+	DrawStaminaRow(x, y, w, h, ...)
+	if clip then render.SetScissorRect(0, 0, 0, 0, false) end
 end
 
 ---------------------------------------------------------------------------
@@ -203,10 +293,11 @@ local function DrawGlass(client, role_data)
 	local items = OwnedEquipment(client)
 	local credits = (active and HasShop(client)) and client:GetCredits() or 0
 	local has_chips = #items > 0
-	local stam, sprinting, exhausted, stamval = Stamina(client)
-	local stam_h = S(20)
+	local stam, sprinting, exhausted, stamval, sopts, sfade = Stamina(client)
+	local stam_h = stam and StaminaRowH(sopts, true) or 0
+	local stam_slot = stam and StaminaSlot(stam_h, gap, sfade) or 0
 
-	local colh = pill_h + (has_ammo and (gap + ammo_h) or 0) + (stam and (gap + stam_h) or 0) + (has_chips and (gap + chip_h) or 0)
+	local colh = pill_h + (has_ammo and (gap + ammo_h) or 0) + stam_slot + (has_chips and (gap + chip_h) or 0)
 	local h = math.max(tile, colh)
 	local bottom = ScrH() - m
 	local x = m
@@ -233,6 +324,8 @@ local function DrawGlass(client, role_data)
 	elseif cv_label:GetBool() then
 		sub, subcol = SK.HealthStatus(hp, maxhp), T.Col("dim")
 	end
+	-- RMH Sprint ring style: stamina as a second ring inside the health ring
+	if stam and stam_h == 0 then DrawStaminaRing(rx, ry, rr - rt - S(4), stam, exhausted, sopts, sfade) end
 	if sub then
 		SK.Text(SK.Num(hp), SK.F(34, 800), rx, ry - S(6), col_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 		SK.Text(sub, SK.F(12, 700), rx, ry + S(18), subcol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
@@ -305,9 +398,9 @@ local function DrawGlass(client, role_data)
 	end
 
 	-- stamina (RMH Sprint) under the weapon card
-	if stam then
-		DrawStaminaRow(cx0, cy, colw, stam_h, stam, sprinting, exhausted, stamval, true)
-		cy = cy + stam_h + gap
+	if stam_slot > 0 then
+		DrawStaminaSlot(cx0, cy, colw, stam_h, stam_slot, gap, stam, sprinting, exhausted, stamval, sopts, sfade, true)
+		cy = cy + stam_slot
 	end
 
 	-- chips: owned passive equipment
@@ -375,9 +468,10 @@ TOT_RegisterHUDSkin("rmh", function(client, role_data)
 	end
 	local has_ammo = clip ~= -1
 
-	local stam, sprinting, exhausted, stamval = Stamina(client)
-	local stam_h = S(16)
-	local h = head_h + pad + hp_h + pad + (has_ammo and (ammo_h + S(18) + pad) or 0) + (stam and (stam_h + pad) or 0)
+	local stam, sprinting, exhausted, stamval, sopts, sfade = Stamina(client)
+	local stam_h = stam and StaminaRowH(sopts, false) or 0
+	local stam_slot = stam and StaminaSlot(stam_h, pad, sfade) or 0
+	local h = head_h + pad + hp_h + pad + (has_ammo and (ammo_h + S(18) + pad) or 0) + stam_slot
 	local x = m
 	local y = ScrH() - m - h
 
@@ -479,7 +573,7 @@ TOT_RegisterHUDSkin("rmh", function(client, role_data)
 	end
 
 	-- stamina (RMH Sprint) at the bottom of the panel
-	if stam then
-		DrawStaminaRow(x + pad, y + h - pad - stam_h, bw, stam_h, stam, sprinting, exhausted, stamval, false)
+	if stam_slot > 0 then
+		DrawStaminaSlot(x + pad, y + h - stam_slot, bw, stam_h, stam_slot, pad, stam, sprinting, exhausted, stamval, sopts, sfade, false)
 	end
 end)

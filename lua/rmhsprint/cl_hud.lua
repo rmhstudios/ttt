@@ -119,10 +119,10 @@ function SP.GetWidgetCenter(anchor, style, scale)
 	return cx, cy
 end
 
--- RMH: true when the RMH HUD drew in the last frames (its position is then known)
+-- RMH: true when the RMH HUD drew in the last frames (its position is then known). Doesn't depend on the
+-- widget's own theme option: that only changes the widget's colours.
 local function RMHHudLayout()
-	if not Theme() then return nil end
-	local SK = RMHTTT.Skin
+	local SK = RMHTTT and RMHTTT.Skin
 	local L = SK and SK.Layout
 	if L and L.hud_top and L.hud_frame and L.hud_frame >= FrameNumber() - 2 then return L end
 	return nil
@@ -132,9 +132,14 @@ end
 -- floating widget is then only drawn where that HUD is not (another HUD skin, spectating): above it, like 1.
 SP.ANCHOR_RMHHUD = 5
 
+-- The RMH HUD draws the row with the same options as the widget: style (bar, slim bar, ring around the health
+-- ring), size, opacity, colour (RMH accent, or the custom colour with the theme option off), number, label and
+-- fade-out (SP.HudFade, updated by the HUD hook below).
 function SP.HudIntegrated()
-	return SP.IsActive() and SP.ClBool("hud") and SP.ClInt("hud_anchor") == SP.ANCHOR_RMHHUD and Theme() ~= nil
+	return SP.IsActive() and SP.ClBool("hud") and SP.ClInt("hud_anchor") == SP.ANCHOR_RMHHUD
+		and not SP.HudEditorOpen and hook.Run("HUDShouldDraw", "RMHSprintStamina") ~= false
 end
+SP.HudFade = 1
 
 -- the stamina bar colour (accent, red when low, pulsing when exhausted); a reused Color, don't keep it
 function SP.StaminaColor(frac, exhausted, base) return BarColor(frac, exhausted, base or DEFAULT_BASE) end
@@ -387,17 +392,18 @@ hook.Add("HUDPaint", "RMHSprint_HUD", function()
 	end
 	local target_fade = (now - lastActiveTime > 2) and 0 or 1
 	fade = math.Approach(fade, target_fade, FrameTime() * (target_fade > fade and 6 or 2))
+	SP.HudFade = fade
+
+	local anchor = SP.ClInt("hud_anchor")
+	if anchor == SP.ANCHOR_RMHHUD then
+		-- the RMH HUD draws the stamina row itself (also while it is faded out)
+		local L = RMHHudLayout()
+		if L and L.stamina_frame and L.stamina_frame >= FrameNumber() - 2 then return end
+	end
 	if fade <= 0.01 then return end
 
 	local opts = SP.GetHudOptions()
 	opts.alpha = opts.alpha * fade
-
-	local anchor = SP.ClInt("hud_anchor")
-	if anchor == SP.ANCHOR_RMHHUD then
-		-- the RMH HUD drew the stamina row itself this frame
-		local L = RMHHudLayout()
-		if L and L.stamina_frame and L.stamina_frame >= FrameNumber() - 2 then return end
-	end
 	local cx, cy = SP.GetWidgetCenter(anchor, opts.style, opts.scale)
 	SP.DrawWidget(cx, cy, stamina, sprinting, exhausted, opts)
 
