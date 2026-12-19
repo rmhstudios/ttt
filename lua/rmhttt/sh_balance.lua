@@ -274,11 +274,11 @@ end
 -- runs after ToT/Stig/Weapon Stats Changer have finished their own Initialize tweaks
 R.AfterInit("balance", R.ApplyBalance, 1)
 
--- RMH: slower fights. Bullet damage to players is scaled by rmh_gun_damage_scale (0.6 = guns take about 65 %
--- longer to kill: 1 / 1.65). The AWP and guns built to kill in one shot (100+ damage per bullet: Slow-Mo Gun,
+-- RMH: slower fights. Bullet damage to players is scaled by rmh_gun_damage_scale (0.8 = guns take about 25 %
+-- longer to kill: 1 / 1.25). The AWP and guns built to kill in one shot (100+ damage per bullet: Slow-Mo Gun,
 -- S&W 500, the Sheriff's revolver...) are left alone, and so is everything that isn't a bullet (melee,
 -- explosions, fire). Applied on the server before TTT's own karma and armour scaling.
-local cv_gunscale = R.CVar("rmh_gun_damage_scale", 0.6, "Bullet damage multiplier for guns (0.6 = about 65% longer to kill; 1 = off)", 0.1, 1)
+local cv_gunscale = R.CVar("rmh_gun_damage_scale", 0.8, "Bullet damage multiplier for guns (0.8 = about 25% longer to kill; 1 = off)", 0.1, 1)
 R.GunScaleExempt = R.GunScaleExempt or {weapon_ttt_awp = true}
 
 if SERVER then

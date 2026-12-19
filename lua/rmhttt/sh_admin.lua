@@ -80,7 +80,7 @@ A.Sections = {
 		{"ttt_randomat_auto_chance", "Chance of that event", "f", 0, 1, 2},
 	}},
 	{"Weapon tuning", {
-		{"rmh_gun_damage_scale", "Gun damage (0.6 = about 65% longer to kill; AWP and one-shot guns excluded)", "f", 0.1, 1, 2},
+		{"rmh_gun_damage_scale", "Gun damage (0.8 = about 25% longer to kill; AWP and one-shot guns excluded)", "f", 0.1, 1, 2},
 		{"rmh_rpg_spare_rockets", "RPG: spare rockets when bought", "i", 0, 10},
 		{"rmh_stungun_paralyze", "Stungun: paralysis (seconds)", "i", 1, 30},
 		{"rmh_stungun_mute", "Stungun: mute (seconds)", "i", 0, 60},

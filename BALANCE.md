@@ -94,13 +94,13 @@ It is not part of the built addon (`addon.json` ignores `*.md`). README.md has t
 
 The floor MAC-10 out-DPSes the shop's Silenced M4A1, but it is loud and inaccurate past close range. That is vanilla TTT's own tradeoff, so it was left alone.
 
-## Slower gunfights: `rmh_gun_damage_scale` (0.6)
+## Slower gunfights: `rmh_gun_damage_scale` (0.8)
 
-Bullet damage to players is multiplied by **0.6**, so every gun takes about **65 % longer to kill** (1 / 1.65 ≈ 0.6). Because shots come in whole numbers, a gun's real increase can be a bit more or less than that. Examples:
+Bullet damage to players is multiplied by **0.8**, so every gun takes about **25 % longer to kill** (1 / 1.25 = 0.8). Because shots come in whole numbers, a gun's real increase can be a bit more or less than that. Examples:
 
-* The M16 goes from 5 to 8 body shots (0.76 → 1.33 s).
-* The pistol goes from 4 to 7 shots (1.14 → 2.28 s).
-* A Deagle headshot (148 → 89) no longer kills in one shot.
+* The M16 goes from 5 to 6 body shots (0.76 → 0.95 s).
+* The pistol goes from 4 to 5 shots (1.14 → 1.52 s).
+* A Deagle headshot (148 → 118) still kills in one shot.
 
 **Not scaled:**
 
