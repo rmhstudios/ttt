@@ -447,6 +447,8 @@ With 8 players that works out to about 3–4 special roles per round, and plain 
 
 The **Admin** page of the F1 menu has round actions (restart round, start a map vote, reload the map) and the main server settings with their current values: round times, karma, starting credits, role distribution, each role's on/off, chance and player minimum, gameplay switches, Randomat and weapon tuning. It is only shown to admins, and the server re-checks permission for every change.
 
+**Map packs in the map vote:** every map in a Workshop addon tagged "map" (the server's collection) can come up in the vote, whatever its prefix. "TTT Map Pack 1/2/3" hold `cs_`, `de_` and `xmas_` maps that the `ttt_` prefix filter used to hide. Set `"IncludeWorkshopMaps": false` in `data/mapvote/config.txt` to go back to prefixes only.
+
 **Map vote thumbnails:** players only download a map's Workshop addon when that map is played, so they usually lack the other maps' thumbnails. The map vote now shows the map's Workshop preview image instead. Maps installed by hand (not from the Workshop) can be given a Workshop id in `data/mapvote/config.txt`: `"MapWorkshopIDs": {"ttt_mymap": "123456789"}`. Only convars starting with `rmh_ ttt_ tot_ randomat_ ttt2_ healthregen_` can be changed this way.
 
 **Your own balance overrides:** create `garrysmod/data/rmhttt/balance.json`, for example:

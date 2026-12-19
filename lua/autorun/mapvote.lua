@@ -10,6 +10,8 @@ MapVoteConfigDefault = {
     MapsBeforeRevote = 3,
     RTVPlayerCount = 3,
     MapPrefixes = {"ttt_"},
+    -- RMH: maps from Workshop addons tagged "map" (map packs) are in the vote whatever their prefix
+    IncludeWorkshopMaps = true,
     AutoGamemode = false
 }
 -- Default Config
