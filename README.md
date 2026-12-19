@@ -434,7 +434,7 @@ With 8 players that works out to about 3–4 special roles per round, and plain 
 | `rmh_katana_dash_cooldown` | 6 | Seconds for the katana's right-click dash to recharge (a bar under the crosshair shows it) |
 | `rmh_katana_dash_distance` | 380 | How far the dash goes; 0 turns the dash off |
 | `rmh_katana_dash_damage` | 25 | Damage the dash does to each player it passes through |
-| `rmh_rpg_spare_rockets` | 1 | Spare rockets with a bought RPG, on top of the loaded one (was 2) |
+| `rmh_rpg_spare_rockets` | 1 | Rockets the RPG comes with. They start in reserve with the tube empty, so you reload before the first shot. The default of 1 means the RPG has exactly one rocket (it had 3). |
 | `rmh_stungun_paralyze` / `rmh_stungun_mute` | 6 / 8 | Taser paralysis / mute seconds (was 10 / 12) |
 | `rmh_superdiscomb_force` | 650 | Super Discombobulator push (was 3000) |
 | `rmh_gravnade_time` | 6 | Seconds the Grav Nade keeps people floating (was 10) |

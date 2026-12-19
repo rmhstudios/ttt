@@ -26,7 +26,7 @@ It is not part of the built addon (`addon.json` ignores `*.md`). README.md has t
 | Weeping Angel (`ttt_weeping_angel`) | 7 | 2, one per round | 2 angels, 500-dmg stab when the target looks away | Slow, but certain | fine | Two delayed kills | Victims can stall by watching it |
 | Blue Firework (`weapon_blue_firework`) | 7 | **1 → 2**, one per round | 2 hitscan shots; each launches the victim and explodes (magnitude 220) | Each hit is a certain kill, plus splash | **OP** | Two quick, flashy kills | Two guaranteed hitscan kills for 1 credit beat every other 1-credit item |
 | M2 Flamethrower (`weapon_ttt_m2`) | **3 → 7** | 2, one per round | 150 fuel, ~150 dmg/s area + ignite, 520 range | Under 1 s up close | fine | Clearing a corridor or room at short range | Slot moved from heavy (rifle slot) to equipment: as a heavy weapon it couldn't be bought while you carried a rifle, shotgun or SMG |
-| RPG (`ttt_weapon_rpg`) | 7 | 1, one per round | rockets **3 → 2** (1 loaded + `rmh_rpg_spare_rockets` 1); 175 dmg / r200 at point blank, +125 dmg / +225 radius per second of flight | Kill radius ~86 units at point blank, ~140 at 0.3 s flight | **OP** | Hitting a group at range | Three group kills for 1 credit. Two is still the best value per blast |
+| RPG (`ttt_weapon_rpg`) | 7 | 1, one per round | rockets **3 → 1** (tube starts empty, 1 rocket in reserve: reload before the first shot; `rmh_rpg_spare_rockets`); 175 dmg / r200 at point blank, +125 dmg / +225 radius per second of flight | Kill radius ~86 units at point blank, ~140 at 0.3 s flight | **OP** | Hitting a group at range | Three group kills for 1 credit. Two is still the best value per blast |
 | Genji's Katana (`genji_melee`) | 7 | 1, one per round | 7 × (6–10) = 42–70 per 0.6 s slash, 1.3× speed (`rmh_katana_speed`) | 0.6 s (76 %) or 1.2 s | fine | Fast melee hunting | Earlier pass. The value now actually applies (see the fix above) |
 | Taser (`stungun`) | 7 | 1, one per round | 3 charges, 400 range; paralysis **10 → 6 s** (`rmh_stungun_paralyze`), mute **12 → 8 s** (`rmh_stungun_mute`) | Not a kill itself | **OP** | Silencing and disabling witnesses | Three 10 s ragdolls were three free kills. 6 s still gives you a kill, not a free one. Modern TTT2 tasers stun for a few seconds |
 | Banana Bomb (`weapon_banana`) | 8 | 2, one per round | 15 sub-bombs × 90 dmg, r230 | Room wipe | fine | Clearing a room after a fuse | Earlier pass |
@@ -277,7 +277,7 @@ Randomat event weapons (`weapon_ttt_randomat*` knives, club, magnum, murder hand
 
 | Convar | Default | Original | Weapon |
 |---|---|---|---|
-| `rmh_rpg_spare_rockets` | 1 | 2 (3 rockets total) | RPG |
+| `rmh_rpg_spare_rockets` | 1 (the only rocket, in reserve; the tube starts empty) | 3 rockets total, 1 loaded | RPG |
 | `rmh_stungun_paralyze` | 6 | 10 | Taser |
 | `rmh_stungun_mute` | 8 | 12 | Taser (never shorter than the paralysis) |
 | `rmh_superdiscomb_force` | 650 | 3000 | Super Discombobulator |
