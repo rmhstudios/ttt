@@ -279,6 +279,19 @@ if CLIENT then
 	hook.Add("PrePlayerDraw", "RMH_Heimlich", function(ply)
 		if IsValid(ply:GetNW2Entity(NW_RAG)) then return true end
 	end)
+	-- Always draw both ragdolls. Their bones are posed and frozen away from where the standing model's
+	-- box would be, so the client culled them (the targeted player most of all) as the camera moved.
+	-- The original addon avoided this because it spectated the ragdolls. Now each ragdoll gets a box
+	-- covering the whole pose, set again every frame because the engine can recompute it.
+	local BOUNDS_MIN, BOUNDS_MAX = Vector(-128, -128, -128), Vector(128, 128, 128)
+	hook.Add("Think", "RMH_Heimlich_Bounds", function()
+		for _, ply in ipairs(player.GetAll()) do
+			local rag = ply:GetNW2Entity(NW_RAG)
+			if IsValid(rag) then
+				rag:SetRenderBounds(BOUNDS_MIN, BOUNDS_MAX)
+			end
+		end
+	end)
 
 	local COL_BG = Color(0, 0, 0, 170)
 	local COL_BAR = Color(255, 214, 64, 255)
