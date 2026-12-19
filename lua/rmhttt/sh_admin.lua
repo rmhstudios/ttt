@@ -85,7 +85,7 @@ A.Sections = {
 		{"rmh_katana_dash_cooldown", "Genji's Katana: dash recharge (seconds)", "i", 1, 60},
 		{"rmh_katana_dash_distance", "Genji's Katana: dash distance (0 = no dash)", "i", 0, 1000},
 		{"rmh_katana_dash_damage", "Genji's Katana: dash damage per player", "i", 0, 200},
-		{"rmh_rpg_spare_rockets", "RPG: spare rockets when bought", "i", 0, 10},
+		{"rmh_rpg_spare_rockets", "RPG: rockets in reserve (tube starts empty)", "i", 0, 10},
 		{"rmh_stungun_paralyze", "Stungun: paralysis (seconds)", "i", 1, 30},
 		{"rmh_stungun_mute", "Stungun: mute (seconds)", "i", 0, 60},
 		{"rmh_superdiscomb_force", "Super Discombobulator: push strength", "i", 0, 5000},

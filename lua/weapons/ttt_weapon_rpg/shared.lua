@@ -45,8 +45,8 @@ SWEP.XHair				= false
 -- Ammo: How to:
 SWEP.Primary.Empty			= Sound( "Weapon_Shotgun.Empty" )
 SWEP.Primary.ClipSize 		= 1
-SWEP.Primary.DefaultClip 	= 1 -- RMH: was 0, the RPG arrived with an empty tube when bought
-SWEP.Primary.ClipMax 		= 3
+SWEP.Primary.DefaultClip 	= 0 -- RMH: the tube starts empty; the one rocket is in reserve and has to be loaded first
+SWEP.Primary.ClipMax 		= 1 -- RMH: one rocket, ever (ammo pickups can't add more)
 SWEP.Primary.Round 			= ("ammo_ren_rpg_missle") -- This is the entity that's created upon fire.
 SWEP.Primary.RPM 			= 14.2 -- Rounds per minute
 SWEP.IronSightsPos			= Vector(-7.778, -7.24, -3)
@@ -200,16 +200,26 @@ function SWEP:Holster() -- Kills idle function timer to stop it from malfunction
 	return true
 end
 
--- RMH balance: spare rockets given on purchase (the tube itself is loaded). The author's 3 rockets were 3
--- possible group kills for 1 credit; the default is now 1 spare = 2 rockets.
+-- RMH balance: the RPG comes with ONE rocket, in reserve, and an empty tube, so it has to be reloaded before the
+-- first shot (the reload gives it away). The author's 3 rockets were 3 possible group kills for 1 credit.
 local RMH_CVar = (RMHTTT and RMHTTT.CVar) or function(n, d, h, mn, mx) return CreateConVar(n, tostring(d), {FCVAR_ARCHIVE, FCVAR_REPLICATED}, h, mn, mx) end
-local cv_spare = RMH_CVar("rmh_rpg_spare_rockets", 1, "Spare RPG rockets given with a bought RPG (the tube is also loaded)", 0, 10)
+local cv_spare = RMH_CVar("rmh_rpg_spare_rockets", 1, "RPG rockets in reserve when the RPG is first picked up (the tube starts empty)", 0, 10)
+
+-- The rocket is handed over the first time the RPG is picked up, so a bought RPG, one an admin or a Randomat event
+-- gives, and one spawned on the floor all get it, once. Dropping the RPG with the rocket still in reserve moves the
+-- rocket into the weapon (weapon_tttbase's StoredAmmo), so whoever picks it up next gets that rocket instead.
+function SWEP:Equip(newowner)
+	if self.BaseClass and self.BaseClass.Equip then self.BaseClass.Equip(self, newowner) end
+	if SERVER and not self.RMH_RocketGiven and IsValid(newowner) and newowner:IsPlayer() then
+		self.RMH_RocketGiven = true
+		local spare = cv_spare:GetInt()
+		if spare > 0 then newowner:GiveAmmo( spare, "RPG_Round", false ) end
+	end
+end
 
 function SWEP:WasBought(rpg_buyer) -- Adds primary ammo. Names the player who bought the weapon 'rpg_buyer'.
    if IsValid(rpg_buyer) then
-      -- RMH: the tube is now loaded on purchase (DefaultClip 1); spare rockets come from rmh_rpg_spare_rockets
-      local spare = cv_spare:GetInt()
-      if spare > 0 then rpg_buyer:GiveAmmo( spare, "RPG_Round", false ) end
+      -- RMH: the rocket is now given in Equip (above), which runs before this
 	  if IsValid(self) then self:SetNextPrimaryFire(0) end -- RMH: guard (some addons call this on the stored table)
    end
 end
