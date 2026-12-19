@@ -78,12 +78,25 @@ local function IsSpawnableAmmo(cls)
 	return table.HasValue(ents.TTT.GetSpawnableAmmo(), cls)
 end
 
-local function GetCategory(cls)
+local function GetCategoryUncached(cls)
 	local category = replace_category[cls]
 	if category then return category end
 	if IsAutoSpawnableWeapon(cls) then return "weapon" end
 	if IsSpawnableAmmo(cls) then return "ammo" end
-	return nil
+	return false
+end
+
+-- RMH (performance): the sweep below ran GetCategory for every entity on the map, and each call walked the
+-- whole spawnable-SWEP list. On a big map that was entities x SWEPs string compares in the round-reset tick.
+-- The answer only depends on the class, and the SWEP list doesn't change after load, so it's cached per map.
+local categoryCache = {}
+local function GetCategory(cls)
+	local category = categoryCache[cls]
+	if category == nil then
+		category = GetCategoryUncached(cls)
+		categoryCache[cls] = category
+	end
+	return category or nil
 end
 
 -- our duplicates take over wherever vanilla's random-pick classname would spawn

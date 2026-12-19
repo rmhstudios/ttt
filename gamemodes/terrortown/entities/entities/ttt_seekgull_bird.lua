@@ -100,7 +100,8 @@ function ENT:Initialize()
 end
 
 hook.Add("PreRender", "Seekgull_DynamicLight", function()
-	for _, v in ipairs(ents.FindByClass("ttt_seekgull_bird")) do
+	-- RMH (performance): tracked list instead of a full entity scan every frame
+	for _, v in ipairs(RMH_EntsByClass and RMH_EntsByClass("ttt_seekgull_bird") or ents.FindByClass("ttt_seekgull_bird")) do
 		-- Skip if invalid or if it has hit its target
 		if not IsValid(v) or v:GetNWBool("HitTarget", false) then
 			continue

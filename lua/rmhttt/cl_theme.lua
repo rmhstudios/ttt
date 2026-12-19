@@ -136,15 +136,28 @@ R.UI = UI
 
 local blur_mat = Material("pp/blurscreen")
 
+-- RMH (performance): the blur used to set $blur and Recompute() the shared pp/blurscreen material three times per
+-- call, every frame, for every blurred HUD box. One material per blur strength is made once instead (the same
+-- shader and settings as pp/blurscreen), so drawing only picks the right one.
+local blurMats = {}
+local function BlurMat(v)
+	v = math.Round(v, 3)
+	local m = blurMats[v]
+	if not m then
+		m = CreateMaterial("rmh_blur_" .. string.gsub(tostring(v), "%.", "_"), "GMODScreenspace", {
+			["$basetexture"] = "_rt_FullFrameFB", ["$texturealpha"] = "0", ["$vertexalpha"] = "0", ["$blur"] = tostring(v)})
+		blurMats[v] = m
+	end
+	return m
+end
+
 -- blur the screen region behind a rectangle (screen coordinates)
 function UI.BlurRect(x, y, w, h, amount)
 	if not T.Blur() then return end
-	surface.SetMaterial(blur_mat)
 	surface.SetDrawColor(255, 255, 255)
 	render.SetScissorRect(x, y, x + w, y + h, true)
 	for i = 1, 3 do
-		blur_mat:SetFloat("$blur", (i / 3) * (amount or 4))
-		blur_mat:Recompute()
+		surface.SetMaterial(BlurMat((i / 3) * (amount or 4)))
 		render.UpdateScreenEffectTexture()
 		surface.DrawTexturedRect(0, 0, ScrW(), ScrH())
 	end
@@ -156,11 +169,9 @@ function UI.BlurPanel(pnl, amount)
 	if not T.Blur() then return end
 	local x, y = pnl:LocalToScreen(0, 0)
 	local w, h = pnl:GetSize()
-	surface.SetMaterial(blur_mat)
 	surface.SetDrawColor(255, 255, 255)
 	for i = 1, 3 do
-		blur_mat:SetFloat("$blur", (i / 3) * (amount or 5))
-		blur_mat:Recompute()
+		surface.SetMaterial(BlurMat((i / 3) * (amount or 5)))
 		render.UpdateScreenEffectTexture()
 		surface.DrawTexturedRect(-x, -y, ScrW(), ScrH())
 	end

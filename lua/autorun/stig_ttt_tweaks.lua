@@ -80,10 +80,13 @@ if SERVER then
 
     -- When a new barnacle is placed
     hook.Add("OnEntityCreated", "TTTTweaksBarnacleIgnoreJesters", function(ent)
+        -- RMH (performance): check the class first. The map clean-up at every round reset re-creates every map
+        -- entity, and this made a timer for each one just to find out it wasn't a barnacle.
+        if not IsValid(ent) or ent:GetClass() ~= "npc_barnacle" then return end
         if not barnaclesIgnoreJestersCvar:GetBool() then return end
 
         timer.Simple(0, function()
-            if IsValid(ent) and ent:GetClass() == "npc_barnacle" then
+            if IsValid(ent) then
                 for _, ply in player.Iterator() do
                     if IsJesterPlayer(ply) then
                         ent:AddEntityRelationship(ply, D_LI, 99)

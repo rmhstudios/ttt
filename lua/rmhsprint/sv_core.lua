@@ -51,6 +51,7 @@ end
 
 function SP.RefillStamina(ply)
 	local st = SP.GetState(ply)
+	st.refillTick = engine.TickCount()
 	st.lastSprint = -1000
 	st.sprinting = false
 	SP.SetStamina(ply, MAX, false)
@@ -64,8 +65,10 @@ end)
 
 hook.Add("TTTPrepareRound", "RMHSprint_RoundReset", function()
 	if not SP.GetBool("reset_on_spawn") then return end
+	-- RMH (performance): players respawned for the new round were already refilled by PlayerSpawn in this same tick
+	local tick = engine.TickCount()
 	for _, ply in ipairs(player.GetAll()) do
-		SP.RefillStamina(ply)
+		if SP.GetState(ply).refillTick ~= tick then SP.RefillStamina(ply) end
 	end
 end)
 

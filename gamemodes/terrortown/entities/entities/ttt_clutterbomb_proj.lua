@@ -40,7 +40,8 @@ function ENT:Draw()
 end
 
 hook.Add( "PreRender", "ClutterbombProj_DynamicLight", function()
-		for k, v in pairs( ents.FindByClass( "ttt_clutterbomb_proj" ) ) do
+		-- RMH (performance): tracked list instead of a full entity scan every frame
+		for k, v in pairs( RMH_EntsByClass and RMH_EntsByClass( "ttt_clutterbomb_proj" ) or ents.FindByClass( "ttt_clutterbomb_proj" ) ) do
 			local dlight = DynamicLight( v:EntIndex() )
 			if ( dlight ) then
 				dlight.pos = v:GetPos()

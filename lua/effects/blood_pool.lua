@@ -1,4 +1,7 @@
+local cv_minsize, cv_maxsize -- RMH: looked up once
+
 -- convinience function: is a position solid
+
 local function IsSolid(pos)
 	return bit.band(util.PointContents(pos), CONTENTS_SOLID) == CONTENTS_SOLID
 end
@@ -95,9 +98,11 @@ function EFFECT:Think()
 	end
 
 	local ent = self.Entity
-	local pos = ent:GetBonePosition(self.BoneID)
 
 	if not self.BloodPool then
+		-- RMH (performance): the bone position is only needed until the pool is placed. It used to be read every
+		-- frame for every corpse for the whole round (each read sets up the ragdoll's bones).
+		local pos = ent:GetBonePosition(self.BoneID)
 		-- RMH: if no pool could be placed within MaxBloodTime (corpse on a slope, in water, carried around)
 		-- the effect used to live on until the ragdoll was removed, holding an unfinished ParticleEmitter
 		-- and calling GetBonePosition every frame. Give up cleanly instead.
@@ -119,8 +124,10 @@ function EFFECT:Think()
 				-- pull out of the ground a bit
 				local pos = tr.HitPos + tr.HitNormal * 0.005
 				
-				local minsize = GetConVar("bloodpool_min_size"):GetFloat() or 35
-				local maxsize = GetConVar("bloodpool_max_size"):GetFloat() or 60
+				cv_minsize = cv_minsize or GetConVar("bloodpool_min_size")
+				cv_maxsize = cv_maxsize or GetConVar("bloodpool_max_size")
+				local minsize = cv_minsize:GetFloat() or 35
+				local maxsize = cv_maxsize:GetFloat() or 60
 				
 				if minsize > maxsize then
 					minsize = maxsize

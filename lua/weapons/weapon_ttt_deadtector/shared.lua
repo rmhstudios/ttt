@@ -129,8 +129,18 @@ function SWEP:DrawWorldModel(flags)
     self:DrawModel(flags)
 end
 
+-- RMH (performance): ents.FindByClass walks every entity; it ran every frame on every client even when no
+-- Deadtector existed. The list is refreshed once a second now (a new one lights up within a second).
+local deadtectors, nextScan = {}, 0
 hook.Add( "PreRender", "Deadtector_DynamicLight", function()
-		for k, v in pairs( ents.FindByClass( "weapon_ttt_deadtector" ) ) do
+		local now = RealTime()
+		if now >= nextScan then
+			nextScan = now + 1
+			deadtectors = ents.FindByClass( "weapon_ttt_deadtector" )
+		end
+		if #deadtectors == 0 then return end
+		for k, v in ipairs( deadtectors ) do
+				if not IsValid( v ) then continue end
 				
 				if((!IsValid(v.Owner) or v.Owner:GetActiveWeapon() == v) and IsValid(v)) then
 					local dlight = DynamicLight( v:EntIndex() )

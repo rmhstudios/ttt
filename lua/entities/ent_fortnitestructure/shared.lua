@@ -214,7 +214,7 @@ function ENT:ConnectedToGround()
 	
 	--PrintTable(checkEnts)
 	
-	while(table.Count(checkEnts) > 0 ) do
+	while(#checkEnts > 0 ) do -- RMH (performance): # instead of table.Count (a full count) on every loop
 		local currentEnt = table.remove(checkEnts, 1)
 		
 		--PrintTable(checkEnts)
@@ -263,11 +263,15 @@ function ENT:Think()
 	end
 	
 	--self.HealthGlow:SetModel(self:GetModel())
-	self.HealthGlow:SetPos(self:GetPos())
-	self.HealthGlow:SetAngles(self:GetAngles())
-	self.HealthGlow:SetParent(self)
-	self.HealthGlow:SetMoveType( MOVETYPE_NONE )
-	 self.HealthGlow:SetHealth(self:Health())
+	-- RMH (performance): the glow used to be moved, re-parented and given health on every think of every piece
+	-- (server and client). Once parented it follows the piece by itself; health is copied when it changes.
+	if self.HealthGlow:GetParent() ~= self then
+		self.HealthGlow:SetPos(self:GetPos())
+		self.HealthGlow:SetAngles(self:GetAngles())
+		self.HealthGlow:SetParent(self)
+		self.HealthGlow:SetMoveType( MOVETYPE_NONE )
+	end
+	if self.HealthGlow:Health() ~= self:Health() then self.HealthGlow:SetHealth(self:Health()) end
 	  self.HealthGlow.MaxHealth = self:GetMaxHealth()
 	--self.HealthGlow:SetGlowAlpha()
 	--print(self:Health())

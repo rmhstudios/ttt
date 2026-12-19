@@ -263,7 +263,8 @@ if CLIENT then
     end
 
     hook.Add("PreRender", "LiftGrenProj_DynamicLight", function()
-        for _, ent in ipairs(ents.FindByClass("ttt_liftgren_proj")) do
+        -- RMH (performance): tracked list instead of a full entity scan every frame
+        for _, ent in ipairs(RMH_EntsByClass and RMH_EntsByClass("ttt_liftgren_proj") or ents.FindByClass("ttt_liftgren_proj")) do
             if IsValid(ent) then
                 local dlight = DynamicLight(ent:EntIndex())
 

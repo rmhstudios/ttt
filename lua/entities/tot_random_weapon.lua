@@ -12,15 +12,20 @@ function ENT:KeyValue(key, value)
 end
 
 -- falls back to the default full pool if there's no group or its list is empty
+-- RMH (performance): every tot_random_weapon on the map rebuilt this pool when it spawned; the group's list is
+-- fixed for the map, so the pool is built once per group table.
+local poolGroup, poolCache
 local function GetWeaponPool()
 	local group = TOT_GetClaimingGroup and TOT_GetClaimingGroup()
 	if group and group.weapons and #group.weapons > 0 then
-		local pool = {}
-		for _, cls in ipairs(group.weapons) do
-			local wep = weapons.GetStored(cls)
-			if wep then table.insert(pool, wep) end
+		if poolGroup ~= group then
+			poolGroup, poolCache = group, {}
+			for _, cls in ipairs(group.weapons) do
+				local wep = weapons.GetStored(cls)
+				if wep then table.insert(poolCache, wep) end
+			end
 		end
-		if #pool > 0 then return pool end
+		if #poolCache > 0 then return poolCache end
 	end
 
 	return ents.TTT.GetSpawnableSWEPs()

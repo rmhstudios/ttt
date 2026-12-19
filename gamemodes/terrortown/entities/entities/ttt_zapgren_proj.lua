@@ -82,7 +82,8 @@ function ENT:Draw()
 end
 
 hook.Add("PreRender", "ZapGrenProj_DynamicLight", function()
-	for _, v in ipairs(ents.FindByClass("ttt_zapgren_proj")) do
+	-- RMH (performance): tracked list instead of a full entity scan every frame
+	for _, v in ipairs(RMH_EntsByClass and RMH_EntsByClass("ttt_zapgren_proj") or ents.FindByClass("ttt_zapgren_proj")) do
 		local dlight = DynamicLight(v:EntIndex())
 		if dlight then
 			dlight.pos = v:GetPos()

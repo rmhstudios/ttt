@@ -76,7 +76,13 @@ end
 ---------------------------------------------------------------------------
 -- Teams (vanilla TTT + Town of Terror aware)
 ---------------------------------------------------------------------------
-function SP.GetTeamKey(ply)
+-- RMH (performance): this runs for every sprinting player on every user command, on both realms, and the Town
+-- of Terror lookup is a pcall. The team only depends on the role, so the answer is cached per role number
+-- (cleared each round, in case roles are registered or changed later).
+local teamByRole = {}
+hook.Add("TTTPrepareRound", "RMHSprint_TeamCache", function() teamByRole = {} end)
+
+local function TeamKeyUncached(ply)
 	if ply.GetTraitor and ply:GetTraitor() then return "traitor" end
 	if ply.GetDetective and ply:GetDetective() then return "detective" end
 
@@ -90,6 +96,21 @@ function SP.GetTeamKey(ply)
 
 	return "innocent"
 end
+
+function SP.GetTeamKey(ply)
+	local role = ply.GetRole and ply:GetRole()
+	if role == nil then return TeamKeyUncached(ply) end
+	local key = teamByRole[role]
+	if not key then
+		key = TeamKeyUncached(ply)
+		teamByRole[role] = key
+	end
+	return key
+end
+
+-- "mult_traitor", "drain_innocent", ... built once instead of on every command
+local MULT_ID = setmetatable({}, {__index = function(t, k) local v = "mult_" .. k; t[k] = v; return v end})
+local DRAIN_ID = setmetatable({}, {__index = function(t, k) local v = "drain_" .. k; t[k] = v; return v end})
 
 ---------------------------------------------------------------------------
 -- Sprint rules
@@ -149,7 +170,7 @@ end
 
 function SP.GetSprintMultiplier(ply)
 	local team = SP.GetTeamKey(ply)
-	local mult = 1 + SP.GetFloat("speed") * SP.GetFloat("mult_" .. team)
+	local mult = 1 + SP.GetFloat("speed") * SP.GetFloat(MULT_ID[team])
 
 	-- Public API: return a number to replace the sprint multiplier.
 	local r = hook.Run("RMHSprintSpeedMultiplier", ply, mult)
@@ -207,7 +228,7 @@ function SP.ProcessMove(ply, mv)
 		if not st.sprinting then st.sprintStart = now end
 
 		local team = SP.GetTeamKey(ply)
-		local drain = SP.GetFloat("drain") * SP.GetFloat("drain_" .. team) * dt
+		local drain = SP.GetFloat("drain") * SP.GetFloat(DRAIN_ID[team]) * dt
 		local stamina = st.stamina - drain
 
 		if mv:KeyPressed(IN_JUMP) and ply:OnGround() then
@@ -319,6 +340,8 @@ local function MultiplyAll(event, gm, ...)
 	return mult
 end
 
+local speedMults = {}
+
 -- Replacement for hook.Call("TTTPlayerSpeedModifier", gm, ply, slowed, mv, ...)
 function SP.SpeedModifierCall(orig, gm, ply, slowed, mv, ...)
 	-- TTT2 / Custom Roles have their own speed systems: hands off.
@@ -350,10 +373,12 @@ function SP.SpeedModifierCall(orig, gm, ply, slowed, mv, ...)
 
 	if SP.BridgeCR() then
 		-- Custom Roles style: hooks insert multipliers into a table.
-		local mults = {}
+		-- one table reused for every call (RMH performance), emptied after use
+		local mults = speedMults
 		orig("TTTSpeedMultiplier", gm, ply, mults, sprinting)
-		for _, m in pairs(mults) do
+		for k, m in pairs(mults) do
 			if isnumber(m) and m == m then mult = mult * m end
+			mults[k] = nil
 		end
 	end
 

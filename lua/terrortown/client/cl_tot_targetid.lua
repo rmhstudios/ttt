@@ -18,11 +18,14 @@ local propspec_outline = Material("models/props_combine/portalball001_sheet")
 _G.TOT_INFECTED_TEAM = _G.TOT_INFECTED_TEAM or {}
 _G.TOT_JESTER_TEAM = _G.TOT_JESTER_TEAM or {}
 
-hook.Add("PostDrawTranslucentRenderables", "TOTRoleIcons", function()
+local cv_jester_icon -- RMH: cached (was GetConVar every frame)
+hook.Add("PostDrawTranslucentRenderables", "TOTRoleIcons", function(bDepth, bSkybox)
+	if bDepth or bSkybox then return end -- RMH: icons were also drawn in the skybox and depth passes
 	local client = LocalPlayer()
 	if not IsValid(client) or not client:IsPlayer() then return end
 
-	local show_jester_icon = GetConVar("ttt_jester_show_icon"):GetBool()
+	cv_jester_icon = cv_jester_icon or GetConVar("ttt_jester_show_icon")
+	local show_jester_icon = cv_jester_icon ~= nil and cv_jester_icon:GetBool()
 	local dir = client:GetForward() * -1
 
 	-- Traitors see the Jester

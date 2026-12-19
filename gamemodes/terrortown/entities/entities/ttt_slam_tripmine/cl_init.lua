@@ -31,8 +31,12 @@ function ENT:ActivateSLAM()
 		self:SetDefusable(true)
 
 		local index = self:EntIndex()
-		hook.Add("PostDrawTranslucentRenderables", "SLAMBeam" .. index, function()
-			if (IsValid(self) and self:IsActive()) then
+		-- RMH (performance): skip the 3D skybox and depth-only passes (the beam was drawn 2-3 times per frame), and
+		-- a mine that no longer exists removes its own hook instead of keeping it until the next round
+		hook.Add("PostDrawTranslucentRenderables", "SLAMBeam" .. index, function(bDepth, bSkybox)
+			if bDepth or bSkybox then return end
+			if not IsValid(self) then hook.Remove("PostDrawTranslucentRenderables", "SLAMBeam" .. index) return end
+			if (self:IsActive()) then
 				render.SetMaterial(self.LaserMaterial)
 				if (LocalPlayer():GetTraitor() or LocalPlayer():HasWeapon("weapon_ttt_defuser")) then
 					render.DrawBeam(self.LaserPos, self.LaserEndPos, BeamSettings[5].size, 1, 1, BeamSettings[5].color)

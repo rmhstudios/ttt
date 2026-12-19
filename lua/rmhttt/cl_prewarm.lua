@@ -36,7 +36,29 @@ end
 local function QueueShop()
 	Push(function()
 		local Shop = R.Shop
-		if not (Shop and Shop.PrewarmList and Shop.PrewarmItem) then return end
+		if not (Shop and Shop.PrewarmItem) then return end
+		-- RMH (performance): one step per role. Building every role's item list in a single step (~20 shop roles
+		-- x every SWEP) took long enough to show as a hitch two seconds into every prep phase.
+		if Shop.PrewarmRoles and Shop.BuildItems then
+			local ok, roles = pcall(Shop.PrewarmRoles)
+			if not ok or not istable(roles) then return end
+			local seen = {}
+			for r in pairs(roles) do
+				Push(function()
+					local ok2, items = pcall(Shop.BuildItems, r)
+					if not ok2 or not istable(items) then return end
+					for _, it in ipairs(items) do
+						local k = tostring(it.id)
+						if not seen[k] then
+							seen[k] = true
+							Push(function() Shop.PrewarmItem(it) end)
+						end
+					end
+				end)
+			end
+			return
+		end
+		if not Shop.PrewarmList then return end
 		local ok, list = pcall(Shop.PrewarmList)
 		if not ok or not istable(list) then return end
 		for _, it in ipairs(list) do

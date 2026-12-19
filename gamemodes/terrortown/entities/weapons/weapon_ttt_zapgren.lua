@@ -215,7 +215,8 @@ if CLIENT then
 end
 
 hook.Add( "PreRender", "ZapGren_DynamicLight", function()
-		for k, v in pairs( ents.FindByClass( "weapon_ttt_zapgren" ) ) do
+		-- RMH (performance): tracked list instead of a full entity scan every frame
+		for k, v in pairs( RMH_EntsByClass and RMH_EntsByClass( "weapon_ttt_zapgren" ) or ents.FindByClass( "weapon_ttt_zapgren" ) ) do
 				
 				if((!IsValid(v.Owner) or v.Owner:GetActiveWeapon() == v) and IsValid(v)) then
 					local dlight = DynamicLight( v:EntIndex() )
@@ -249,7 +250,11 @@ function SWEP:ViewModelDrawn(vm)
 end
 
 function SWEP:DrawWorldModel(flags)
-    self:SetSubMaterial(0, self.WorldMaterial)
+    -- RMH (performance): the override only needs setting once, not on every draw of every floor grenade
+    if self.RMH_WorldMatSet ~= self.WorldMaterial then
+        self:SetSubMaterial(0, self.WorldMaterial)
+        self.RMH_WorldMatSet = self.WorldMaterial
+    end
     self:DrawModel(flags)
 end
 

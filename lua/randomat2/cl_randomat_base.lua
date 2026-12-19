@@ -101,10 +101,15 @@ local function EndEvent(evt)
     xpcall(End, Catch)
 end
 
+-- RMH (performance): ids of events started since the last prep phase (see RandomatPrepareRound below)
+local startedSincePrep = {}
+local endedAllThisMap = false
+
 net.Receive("RdmtEventBegin", function()
     local id = net.ReadString()
     local title = net.ReadString()
     local desc = net.ReadString()
+    startedSincePrep[id] = true
 
     table.insert(Randomat.ActiveEvents, {
         id = id,
@@ -149,9 +154,20 @@ end
 hook.Add("TTTEndRound", "RandomatEndRound", ClearActiveEvents)
 hook.Add("TTTPrepareRound", "RandomatPrepareRound", function()
     -- End ALL events rather than just active ones to prevent some event effects which maintain over map changes
-    for _, v in pairs(Randomat.Events) do
-        EndEvent(v)
+    -- RMH (performance): all ~240 only at the first prep this client sees on a map; after that only the events
+    -- that started since the last prep (the same rule as the server, see randomat_base.lua)
+    local endAll = GetConVar("rmh_randomat_end_all_events")
+    if not endedAllThisMap or (endAll and endAll:GetBool()) then
+        endedAllThisMap = true
+        for _, v in pairs(Randomat.Events) do
+            EndEvent(v)
+        end
+    else
+        for id in pairs(startedSincePrep) do
+            EndEvent(Randomat.Events[id])
+        end
     end
+    startedSincePrep = {}
     ClearActiveEvents()
 end)
 hook.Add("ShutDown", "RandomatMapChange", ClearActiveEvents)

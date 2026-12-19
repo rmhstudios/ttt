@@ -275,6 +275,12 @@ local function PrintSecretEventsList()
     end
 end
 
+-- RMH (performance): ids of events started since the last prep phase, so the prep phase only has to End those
+Randomat.RMH_StartedThisMap = Randomat.RMH_StartedThisMap or {}
+local cvEndAll = CreateConVar("rmh_randomat_end_all_events", "0", {FCVAR_ARCHIVE},
+    "1 = End every Randomat event (all ~240) at every prep phase, as the original addon did; 0 = only the first prep of a map", 0, 1)
+local endedAllThisMap = false
+
 local function TriggerEvent(event, ply, options, ...)
     options = options or {}
 
@@ -294,6 +300,7 @@ local function TriggerEvent(event, ply, options, ...)
     end
 
     TableInsert(Randomat.ActiveEvents, event)
+    Randomat.RMH_StartedThisMap[event.Id] = true -- RMH: see RandomatPrepareRound
     event.owner = owner
     event.Owner = owner
     event.Silent = silent
@@ -2046,16 +2053,23 @@ end
 -- Entities
 
 function randomat_meta:AddEntityCullingBypass(ply_pred, tgt_pred, class)
+    -- RMH (performance): this hook runs for every player every tick; the entity list is now gathered once per
+    -- tick and shared by all players instead of once per player
+    local cachedTick, cachedList = -1, nil
     self:AddHook("SetupPlayerVisibility", function(ply)
         if ply.ShouldBypassCulling and not ply:ShouldBypassCulling() then return end
         if ply_pred and not ply_pred(ply) then return end
 
-        local ent_table
-        if class then
-            ent_table = EntsFindByClass(class)
-        else
-            ent_table = GetAllEnts()
+        local tick = engine.TickCount()
+        if tick ~= cachedTick then
+            cachedTick = tick
+            if class then
+                cachedList = EntsFindByClass(class)
+            else
+                cachedList = GetAllEnts()
+            end
         end
+        local ent_table = cachedList
 
         for _, v in ipairs(ent_table) do
             if tgt_pred and not tgt_pred(ply, v) then continue end
@@ -2205,9 +2219,22 @@ hook.Add("TTTEndRound", "RandomatEndRound", function()
 end)
 hook.Add("TTTPrepareRound", "RandomatPrepareRound", function()
     -- End ALL events rather than just active ones to prevent some event effects which maintain over map changes
-    for _, v in pairs(Randomat.Events) do
-        EndEvent(v, true)
+    -- RMH (performance): calling End on all ~240 events (most of which loop over every player) on every prep phase
+    -- was a big part of the round-reset hitch. Effects that carry over a map change can only exist at the first
+    -- prep of a map, so all events are ended then, as before. Later preps End the events that were started since
+    -- the last prep, which is every event that can have left anything behind.
+    if cvEndAll:GetBool() or not endedAllThisMap then
+        endedAllThisMap = true
+        for _, v in pairs(Randomat.Events) do
+            EndEvent(v, true)
+        end
+    else
+        for id in pairs(Randomat.RMH_StartedThisMap) do
+            local v = Randomat.Events[id]
+            if v then EndEvent(v, true) end
+        end
     end
+    Randomat.RMH_StartedThisMap = {}
     Randomat:ClearMessages()
 end)
 hook.Add("ShutDown", "RandomatMapChange", function()

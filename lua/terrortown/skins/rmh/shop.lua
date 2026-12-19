@@ -188,8 +188,9 @@ end
 
 -- RMH: used by cl_prewarm.lua to load every shop icon in the background after joining, so the first time the
 -- shop opens it does not stall on reading (and decoding) dozens of pictures from disk
-function Shop.PrewarmList()
-	local roles, list, seen = {}, {}, {}
+-- every role that has something to buy
+function Shop.PrewarmRoles()
+	local roles = {}
 	if ROLE_TRAITOR then roles[ROLE_TRAITOR] = true end
 	if ROLE_DETECTIVE then roles[ROLE_DETECTIVE] = true end
 	if istable(EquipmentItems) then for r in pairs(EquipmentItems) do roles[r] = true end end
@@ -198,6 +199,12 @@ function Shop.PrewarmList()
 			for _, r in pairs(w.CanBuy) do if isnumber(r) then roles[r] = true end end
 		end
 	end
+	return roles
+end
+
+function Shop.PrewarmList()
+	local list, seen = {}, {}
+	local roles = Shop.PrewarmRoles()
 	for r in pairs(roles) do
 		local ok, items = pcall(Shop.BuildItems, r)
 		if ok and istable(items) then

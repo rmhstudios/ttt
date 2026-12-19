@@ -293,11 +293,13 @@ end
 -- SetNWEntity/SetNWFloat; also clear the cooldown timers/flags. Server-side only.
 if SERVER then
 hook.Add("TTTPrepareRound", "FixAllYallDoors",function()
+        -- RMH (performance): the doors were just re-created by the map cleanup, so these are almost always already
+        -- the defaults; only write what differs (each write is networked, in the heaviest tick of the round)
         for e,f in ipairs( ents.FindByClass( "prop_door_rotating" ) ) do
-                f:SetNWBool("TTTLocked", false)
-                f:SetNWBool("DoorCooldown", false)
-                f:SetNWEntity("DoorOwner", NULL)
-                f:SetNWFloat("LockedUntil", 0)
+                if f:GetNWBool("TTTLocked", false) then f:SetNWBool("TTTLocked", false) end
+                if f:GetNWBool("DoorCooldown", false) then f:SetNWBool("DoorCooldown", false) end
+                if IsValid(f:GetNWEntity("DoorOwner")) then f:SetNWEntity("DoorOwner", NULL) end
+                if f:GetNWFloat("LockedUntil", 0) ~= 0 then f:SetNWFloat("LockedUntil", 0) end
                 timer.Remove(f:EntIndex() .. "DoorLockedTime")
                 timer.Remove(f:EntIndex() .. "_CoolDown")
         end
