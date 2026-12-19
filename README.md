@@ -496,7 +496,7 @@ are one per round. **[BALANCE.md](BALANCE.md)** lists every weapon with its numb
 | Genji's Katana | 42–70 per slash (was 60–100), 1.3× speed (was 1.75×), one per round | |
 | Melon Launcher | blast 150 dmg / 250 radius (was 120 / 150) | Weak: it only killed within about 25 units |
 | Cannibalism | heals 50 (was 30) | Weak |
-| Minifier | keeps 75 % health (was 50 %) | A downgrade: the smaller hitbox didn't make up for the lost health |
+| Minifier | keeps 75 % health (was 50 %); the camera now shrinks with you (eye height halved, standing and crouched) | A downgrade: the smaller hitbox didn't make up for the lost health, and you still saw from full height |
 | Prop Disguiser | 20 s disguise, 20 s cooldown (was 10 / 30) | Too short to hide |
 | Mimic Spawner | 12–30 mimics (was 1–60) | A lottery between a wasted credit and a map-wide swarm |
 
