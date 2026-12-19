@@ -454,6 +454,8 @@ The **Admin** page of the F1 menu has round actions (restart round, start a map 
 
 **Traitor voice:** letting go of Shift always turns traitor team voice off. Before, if the round ended (or you died) while you held Shift, the mic stayed on until you pressed Shift again.
 
+**Silenced guns are quiet:** every gun marked silent (no death scream) plays its shot at sound level 50, like TTT's silenced pistol, so only people nearby hear it. That covers the Silenced M4A1, the M4A1-S and TMP-S, the M9K MP5SD, VAL, Honey Badger and SVU, the AWP, and any other. Before, they played their suppressed sound at GMod's default level of 75, which carries across most of a map. `rmh_silenced_level` changes the level (75 = off).
+
 **Starting credits for every shop role:** `ttt_traitor_credits_starting` and `ttt_detective_credits_starting` set TTT's own `ttt_credits_starting` and `ttt_det_credits_starting`. Every role that can buy has a `ttt_<role>_credits_starting` (`ttt_survivalist_credits_starting`, `ttt_serialkiller_credits_starting` or `ttt_serial_killer_credits_starting`, `ttt_mercenary_credits_starting`...). Traitor-team shop roles that used the traitor value (Hypnotist, Janitor, Vampire) now have their own setting; its default, -1, keeps using the traitor value. Setting them from the console needs superadmin.
 
 **After the round ends** players can hurt and kill each other until the next round starts (`rmh_postround_dm`, on by default, also on the Admin page). Karma isn't affected.
