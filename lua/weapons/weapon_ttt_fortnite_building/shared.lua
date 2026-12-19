@@ -12,7 +12,7 @@ local ttt_startResources = 0
 local sb_startMaterials = 0
 local infiniteResources = 0
 local hideHudWhenOnOtherWeapon = CreateConVar("fortnite_hide_hud_on_other_weapons", 0, {FCVAR_SERVER_CAN_EXECUTE, FCVAR_ARCHIVE, FCVAR_REPLICATED}, "Should the HUD be hidden when another weapon is in use")
-local oldControls = CreateConVar("fortnite_old_controls", 0, {FCVAR_SERVER_CAN_EXECUTE, FCVAR_ARCHIVE, FCVAR_REPLICATED}, "Should the old controls get used")
+-- RMH: the fortnite_old_controls convar is gone; right click is always the material key and R always rotates
 
 
 local fortntite_buildingSounds = CreateConVar("fortnite_building_sounds", 1, {FCVAR_SERVER_CAN_EXECUTE, FCVAR_ARCHIVE, FCVAR_REPLICATED}, "Should the buildings do the typical Fortnite sounds when they are about to be built")
@@ -1056,7 +1056,7 @@ function SWEP:Reload()
 	if not IsFirstTimePredicted() then return end
 	if self.ReloadingTime > CurTime() then return end
 	
-	-- RMH: R always rotates (right click is the material key, also with fortnite_old_controls 1)
+	-- RMH: R always rotates (right click is the material key)
 	do
 		self.RotationOffset =  self.RotationOffset	+ 90
 		if(self.RotationOffset == 270) then
