@@ -359,6 +359,14 @@ function SWEP:IronSight()
 		end
 end
 
+-- RMH perf: memoize scope texture IDs (DrawHUD looked each one up by name every frame while scoped)
+local scopeTexCache = {}
+local function ScopeTex(path)
+	local id = scopeTexCache[path]
+	if not id then id = surface.GetTextureID(path) scopeTexCache[path] = id end
+	return id
+end
+
 function SWEP:DrawHUD()
 
 
@@ -367,74 +375,74 @@ function SWEP:DrawHUD()
 			if self.Secondary.UseACOG then
 			-- Draw the FAKE SCOPE THANG
 			surface.SetDrawColor(0, 0, 0, 255)
-			surface.SetTexture(surface.GetTextureID("scope/gdcw_closedsight"))
+			surface.SetTexture(ScopeTex("scope/gdcw_closedsight"))
 			surface.DrawTexturedRect(self.LensTable.x, self.LensTable.y, self.LensTable.w, self.LensTable.h)
 
 			-- Draw the CHEVRON
 			surface.SetDrawColor(0, 0, 0, 255)
-			surface.SetTexture(surface.GetTextureID("scope/gdcw_acogchevron"))
+			surface.SetTexture(ScopeTex("scope/gdcw_acogchevron"))
 			surface.DrawTexturedRect(self.ReticleTable.x, self.ReticleTable.y, self.ReticleTable.w, self.ReticleTable.h)
 
 			-- Draw the ACOG REFERENCE LINES
 			surface.SetDrawColor(0, 0, 0, 255)
-			surface.SetTexture(surface.GetTextureID("scope/gdcw_acogcross"))
+			surface.SetTexture(ScopeTex("scope/gdcw_acogcross"))
 			surface.DrawTexturedRect(self.ReticleTable.x, self.ReticleTable.y, self.ReticleTable.w, self.ReticleTable.h)
 			end
 
 			if self.Secondary.UseMilDot then
 			-- Draw the MIL DOT SCOPE
 			surface.SetDrawColor(0, 0, 0, 255)
-			surface.SetTexture(surface.GetTextureID("scope/gdcw_scopesight"))
+			surface.SetTexture(ScopeTex("scope/gdcw_scopesight"))
 			surface.DrawTexturedRect(self.LensTable.x, self.LensTable.y, self.LensTable.w, self.LensTable.h)
 			end
 
 			if self.Secondary.UseSVD then
 			-- Draw the SVD SCOPE
 			surface.SetDrawColor(0, 0, 0, 255)
-			surface.SetTexture(surface.GetTextureID("scope/gdcw_svdsight"))
+			surface.SetTexture(ScopeTex("scope/gdcw_svdsight"))
 			surface.DrawTexturedRect(self.LensTable.x, self.LensTable.y, self.LensTable.w, self.LensTable.h)
 			end
 
 			if self.Secondary.UseParabolic then
 			-- Draw the PARABOLIC SCOPE
 			surface.SetDrawColor(0, 0, 0, 255)
-			surface.SetTexture(surface.GetTextureID("scope/gdcw_parabolicsight"))
+			surface.SetTexture(ScopeTex("scope/gdcw_parabolicsight"))
 			surface.DrawTexturedRect(self.LensTable.x, self.LensTable.y, self.LensTable.w, self.LensTable.h)
 			end
 
 			if self.Secondary.UseElcan then
 			-- Draw the RETICLE
 			surface.SetDrawColor(0, 0, 0, 255)
-			surface.SetTexture(surface.GetTextureID("scope/gdcw_elcanreticle"))
+			surface.SetTexture(ScopeTex("scope/gdcw_elcanreticle"))
 			surface.DrawTexturedRect(self.ReticleTable.x, self.ReticleTable.y, self.ReticleTable.w, self.ReticleTable.h)
 			
 			-- Draw the ELCAN SCOPE
 			surface.SetDrawColor(0, 0, 0, 255)
-			surface.SetTexture(surface.GetTextureID("scope/gdcw_elcansight"))
+			surface.SetTexture(ScopeTex("scope/gdcw_elcansight"))
 			surface.DrawTexturedRect(self.LensTable.x, self.LensTable.y, self.LensTable.w, self.LensTable.h)
 			end
 
 			if self.Secondary.UseGreenDuplex then
 			-- Draw the RETICLE
 			surface.SetDrawColor(0, 0, 0, 255)
-			surface.SetTexture(surface.GetTextureID("scope/gdcw_nvgilluminatedduplex"))
+			surface.SetTexture(ScopeTex("scope/gdcw_nvgilluminatedduplex"))
 			surface.DrawTexturedRect(self.ReticleTable.x, self.ReticleTable.y, self.ReticleTable.w, self.ReticleTable.h)
 
 			-- Draw the SCOPE
 			surface.SetDrawColor(0, 0, 0, 255)
-			surface.SetTexture(surface.GetTextureID("scope/gdcw_closedsight"))
+			surface.SetTexture(ScopeTex("scope/gdcw_closedsight"))
 			surface.DrawTexturedRect(self.LensTable.x, self.LensTable.y, self.LensTable.w, self.LensTable.h)
 			end
 			
 			if self.Secondary.UseAimpoint then
 			-- Draw the RETICLE
 			surface.SetDrawColor(0, 0, 0, 255)
-			surface.SetTexture(surface.GetTextureID("scope/aimpoint"))
+			surface.SetTexture(ScopeTex("scope/aimpoint"))
 			surface.DrawTexturedRect(self.ReticleTable.x, self.ReticleTable.y, self.ReticleTable.w, self.ReticleTable.h)
 
 			-- Draw the SCOPE
 			surface.SetDrawColor(0, 0, 0, 255)
-			surface.SetTexture(surface.GetTextureID("scope/gdcw_closedsight"))
+			surface.SetTexture(ScopeTex("scope/gdcw_closedsight"))
 			surface.DrawTexturedRect(self.LensTable.x, self.LensTable.y, self.LensTable.w, self.LensTable.h)
 			
 			end
@@ -443,7 +451,7 @@ function SWEP:DrawHUD()
 			
 			-- Draw the SCOPE
 			surface.SetDrawColor(0, 0, 0, 255)
-			surface.SetTexture(surface.GetTextureID("scope/rocketscope"))
+			surface.SetTexture(ScopeTex("scope/rocketscope"))
 			surface.DrawTexturedRect(self.LensTable.x-1, self.LensTable.y, self.LensTable.w, self.LensTable.h)
 
 			end

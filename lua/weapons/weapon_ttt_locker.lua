@@ -173,6 +173,10 @@ function SWEP:SecondaryAttack()
         end
 end
  
+-- RMH perf: constant HUD colours cached instead of allocated every frame (read-only in draw.*)
+local COL_LOCK_BG = Color(10,10,10,200)
+local COL_LOCK_RED = Color(255, 40, 40,255)
+local COL_LOCK_TEXT = Color(255, 255, 255)
 function SWEP:DrawHUD()
         if not IsValid(self.Owner) then return end -- RMH
         local tr = self.Owner:GetEyeTrace() -- Simplified trace because I dont care about distance
@@ -188,13 +192,13 @@ function SWEP:DrawHUD()
                         local w = ScrW()
                         local h = ScrH()
                         local x_axis, y_axis, width, height = w/2-w/14, h/2.8, w/7, h/20
-                        draw.RoundedBox(2, x_axis, y_axis, width , height, Color(10,10,10,200)) -- Onscreen stuff
+                        draw.RoundedBox(2, x_axis, y_axis, width , height, COL_LOCK_BG) -- Onscreen stuff
                         -- RMH: owner may have left (owner:Nick() on NULL errored every frame)
-                        draw.SimpleText("Door locked by " ..(IsValid(owner) and owner:Nick() or "?"), "Trebuchet24", w/2, h/2.8 + height/2, Color(255, 40, 40,255), 1, 1)
-                        draw.RoundedBox(2, x_axis, y_axis * 1.3, width, height * 2, Color(10,10,10,200))
-                        draw.SimpleText("Health: "..dhealth, "Trebuchet24", w/2, h/2.8 + height*2.6, Color(255, 255, 255), 1, 1)
+                        draw.SimpleText("Door locked by " ..(IsValid(owner) and owner:Nick() or "?"), "Trebuchet24", w/2, h/2.8 + height/2, COL_LOCK_RED, 1, 1)
+                        draw.RoundedBox(2, x_axis, y_axis * 1.3, width, height * 2, COL_LOCK_BG)
+                        draw.SimpleText("Health: "..dhealth, "Trebuchet24", w/2, h/2.8 + height*2.6, COL_LOCK_TEXT, 1, 1)
                         if self.DoorLock then
-                                draw.SimpleText("Unlocks in: "..timeleft, "Trebuchet24", w/2, h/2.8 + height*3.5, Color(255, 255, 255), 1, 1)
+                                draw.SimpleText("Unlocks in: "..timeleft, "Trebuchet24", w/2, h/2.8 + height*3.5, COL_LOCK_TEXT, 1, 1)
                         end
         else
                 self.DrawCrosshair = true -- Shows the crosshair again

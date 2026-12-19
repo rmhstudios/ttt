@@ -1,4 +1,5 @@
 EFFECT.Mat = Material("effects/yellowflare")
+EFFECT.RMH_BeamCol = Color(255, 255, 255, 255) -- RMH perf: shared beam colour, alpha set each Render
 
 /*---------------------------------------------------------
    EFFECT:Init(data)
@@ -94,7 +95,9 @@ function EFFECT:Render()
 	
 	local sinWave = math.sin(fDelta * math.pi)
 	
-	local color = Color(255, 255, 255, 255 * fDelta)
+	-- RMH perf: reuse one Color per file instead of allocating one per tracer per frame (DrawBeam doesn't keep it)
+	local color = self.RMH_BeamCol
+	color.a = 255 * fDelta
 	
 	render.DrawBeam(self.StartPos, self.EndPos, 8 * fDelta, 0.5, 0.5, color)
 end

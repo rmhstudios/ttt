@@ -383,6 +383,8 @@ elseif CLIENT then
 	function SWEP:Reload() end
 
 	local Deadeyeicon = Material( "vgui/ttt/deadeye.png" ) -- RMH: paths are relative to materials/ (and lower-case)
+	local RMH_CircleCol = Color(255, 1, 1, 255) -- RMH perf: was a new Color per target per frame
+	local RMH_AnyLockedOn = false -- RMH perf: lets the idle branch skip its every-frame loop over all players
 	local function HighNoonHUD()
 		local wep = LocalPlayer():GetActiveWeapon()
 		if IsValid(wep) and wep:GetClass() == "weapon_ttt_peacekeeper" and wep:GetHighNoon() == "charging" then
@@ -392,18 +394,20 @@ elseif CLIENT then
 					local charge = v:GetNWInt("HighNoonCharged" .. wep:EntIndex(),0)
 					local health = v:Health()
 					local radius = math.Clamp(math.Remap(health - charge, 0, health, 12, 150),12,150)
-					surface.DrawCircle(pos.x, pos.y, radius, Color(255, 1, 1, 255))
+					surface.DrawCircle(pos.x, pos.y, radius, RMH_CircleCol)
 					if radius <= 12 then
 						surface.SetMaterial(Deadeyeicon)
 						surface.DrawTexturedRect(pos.x - 10, pos.y - 10, 20, 20)
 						if !v.LockedOn then
 							v.LockedOn = true
+							RMH_AnyLockedOn = true
 							surface.PlaySound("weapons/peacekeeper/deadeyelockedon.wav")
 						end
 					end
 				end
 			end
-		else
+		elseif RMH_AnyLockedOn then -- RMH perf: only reset when something was locked on (was a player loop every frame)
+			RMH_AnyLockedOn = false
 			for k,v in pairs(player.GetAll()) do
 				if v.LockedOn then
 					v.LockedOn = false

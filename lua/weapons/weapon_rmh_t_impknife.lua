@@ -47,8 +47,14 @@ SWEP.Secondary.Ammo = "none"
 
 local KMINS, KMAXS = Vector(-10, -10, -10), Vector(10, 10, 10)
 
+-- RMH perf: cache ConVar objects (CV runs from DrawHUD every frame while aiming at a player); nil is not cached
+local cvCache = {}
 local function CV(key, def)
-	local cv = GetConVar("ttt_impostor_" .. key)
+	local cv = cvCache[key]
+	if not cv then
+		cv = GetConVar("ttt_impostor_" .. key)
+		cvCache[key] = cv
+	end
 	return cv and cv:GetFloat() or def
 end
 

@@ -271,6 +271,9 @@ function SWEP:OnDrop()
 	end
 end
 
+-- RMH perf: constant HUD colours (were rebuilt every frame while disguised)
+local PD_COL_BG, PD_COL_BAR, PD_COL_TEXT = Color(10,10,10,200), Color(52, 152, 219,200), Color(255,255,255,255)
+
 function SWEP:DrawHUD()
 	local ply = self.Owner
 	local propped = ply:GetNWBool("PD_Disguised")
@@ -282,7 +285,7 @@ function SWEP:DrawHUD()
 		local w = ScrW()
 		local h = ScrH()
 		local x_axis, y_axis, width, height = 800, 98, 320, 54
-		draw.RoundedBox(2, x_axis, y_axis, width, height, Color(10,10,10,200))
+		draw.RoundedBox(2, x_axis, y_axis, width, height, PD_COL_BG)
 	
 		local timeleft = ply:GetNWFloat("PD_TimeLeft") - CurTime() -- Subtract (float + Cur) from Cur
 		timeleft = math.Round(timeleft or 0, 1) -- Round for simplicity
@@ -292,8 +295,8 @@ function SWEP:DrawHUD()
 		local CountdownBar = timeleft * Segments -- Bar length 
 		CountdownBar = math.Clamp(CountdownBar, 3, 320)
 
-		draw.RoundedBox(2, x_axis, y_axis, CountdownBar, height, Color(52, 152, 219,200))
-		draw.SimpleText(timeleft, "Trebuchet24", x_axis + 160, y_axis + 27, Color(255,255,255,255), 1, 1)
+		draw.RoundedBox(2, x_axis, y_axis, CountdownBar, height, PD_COL_BAR)
+		draw.SimpleText(timeleft, "Trebuchet24", x_axis + 160, y_axis + 27, PD_COL_TEXT, 1, 1)
 	end
 end
 

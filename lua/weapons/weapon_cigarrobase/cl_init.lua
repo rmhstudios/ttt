@@ -60,13 +60,20 @@ function SWEP:DrawWorldModel()
 	self:DrawModel()
 end
 
+-- RMH perf: constant vectors used every frame by GetViewModelPosition (were rebuilt on each call; none of
+-- them is modified in place: LerpVector/LocalToWorld return new values)
+local CIGA_VMPOS1, CIGA_VMANG1 = Vector(18.5,-3.4,-3.25), Vector(170,-180,20)
+local CIGA_VMPOS2, CIGA_VMANG2 = Vector(24,-8,-11.2), Vector(120,-180,150)
+local CIGA_ORIG, CIGA_TOPOS = Vector(0,0,0), Vector(-10,-3.5,-12)
+local CIGA_ORIGANG, CIGA_TOANG = Vector(0,0,0), Vector(-30,0,0)
+
 function SWEP:GetViewModelPosition(pos, ang)
 	--mouth pos
-	local vmpos1=self.cigaVMPos1 or Vector(18.5,-3.4,-3.25)
-	local vmang1=self.cigaVMAng1 or Vector(170,-180,20)
+	local vmpos1=self.cigaVMPos1 or CIGA_VMPOS1
+	local vmang1=self.cigaVMAng1 or CIGA_VMANG1
 	--hand pos
-	local vmpos2=self.cigaVMPos2 or Vector(24,-8,-11.2)
-	local vmang2=self.cigaVMAng2 or Vector(120,-180,150)
+	local vmpos2=self.cigaVMPos2 or CIGA_VMPOS2
+	local vmang2=self.cigaVMAng2 or CIGA_VMANG2
 
 	if not LocalPlayer().cigaArmTime then LocalPlayer().cigaArmTime=0 end
 	local lerp = math.Clamp((os.clock()-LocalPlayer().cigaArmTime)*3,0,1)
@@ -78,13 +85,12 @@ function SWEP:GetViewModelPosition(pos, ang)
 	newang = Angle(newang.x,newang.y,newang.z) 
 	
 	pos,ang = LocalToWorld(newpos,newang,pos,ang)*/
-	local difvec = Vector(-10,-3.5,-12)--vmpos1 - vmpos2
-	local orig = Vector(0,0,0)
-	local topos = orig+difvec
+	-- RMH perf: cached constants (orig + difvec / origang + difang)
+	local orig = CIGA_ORIG
+	local topos = CIGA_TOPOS
 	
-	local difang = Vector(-30,0,0)--vmang1 - vmang2
-	local origang = Vector(0,0,0)
-	local toang = origang+difang
+	local origang = CIGA_ORIGANG
+	local toang = CIGA_TOANG
 	
 	
 	
@@ -267,6 +273,12 @@ function ciga_do_particle(particle, vel, fx)
 	particle:SetAirResistance(50)
 end
 
+-- RMH perf: constant vectors for the material proxies below (bound for every cigarette render, every frame);
+-- they are only compared or passed to mat:SetVector, which copies them
+local CIGA_TANK_DEFAULT = Vector(0.3,0.3,0.3)
+local CIGA_VEC_NEG1 = Vector(-1,-1,-1)
+local CIGA_VEC_ONE = Vector(1,1,1)
+
 matproxy.Add({
 	name = "cigaTankColor",
 	init = function( self, mat, values )
@@ -280,8 +292,8 @@ matproxy.Add({
 			ent=ent:GetActiveWeapon()
 			if ( !IsValid( ent ) ) then return end
 		end
-		local v = ent.cigaTankColor or Vector(0.3,0.3,0.3)
-		if v==Vector(-1,-1,-1) then
+		local v = ent.cigaTankColor or CIGA_TANK_DEFAULT
+		if v==CIGA_VEC_NEG1 then
 			local c = HSVToColor((CurTime()*60)%360,0.9,0.9)
 			v = Vector(c.r,c.g,c.b)/255.0
 		end
@@ -303,9 +315,9 @@ matproxy.Add({
 			if ( !IsValid( ent ) ) then return end
 		end
 		local special = false
-		local col = ent.cigaAccentColor or special and Vector(1,0.8,0) or Vector(1,1,1)
-		if col==Vector(-1,-1,-1) then
-			col=Vector(1,1,1)
+		local col = ent.cigaAccentColor or special and Vector(1,0.8,0) or CIGA_VEC_ONE
+		if col==CIGA_VEC_NEG1 then
+			col=CIGA_VEC_ONE
 			if IsValid(o) then col=o:GetWeaponColor() end
 		end
 		mat:SetVector(self.ResultTo, col)

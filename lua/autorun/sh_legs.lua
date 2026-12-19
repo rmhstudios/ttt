@@ -302,14 +302,17 @@ if (CLIENT) then
     Legs.ClipVector = vector_up * -1
     Legs.ForwardOffset = -24
 
+	local legs_zoff = Vector(0,0,5) -- RMH perf: constant offset hoisted (only read; the sum is a new Vector)
 	function Legs:DoFinalRender()
+	   -- RMH perf: bail before cam.Start3D when nothing will be drawn (the 3D context was opened/closed every frame for nothing)
+	   if not ShouldDrawLegs() then return end
 	   cam.Start3D(EyePos(), EyeAngles())
-            if ShouldDrawLegs() then
+            do
 
                 if (LocalPlayer():Crouching() || LocalPlayer():InVehicle()) then
                     self.RenderPos = LocalPlayer():GetPos()
                 else
-                    self.RenderPos = LocalPlayer():GetPos() + Vector(0,0,5)
+                    self.RenderPos = LocalPlayer():GetPos() + legs_zoff
                 end
 
                 if LocalPlayer():InVehicle() then

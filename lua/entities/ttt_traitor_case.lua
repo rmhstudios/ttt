@@ -27,13 +27,14 @@ end
 -- RMH: colours cached instead of allocated every frame
 local RMH_BoxCol = Color(10, 90, 140, 100)
 local RMH_TextCol = Color(255, 255, 255, 255)
+local RMH_LabelOff = Vector(0, 0, 20) -- RMH perf: constant offset hoisted out of Draw (only read)
 
 function ENT:Draw() 
 	if IsValid(self) then
 	self:DrawModel()
 	local lp = LocalPlayer()
 	if not IsValid(lp) then return end
-	local pos = self:GetPos() + Vector(0, 0, 20)
+	local pos = self:GetPos() + RMH_LabelOff
 	local ang = Angle(0, lp:GetAngles().y - 90, 90)
 	surface.SetFont("Default")
 	local width = surface.GetTextSize("What could be in here?") + 120

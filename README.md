@@ -504,12 +504,17 @@ The **Admin** page of the F1 menu has round actions (restart round, start a map 
   - Floor grenades set their material once instead of on every draw.
   - The SLAM beam, echolocation and traitor-chip drawing skip the skybox and depth passes.
   - Weapons built with the SWEP Construction Kit (katana, taser, riot shield, cigarettes, harpoon...) no longer leak their attachment models.
+  - Role HUDs: one HUDPaint hook draws your role's panel, instead of about 20 hooks (one per role) that each checked your role every frame.
+  - Leg rendering no longer opens a 3D camera every frame when no legs are drawn.
+  - HUDs, scopes and world-model drawing (Fortnite building, the scoped-gun base of the Bob's weapon pack, taser, Deadtector, locker, prop disguiser, Peacekeeper, Dead Ringer, impostor knife and tablet, medigun, portal gun, satchel, cigarettes, paper plane, spitballs, Randomat Tunnel Vision and Our Little Secret) no longer create materials, textures, colours or vectors, or look up convars by name, on every frame.
+  - The Peacekeeper no longer loops over every player every frame while it is not charging; the medigun beam hook stops early when nobody has a medigun; the Deadtector uses the tracked ragdoll list.
 - **Per-tick work removed (server):**
   - The sprint speed hook caches each role's team.
   - Some Randomat events (Can't Stop, Stealth Build, Real Gun Game, corpse highlight) no longer resend the same thing to every player every tick.
   - The Dead Ringer no longer re-networks every weapon's next-fire time every tick.
   - Fortnite building pieces no longer re-parent their glow every think.
   - Doors and stamina aren't written twice at the reset.
+  - The portal gun's visibility hook asks the engine for portals by class instead of checking every entity, for every player, every tick.
 
 | Convar | Default | What it does |
 |---|---|---|

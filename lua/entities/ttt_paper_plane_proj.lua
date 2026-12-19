@@ -153,6 +153,9 @@ function ENT:OnTakeDamage(damage)
 	end
 end
 
+-- RMH perf: health bar colours were new Color objects on every frame for every plane
+local RMH_BarBgCol, RMH_BarFgCol, RMH_BarTextCol = Color(255, 0, 0, 20), Color(0, 255, 0, 120), Color(255,255,255,255)
+
 function ENT:Draw()
 	if IsValid(self) then
 		self:DrawModel()
@@ -163,9 +166,9 @@ function ENT:Draw()
 			local width = 200 / 1.5
 
 			cam.Start3D2D(pos, ang, 0.3)
-				draw.RoundedBox( 5, -width / 2, -5, 200 / 1.5, 15, Color(255, 0, 0, 20) )
-				draw.RoundedBox( 5, -width / 2 , -5, (self:Health() / paperPlaneHealth:GetInt() * 200) / 1.5, 15, Color(0, 255, 0, 120) )
-				draw.SimpleText("Paper Plane", "ChatFont", 0, -5, Color(255,255,255,255), TEXT_ALIGN_CENTER)
+				draw.RoundedBox( 5, -width / 2, -5, 200 / 1.5, 15, RMH_BarBgCol )
+				draw.RoundedBox( 5, -width / 2 , -5, (self:Health() / paperPlaneHealth:GetInt() * 200) / 1.5, 15, RMH_BarFgCol )
+				draw.SimpleText("Paper Plane", "ChatFont", 0, -5, RMH_BarTextCol, TEXT_ALIGN_CENTER)
 			cam.End3D2D()
 		end
 	end

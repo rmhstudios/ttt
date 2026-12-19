@@ -2,15 +2,29 @@
 
 if not CLIENT then return end
 
+-- RMH perf: one HUDPaint hook dispatching to the registered roles, instead of one hook per role (~20 hooks that
+-- each fetched LocalPlayer()/GetRole() every frame only for all but one to bail). Keyed by name like the old hook
+-- names; the hook is added on the first registration so it sits where the first per-role hook used to.
+local role_huds, hud_hook_added = {}, false
+
 function TOT_RegisterRoleHUD(role_data)
 	if not role_data.color then return end
 
-	hook.Add("HUDPaint", "TOTHUD_" .. role_data.name, function()
-		local client = LocalPlayer()
-		if not IsValid(client) or client:GetRole() ~= role_data.id then return end
-		if not client:Alive() or not client:IsTerror() then return end
+	role_huds[role_data.name] = role_data
 
-		TOT_ActiveHUDSkin()(client, role_data)
+	if hud_hook_added then return end
+	hud_hook_added = true
+
+	hook.Add("HUDPaint", "TOTHUD_Dispatch", function()
+		local client = LocalPlayer()
+		if not IsValid(client) then return end
+		local role = client:GetRole()
+
+		for _, rd in pairs(role_huds) do
+			if role == rd.id and client:Alive() and client:IsTerror() then
+				TOT_ActiveHUDSkin()(client, rd)
+			end
+		end
 	end)
 end
 

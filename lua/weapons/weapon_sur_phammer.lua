@@ -293,6 +293,7 @@ if CLIENT then
 		cam.End3D2D()
 	end
 
+	local charge_col_t, charge_col_i = Color(255, 0, 0, 155), Color(0, 255, 0, 155) -- RMH perf: constant colours hoisted out of DrawHUD
 	function SWEP:DrawHUD()
 		local x = ScrW() / 2.0
 		local y = ScrH() / 2.0
@@ -303,7 +304,7 @@ if CLIENT then
 			local w, h = 100, 20
 
 			surface.DrawOutlinedRect(x - w / 2, y - h, w, h)
-			surface.SetDrawColor(LocalPlayer():IsTraitor() and Color(255, 0, 0, 155) or Color(0, 255, 0, 155))
+			surface.SetDrawColor(LocalPlayer():IsTraitor() and charge_col_t or charge_col_i)
 			surface.DrawRect(x - w / 2, y - h, w * charge, h)
 
 			surface.SetFont("TabLarge")

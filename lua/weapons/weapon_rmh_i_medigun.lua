@@ -262,6 +262,9 @@ if CLIENT then
 
 	hook.Add("PostDrawTranslucentRenderables", "RMH_B2_MedigunBeam", function(depth, sky)
 		if depth or sky then return end
+		-- RMH perf: no medigun on the client -> nothing to draw; skip the every-frame loop over all players
+		local meds = RMH_EntsByClass and RMH_EntsByClass(CLASS)
+		if meds and #meds == 0 then return end
 		local lp = LocalPlayer()
 		for _, p in player.Iterator() do
 			if p:Alive() then

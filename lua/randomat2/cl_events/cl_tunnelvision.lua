@@ -2,12 +2,19 @@ local EVENT = {}
 EVENT.id = "tunnelvision"
 
 local viewPct
+-- RMH perf: reuse the last polygon when the circle is unchanged (it was rebuilt, 101 tables, every HUDPaint frame)
+local circCache, circX, circY, circR, circSeg
 local function DrawCircle(x, y, radius, seg)
+    if circCache and x == circX and y == circY and radius == circR and seg == circSeg then
+        surface.DrawPoly(circCache)
+        return
+    end
     local cir = {}
     for i = 0, seg do
         local a = math.rad((i / seg) * -360)
         table.insert(cir, { x = x + math.sin(a) * radius, y = y + math.cos(a) * radius, u = math.sin(a) / 2 + 0.5, v = math.cos(a) / 2 + 0.5 })
     end
+    circCache, circX, circY, circR, circSeg = cir, x, y, radius, seg
     surface.DrawPoly(cir)
 end
 
