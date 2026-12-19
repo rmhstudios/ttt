@@ -149,7 +149,7 @@ function SWEP:PrimaryAttack()
 end
 
 function SWEP:Think()
-    self.BaseClass.Think(self) -- weapon_tttbase (ironsights / zoom bookkeeping)
+    if self.BaseClass and self.BaseClass.Think then self.BaseClass.Think(self) end -- weapon_tttbase
     if SERVER and self.SlashAt and CurTime() >= self.SlashAt then
         self.SlashAt = nil
         self:Slash()
