@@ -294,8 +294,11 @@ function ENT:DrawPortal()
 		self:DrawPortalEffects( portaltype )
 	end
 end
-hook.Add("PostDrawOpaqueRenderables","DrawPortals", function()
-	for k,v in pairs(ents.FindByClass("prop_portal"))do
+-- RMH (performance): walks the portal set instead of ents.FindByClass (all entities) in every render pass, and
+-- skips the 3D-skybox and depth passes, where the portal can't be seen.
+hook.Add("PostDrawOpaqueRenderables","DrawPortals", function(bDepth, bSkybox)
+	if bDepth or bSkybox then return end
+	for v in PortalIterate() do
 		v:DrawPortal()
 	end
 end)
@@ -392,22 +395,36 @@ hook.Add( 'PostDrawEffects', 'PortalSimulation_PlayerRenderFix', function()
 	cam.End3D()
 end)
 
+-- RMH (performance): each linked portal in front of you costs a full extra render of the scene every frame, even
+-- when it is behind you or off to the side. Portals outside the view cone (with margin for the portal's size and
+-- wide FOVs) are skipped now; they can't be seen, so the picture is the same. Portals near you always render.
+local function PortalInView( origin, fwd, portalpos )
+	local dir = portalpos - origin
+	local dist = dir:Length()
+	if dist < 160 then return true end
+	local margin = math.deg( math.asin( math.min( 1, 80 / dist ) ) )
+	local limit = math.min( 89, 78 + margin )
+	return fwd:Dot( dir ) / dist >= math.cos( math.rad( limit ) )
+end
+
 hook.Add( "RenderScene", "Portal.RenderScene", function( Origin, Angles )
+	if not renderportals:GetBool() then return end
+	local fwd = Angles:Forward()
 	// render each portal
-	for k, v in ipairs( ents.FindByClass( "prop_portal" ) ) do
-		local viewent = GetViewEntity()
-		local pos = ( IsValid( viewent ) and viewent != LocalPlayer() ) and GetViewEntity():GetPos() or Origin
-		if IsInFront( Origin, v:GetRenderOrigin(), v:GetForward() ) then --if the player is in front of the portal, then render it..
+	for v in PortalIterate() do
+		if v:GetNWBool( "Potal:Linked", false ) and IsInFront( Origin, v:GetRenderOrigin(), v:GetForward() ) --if the player is in front of the portal, then render it..
+			and PortalInView( Origin, fwd, v:GetRenderOrigin() ) then
 			// call into it to render
 			v:RenderPortal( Origin, Angles )
 		end
 	end
 end )
-CreateClientConVar("portal_debugmonitor", 0, false, false)
+local cvDebugMonitor = CreateClientConVar("portal_debugmonitor", 0, false, false)
+local cvCheats = GetConVar("sv_cheats") -- RMH: cached (were two GetConVarNumber lookups every frame)
 hook.Add( "HUDPaint", "Portal.BlueMonitor", function( w,h )
-	if GetConVarNumber("portal_debugmonitor") == 1 and GetConVarNumber("sv_cheats") == 1 then
+	if cvDebugMonitor:GetInt() == 1 and cvCheats:GetInt() == 1 then
 		// render each portal
-		for k, v in ipairs( ents.FindByClass( "prop_portal" ) ) do
+		for v in PortalIterate() do
 		  // debug monitor
 			if view and v:GetNWInt("Potal:PortalType", TYPE_BLUE) == TYPE_BLUE then
 				
@@ -467,19 +484,32 @@ usermessage.Hook( "Portal:ObjectLeftPortal", function(umsg)
         end
 end )
 
+-- RMH: a player is only cut at the portal's plane while they are really in it: in the portal's noclip move type
+-- and close to its plane. The "left the portal" message isn't sent in every case (or arrives before the move
+-- type does), and players then stayed cut in half after walking away.
+local function ReallyInPortal( v, portal, normal, distance )
+	if v:IsPlayer() and ( v:GetMoveType() != MOVETYPE_NOCLIP or not v:Alive() ) then return false end
+	local d = normal:Dot( v:GetPos() ) - distance
+	return d > -80 and d < 80
+end
+
 hook.Add( "RenderScreenspaceEffects", "Portal.RenderScreenspaceEffects", function()
         for v in pairs( InPortalEnts ) do
                 if not IsValid( v ) or not IsValid( v.InPortal ) then
                         InPortalEnts[ v ] = nil
                         if IsValid( v ) then v:SetRenderClipPlaneEnabled( false ) end
-                elseif IsValid( v.InPortal ) then
+                else
                         --local plane = Plane(v.InPortal:GetForward(),v.InPortal:GetPos())
                        
                         local normal = v.InPortal:GetForward()
                         local distance = normal:Dot( v.InPortal:GetRenderOrigin() )
                        
-						v:SetRenderClipPlaneEnabled(true)
-                        v:SetRenderClipPlane( normal, distance )
+                        if ReallyInPortal( v, v.InPortal, normal, distance ) then
+                                v:SetRenderClipPlaneEnabled(true)
+                                v:SetRenderClipPlane( normal, distance )
+                        else
+                                v:SetRenderClipPlaneEnabled(false)
+                        end
                 end
         end
 		

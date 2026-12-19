@@ -454,6 +454,25 @@ The **Admin** page of the F1 menu has round actions (restart round, start a map 
 
 **Traitor voice:** letting go of Shift always turns traitor team voice off. Before, if the round ended (or you died) while you held Shift, the mic stayed on until you pressed Shift again.
 
+**Portal Gun:**
+- **Placing portals:**
+  - Every shot at a valid wall now makes a portal. Before, the portal only appeared if the invisible projectile was still flying when its timer ran out, and the projectile often vanished early.
+  - Players, guns, bodies and props in the way no longer block the shot; walls and doors still do.
+  - Metal surfaces take portals (`portal_allow_metal 0` brings back Portal's no-metal rule).
+  - A failed shot (sky, glass, a door, too small a wall, right on top of your other portal) plays a dry-fire click.
+- **Going through:**
+  - Crouching through a portal no longer drops you into the floor; you come out at your real eye height.
+  - You keep looking where you were looking; your view used to snap level.
+  - You are pushed free if you would come out inside a wall.
+  - Floor portals no longer make you pop in and out at the edge.
+  - Other players are no longer shown cut in half after they step back out of a portal.
+  - Dying or respawning while in a portal no longer stops you from using portals for the rest of the map.
+- **Performance:** portals are tracked in a list instead of being searched for among every entity:
+  - in every frame's drawing, and in each player's visibility check every tick;
+  - for every bullet fired anywhere; bullets now skip the portal check unless they pass near a linked portal.
+
+  A portal that is off-screen no longer costs a full extra render of the scene each frame.
+
 **Silenced guns are quiet:** every gun marked silent (no death scream) plays its shot at sound level 50, like TTT's silenced pistol, so only people nearby hear it. That covers the Silenced M4A1, the M4A1-S and TMP-S, the M9K MP5SD, VAL, Honey Badger and SVU, the AWP, and any other. Before, they played their suppressed sound at GMod's default level of 75, which carries across most of a map. `rmh_silenced_level` changes the level (75 = off).
 
 **Starting credits for every shop role:** `ttt_traitor_credits_starting` and `ttt_detective_credits_starting` set TTT's own `ttt_credits_starting` and `ttt_det_credits_starting`. Every role that can buy has a `ttt_<role>_credits_starting` (`ttt_survivalist_credits_starting`, `ttt_serialkiller_credits_starting` or `ttt_serial_killer_credits_starting`, `ttt_mercenary_credits_starting`...). Traitor-team shop roles that used the traitor value (Hypnotist, Janitor, Vampire) now have their own setting; its default, -1, keeps using the traitor value. Setting them from the console needs superadmin.
