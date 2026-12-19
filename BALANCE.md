@@ -30,6 +30,7 @@ It is not part of the built addon (`addon.json` ignores `*.md`). README.md has t
 | Genji's Katana (`genji_melee`) | 7 | 1, one per round | 7 × (6–10) = 42–70 per 0.6 s slash, 1.3× speed (`rmh_katana_speed`) | 0.6 s (76 %) or 1.2 s | fine | Fast melee hunting | Earlier pass. The value now actually applies (see the fix above) |
 | Taser (`stungun`) | 7 | 1, one per round | 3 charges, 400 range; paralysis **10 → 6 s** (`rmh_stungun_paralyze`), mute **12 → 8 s** (`rmh_stungun_mute`) | Not a kill itself | **OP** | Silencing and disabling witnesses | Three 10 s ragdolls were three free kills. 6 s still gives you a kill, not a free one. Modern TTT2 tasers stun for a few seconds |
 | Banana Bomb (`weapon_banana`) | 8 | 2, one per round | 15 sub-bombs × 90 dmg, r230 | Room wipe | fine | Clearing a room after a fuse | Earlier pass |
+| Heimlich Maneuver (`weapon_ttt_heimlich`), new | 8 | 1, one per round | **One use** (1 round in the clip; the first version gave the weapon back after every maneuver). Grab a player within 90 units: you are both posed as ragdolls for **10 s** (`rmh_heimlich_time`, first version 20), then **the victim explodes** (a kill credited to you; the blast hurts only the victim). The first version halved their health instead. **No god mode** (the first version made both players spectators, untouchable for 20 s): shots, knives, blasts and fire on either ragdoll hurt that player, with TTT's headshot, limb, armour and karma scaling. If you die first, the victim lives | One certain kill after 10 s, unless someone kills you first | fine | A silent-ish kill on someone alone; anyone who sees it has 10 s to shoot you off them | New. One kill = 1 credit, and you are stuck and exposed for 10 s to get it. Can also come out of the detective's T-Suitcase |
 | Spartan Kick (`weapon_ttt_spartankick`) | 8 | 1, one per round | 3 kicks (`rmh_spartankick_uses`), 2 s loud wind-up, 130 range, instant kill; breaks doors | Instant after the wind-up | fine | Melee kills, plus breaking doors open | Earlier pass. The wind-up and the shout balance three kicks |
 | Chicken Egg (`weapon_ttt_chickennade`) | 7 | 1, one per round | 1 chicken, 60 HP, explodes 40/r140 + 90/r360 | Chip damage, splash | fine | Distraction and area damage | Earlier pass |
 | Eagleflight Gun (`ttt_weapon_eagleflightgun`) | 7 | 1, one per round | Fly as a ragdoll, 200 dmg / r200 blast on landing, respawn there | Kill radius 100 | fine | Long-range strike that also gets you away | Earlier pass |
@@ -71,7 +72,7 @@ It is not part of the built addon (`addon.json` ignores `*.md`). README.md has t
 | Golden Deagle (`weapon_ttt_powerdeagle`) | 7 | 1, one per round | 2 bullets (`ttt_golden_deagle_bullets`): kills the traitor team instantly, shooting an innocent kills you, 37 dmg to others | fine | Confirming a suspect by shooting them | none (TTT2 standard) |
 | Riot Shield (`riotshield`) | 8 | 1 | Blocks frontal bullets until it breaks; charge knocks people down | fine | Pushing into a traitor's line of fire | none |
 | Portal Gun (`ttt_weapon_portalgun`) | 8 | 1 | Two portals | fine | Mobility and escape | none |
-| The T-Suitcase (`weapon_ttt_traitor_case`) | 7 | 1, one per round | A random traitor-shop weapon | fine (gamble) | Giving a detective a traitor toy | none |
+| The T-Suitcase (`weapon_ttt_traitor_case`) | 7 | 1, one per round | A random traitor-shop weapon (the Heimlich Maneuver included) | fine (gamble) | Giving a detective a traitor toy | none |
 | Randomat-4000 (`weapon_ttt_randomat`) | 8 | 1, one per round (`ttt_randomat_rebuyable`) | Triggers a random event | fine | Shaking up a round the innocents are losing | none |
 | Homerun Bat, Flashbang, Fortnite Building, Blue Bull | | | see traitor table | fine | | none |
 | Vanilla: UMP prototype (9 dmg / 0.1 s, push), health station, defuser, binoculars, visualizer, radar, body armor, teleporter | | 1 | vanilla | fine | (vanilla) | none |
@@ -303,6 +304,7 @@ Randomat event weapons (`weapon_ttt_randomat*` knives, club, magnum, murder hand
 | `rmh_mimic_min` / `rmh_mimic_max` | 12 / 30 | 1 / 60 | Mimic Spawner |
 | `ttt_prop_disguiser_time` / `ttt_prop_disguiser_cooldown` | 20 / 20 | 10 / 30 | Prop Disguiser (the addon's own convars, new defaults) |
 | `rmh_spartankick_uses` | 3 | unlimited | Spartan Kick |
+| `rmh_heimlich_time` | 10 | 20 | Heimlich Maneuver length (s) before the victim explodes |
 | `rmh_katana_speed` | 1.3 | 1.75 | Genji's Katana |
 | `rmh_katana_dash_cooldown` | 6 | new | Genji's Katana right-click dash recharge (s) |
 | `rmh_katana_dash_distance` | 380 | new | Dash distance (0 = no dash) |
