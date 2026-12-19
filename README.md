@@ -449,6 +449,8 @@ The **Admin** page of the F1 menu has round actions (restart round, start a map 
 
 **Scoreboard buttons:** under the player list are Help & Settings and Shop (shown only when you can buy right now), plus Show map vote on the right while a map vote is running. Click to use them while holding Tab, the same way you click players.
 
+**Traitor voice:** letting go of Shift always turns traitor team voice off. Before, if the round ended (or you died) while you held Shift, the mic stayed on until you pressed Shift again.
+
 **After the round ends** players can hurt and kill each other until the next round starts (`rmh_postround_dm`, on by default, also on the Admin page). Karma isn't affected.
 
 **Gun damage scale:** `rmh_gun_damage_scale` multiplies bullet damage to players. It is 1 (off) by default; 0.8 makes guns take about 25 % longer to kill. The AWP, which now kills with any hit, and other one-shot guns are never scaled. The H.U.G.E-249 does 10 damage per bullet (was 7).
@@ -457,7 +459,7 @@ The **Admin** page of the F1 menu has round actions (restart round, start a map 
 
 **Map packs in the map vote:** every map in a Workshop addon tagged "map" (the server's collection) can come up in the vote, whatever its prefix. "TTT Map Pack 1/2/3" hold `cs_`, `de_` and `xmas_` maps that the `ttt_` prefix filter used to hide. Set `"IncludeWorkshopMaps": false` in `data/mapvote/config.txt` to go back to prefixes only.
 
-**Map vote thumbnails:** players only download a map's Workshop addon when that map is played, so they usually lack the other maps' thumbnails. The map vote now shows the map's Workshop preview image instead. Maps installed by hand (not from the Workshop) can be given a Workshop id in `data/mapvote/config.txt`: `"MapWorkshopIDs": {"ttt_mymap": "123456789"}`. Only convars starting with `rmh_ ttt_ tot_ randomat_ ttt2_ healthregen_` can be changed this way.
+**Map vote thumbnails:** players only download a map's Workshop addon when that map is played, so they usually lack the other maps' thumbnails. The map vote now shows the map's Workshop preview image instead. Map packs (TTT Map Pack 1/2/3) hold no thumbnails and their Workshop picture shows the whole pack, so 21 of their 27 maps use the picture of that map's own Workshop item (`MapVote.ThumbWorkshopIDs` in `lua/mapvote/sv_mapvote.lua`); the other 6 show their initials. Maps installed by hand (not from the Workshop) can be given a Workshop id in `data/mapvote/config.txt`: `"MapWorkshopIDs": {"ttt_mymap": "123456789"}`. Only convars starting with `rmh_ ttt_ tot_ randomat_ ttt2_ healthregen_` can be changed this way.
 
 **Your own balance overrides:** create `garrysmod/data/rmhttt/balance.json`, for example:
 ```json

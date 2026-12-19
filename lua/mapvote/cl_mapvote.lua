@@ -173,11 +173,15 @@ function getMapThumbnail(name)
     end
 end
 
+local NOICON = "maps/thumb/noicon.png"
 local thumbs = {}
 local function Thumb(map)
     local m = thumbs[map]
     if m == nil then
-        m = Material(getMapThumbnail(map), "smooth mips")
+        -- RMH: getMapThumbnail falls back to GMod's "no icon" picture, which exists for every map. That is not
+        -- a thumbnail: treat it as missing so the Workshop preview is fetched (and drawn) instead.
+        local path = getMapThumbnail(map)
+        m = path ~= NOICON and Material(path, "smooth mips") or false
         if not m or m:IsError() then m = false end
         thumbs[map] = m
     end
@@ -188,17 +192,48 @@ end
 -- thumbnail. The server sends each map's Workshop id; fetch the Workshop preview image as a fallback
 -- (once per map per session; Steam caches the download).
 local remote = {}
+local CACHE = "rmh_mapthumbs"
+
+-- some Workshop items only give a preview URL (no preview file id): fetch it over HTTP into data/
+local function FetchPreviewURL(map, url)
+    if not (isstring(url) and string.match(url, "^https?://")) then return end
+    http.Fetch(url, function(body)
+        if not body or #body < 64 then return end
+        local ext
+        if string.sub(body, 1, 8) == "\137PNG\r\n\26\n" then
+            ext = "png"
+        elseif string.sub(body, 1, 3) == "\255\216\255" then
+            ext = "jpg"
+        else
+            return -- gif/webp/html: Material can't load them
+        end
+        file.CreateDir(CACHE)
+        local name = CACHE .. "/" .. string.gsub(map, "[^%w_%-]", "_") .. "." .. ext
+        file.Write(name, body)
+        local m = Material("../data/" .. name, "smooth mips")
+        if m and not m:IsError() then remote[map] = m end
+    end)
+end
+
 local function FetchRemoteThumb(map, wsid)
     if remote[map] ~= nil or Thumb(map) then return end
-    if not (steamworks and steamworks.FileInfo and steamworks.Download) then return end
+    if not (steamworks and steamworks.FileInfo) then return end
     remote[map] = false
     steamworks.FileInfo(wsid, function(info)
-        if not (info and info.previewid) then return end
-        steamworks.Download(info.previewid, true, function(path)
-            if not path then return end
-            local m = AddonMaterial(path)
-            if m and not m:IsError() then remote[map] = m end
-        end)
+        if not info then return end
+        local pid = tonumber(info.previewid)
+        if pid and pid ~= 0 and steamworks.Download then
+            steamworks.Download(info.previewid, true, function(path)
+                local m = path and AddonMaterial(path)
+                if m and not m:IsError() then
+                    remote[map] = m
+                else
+                    FetchPreviewURL(map, info.previewurl)
+                end
+            end)
+        else
+            FetchPreviewURL(map, info.previewurl)
+        end
     end)
 end
 

@@ -41,6 +41,34 @@ local function FromMapAddon(mapname)
     return ok and map_from_mapaddon and map_from_mapaddon[string.lower(mapname)] or false
 end
 
+-- RMH: the map packs in the collection (TTT Map Pack 1/2/3) hold no thumbnails, and a pack's Workshop picture
+-- shows the pack. These are the maps' own Workshop items (each checked to contain that map, or for a few the
+-- same map under an older/newer name), used only for their preview picture. mapvote/config.txt
+-- "MapWorkshopIDs" still wins over this list.
+MapVote.ThumbWorkshopIDs = MapVote.ThumbWorkshopIDs or {
+    cs_cia = "489960270",
+    cs_drugbust = "510837069",
+    de_doomhouse = "1741757017",
+    de_haunts = "238000636",
+    de_livehouse = "3047554334",
+    de_nightfever = "295512589",
+    de_nipperhouse = "1409454933",
+    de_panicroom_s = "108917789",
+    de_thematrix_11 = "1481313152",
+    de_westwood = "751088810",
+    ttt_arctic_complex_b3 = "489548403",
+    ttt_fallout = "284868129",
+    ttt_juveniledetention_v1 = "449319939",
+    ttt_lost_temple_v2 = "106527577",
+    ttt_nippers_opus = "221142757",
+    ttt_onesmallshamble_b2 = "104797349",
+    ttt_residentevil2_se = "229003350",
+    ttt_siege = "1396161478",
+    ttt_slumcity_b2 = "3286244504",
+    ttt_urban_ruins_b1 = "106545993",
+    xmas_nipperhouse = "492960269",
+}
+
 MapVote.Continued = false
 
 net.Receive("RAM_MapVoteUpdate", function(len, ply)
@@ -207,6 +235,7 @@ function MapVote.Start(length, current, limit, prefix, callback)
         local id = extra[vote_maps[i]] or extra[m]
         -- a map pack's preview shows the pack, not the map: leave those maps to their local thumbnail
         if not id and ids[m] and (addon_mapcount and addon_mapcount[ids[m]] or 0) <= 1 then id = ids[m] end
+        if not id then id = MapVote.ThumbWorkshopIDs[m] end
         if id and tonumber(id) then send[#send + 1] = {vote_maps[i], tostring(id)} end
     end
     net.Start("RMH_MapVoteThumbs")
