@@ -23,7 +23,7 @@ local function S(px) return R.Theme.S(px) end
 local function F(size, weight) return R.Skin and R.Skin.F(size, weight) or R.Theme.Font(size, weight) end
 
 local THEME_DEFAULTS = {
-	rmh_ui_preset = "midnight", rmh_ui_accent = "role", rmh_ui_scale = "1", rmh_ui_opacity = "0.88",
+	rmh_ui_preset = "glass", rmh_ui_accent = "role", rmh_ui_scale = "1", rmh_ui_opacity = "0.88",
 	rmh_ui_radius = "6", rmh_ui_blur = "1", rmh_ui_font = "Roboto",
 }
 
@@ -217,9 +217,10 @@ local function BuildInterface(parent)
 	h1:SetParent(canvas)
 
 	local preset = LabeledCombo(canvas, "Colour preset")
-	local cur = GetConVar("rmh_ui_preset") and GetConVar("rmh_ui_preset"):GetString() or "midnight"
+	local cur = GetConVar("rmh_ui_preset") and GetConVar("rmh_ui_preset"):GetString() or "glass"
 	for _, id in ipairs(T.PresetOrder or {}) do
-		preset:AddChoice(string.upper(string.sub(id, 1, 1)) .. string.sub(id, 2), id, id == cur)
+		local label = id == "glass" and "Frosted glass" or (string.upper(string.sub(id, 1, 1)) .. string.sub(id, 2))
+		preset:AddChoice(label, id, id == cur)
 	end
 	preset:SetConVar("rmh_ui_preset")
 
@@ -247,6 +248,7 @@ local function BuildInterface(parent)
 	Slider(canvas, "Interface scale", "rmh_ui_scale", 0.6, 1.6, 2, "x")
 	Slider(canvas, "Panel opacity", "rmh_ui_opacity", 0.2, 1, 2)
 	Slider(canvas, "Corner radius", "rmh_ui_radius", 0, 16, 0, " px")
+	R.Controls.Help(canvas, "Frosted glass rounds corners 2.5 times more than this, and needs blur on to look like glass.")
 	Check(canvas, "Blur behind panels", "rmh_ui_blur", "Blurs the world behind menus (costs a little performance)")
 
 	local font = LabeledCombo(canvas, "Font")

@@ -95,15 +95,26 @@ local function DrawCard(cx, y, title, title_col, accent, icon)
 		h = h + lh + S(2)
 	end
 	local pad = S(10)
-	w = w + pad * 2 + S(4)
+	local glass = T.Glass()
+	-- glass: a role-colour dot left of the name instead of a strip down the card's edge
+	local dot = (glass and accent) and S(14) or 0
+	w = w + pad * 2 + S(4) + dot
 	h = h + pad * 2 - S(2)
 	local x = cx - w / 2
-	SK.Box(x, y, w, h, SK.A("solid_bg", math.floor(170 + 60 * T.Col("bg").a / 255)), T.Radius())
-	if accent then
+	if glass then
+		SK.Panel(x, y, w, h, T.Col("bg"), T.Radius(), 2)
+	else
+		SK.Box(x, y, w, h, SK.A("solid_bg", math.floor(170 + 60 * T.Col("bg").a / 255)), T.Radius())
+	end
+	if accent and not glass then
 		SK.BoxEx(x, y, S(4), h, accent, T.Radius(), true, false, true, false)
 	end
 	local ty = y + pad
-	local tx = cx + (icon and -S(11) or 0)
+	local tx = cx + (icon and -S(11) or 0) + dot / 2
+	if dot > 0 then
+		local tw = SK.TextSize(title, fmain)
+		SK.Box(tx - tw / 2 - S(14), ty + th / 2 - S(4), S(8), S(8), accent, S(4))
+	end
 	SK.Text(title, fmain, tx, ty, title_col, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
 	if icon then
 		local tw = SK.TextSize(title, fmain)

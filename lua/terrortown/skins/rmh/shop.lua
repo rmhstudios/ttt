@@ -383,9 +383,7 @@ function CARD:Paint(w, h)
 	end
 
 	if sel then
-		local a = T.Accent()
-		surface.SetDrawColor(a.r, a.g, a.b, 255)
-		surface.DrawOutlinedRect(0, 0, w, h, S(2))
+		SK.ROutline(0, 0, w, h, T.Accent(), r, S(2))
 	end
 	return true
 end

@@ -26,11 +26,16 @@ local function Banner(cx, cy, title, sub, accent, pulse)
 	local w = math.max(tw, sw) + S(48)
 	local h = th + (sub and (sh + S(4)) or 0) + S(20)
 	local x, y = cx - w / 2, cy - h / 2
-	if T.Blur() and R.UI then R.UI.BlurRect(x, y, w, h, 3) end
-	SK.Box(x, y, w, h, T.Col("bg"), T.Radius())
+	local r = T.Radius()
+	SK.Panel(x, y, w, h, T.Col("bg"), r)
 	local a = pulse and (180 + 75 * math.abs(math.sin(CurTime() * 3))) or 255
 	col.r, col.g, col.b, col.a = accent.r, accent.g, accent.b, a
-	SK.Box(x, y + h - S(4), w, S(4), col, 0)
+	if T.Glass() then
+		-- inset so the bar stays inside the round corners
+		SK.Box(x + r, y + h - S(5), w - r * 2, S(3), col, 0)
+	else
+		SK.Box(x, y + h - S(4), w, S(4), col, 0)
+	end
 	SK.Text(title, ft, cx, y + S(10), col, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
 	if sub then SK.Text(sub, fs, cx, y + S(14) + th, col_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP) end
 end
