@@ -1,6 +1,7 @@
 -- RMH TTT - "Admin" page: server settings (round, karma, credits, roles, gameplay, weapon tuning) and round
 -- actions, for players allowed to configure the server (superadmin, or the RMHTTT.Configure CAMI privilege).
--- Shown as an admin-only page in the RMH menu (!rmh) and as its own "Admin" tab in TTT's F1 window.
+-- Shown as an admin-only page in the F1 window's side menu (also opened by !rmh); with TTT's own F1 window
+-- (rmh_ui_classic_help 1) as its own "Admin" tab there.
 -- The list of settings and their current values come from the server (sh_admin.lua).
 
 if not CLIENT then return end
@@ -209,14 +210,18 @@ Register()
 hook.Add("Initialize", "RMH_AdminPage", Register)
 
 -- its own tab in TTT's F1 window
+-- only for TTT's own window (rmh_ui_classic_help 1): the RMH F1 window lists the Admin page in its side menu
 hook.Add("TTTSettingsTabs", "RMH_AdminTab", function(dtabs)
+	if dtabs.rmh_unified then return end
 	if not CanUse() or not (R.Controls and R.Controls.Header and R.Theme and R.Theme.S) then return end
 	local ok, err = pcall(function()
 		local holder = vgui.Create("DPanel", dtabs)
 		holder:SetPaintBackground(false)
 		holder:StretchToParent(0, 0, dtabs:GetPadding() * 2, 0)
-		holder.Paint = function() end
-		holder.rmh_native = true -- RMH: already themed, the F1 window's Themify pass leaves it alone
+		-- a solid backing: the RMH colours are made for a dark window, TTT's grey one made them hard to read
+		holder.Paint = function(_, w, h) R.Controls.Box(0, 0, w, h, R.Theme.Col("solid_bg"), R.Theme.Radius()) end
+		holder:DockPadding(6, 6, 6, 6)
+		holder.rmh_native = true
 		A.BuildPage(holder)
 		dtabs:AddSheet("Admin", holder, "icon16/shield.png", false, false, "Server settings and round actions (admins only)")
 	end)

@@ -238,15 +238,41 @@ function SP.DrawWidget(cx, cy, stamina, sprinting, exhausted, opts)
 		return
 	end
 
+	-- RMH theme: drawn like the bars of the RMH HUD. The label sits on a panel; without the label there is
+	-- only the bar itself (track + fill in one shape, no panel around it, no extra accent line).
+	if T then
+		local pad = math.Round(6 * scale)
+		local radius = math.min(T.Radius(), math.floor(h / 2))
+		local bx, by, bw, bh
+		if opts.label ~= false then
+			draw.RoundedBox(radius, x, y, w, h, bg)
+			local labelH = math.Round(14 * scale)
+			draw.SimpleText(exhausted and "EXHAUSTED" or (sprinting and "SPRINTING" or "STAMINA"),
+				Font("label", scale), x + pad + 2, y + pad - 2, C("lbl", txt.r, txt.g, txt.b, 220 * a), TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+			bx, by, bw, bh = x + pad, y + pad + labelH, w - pad * 2, h - pad * 2 - labelH
+		else
+			bh = math.Round(24 * scale)
+			bx, by, bw = x, math.Round(cy - bh / 2), w
+		end
+		local br = math.min(T.Radius(), math.floor(bh / 2))
+		local tr = opts.label ~= false and T.Col("panel") or T.Col("bg")
+		draw.RoundedBox(br, bx, by, bw, bh, C("dark", tr.r, tr.g, tr.b, (tr.a or 255) * a))
+		if frac > 0 then
+			draw.RoundedBox(br, bx, by, math.max(math.min(bw, br * 2), math.floor(bw * frac)), bh, col)
+		end
+		if opts.text ~= false then
+			local font = Font("value", scale * math.min(1, bh / (22 * scale)))
+			local s = Num(stamina)
+			draw.SimpleText(s, font, bx + bw - 6 + 1, by + bh / 2 + 1, C("shadow", 0, 0, 0, 160 * a), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+			draw.SimpleText(s, font, bx + bw - 6, by + bh / 2, C("white", 255, 255, 255, alpha), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+		end
+		return
+	end
+
 	-- Classic: dark rounded panel like the TTT HUD with a filled bar.
 	local pad = math.Round(6 * scale)
-	local radius = T and math.min(T.Radius(), math.floor(h / 2)) or 8
+	local radius = 8
 	draw.RoundedBox(radius, x, y, w, h, bg)
-	if T then
-		-- accent line like the other RMH panels
-		surface.SetDrawColor(base.r, base.g, base.b, 255 * a)
-		surface.DrawRect(x + radius, y + h - math.max(1, math.Round(2 * scale)), w - radius * 2, math.max(1, math.Round(2 * scale)))
-	end
 
 	local labelH = 0
 	if opts.label ~= false then
@@ -257,7 +283,7 @@ function SP.DrawWidget(cx, cy, stamina, sprinting, exhausted, opts)
 
 	local bx, by = x + pad, y + pad + labelH
 	local bw, bh = w - pad * 2, h - pad * 2 - labelH
-	local br = T and math.min(radius, math.floor(bh / 2)) or 6
+	local br = 6
 	draw.RoundedBox(br, bx, by, bw, bh, C("dark", col.r * 0.3, col.g * 0.3, col.b * 0.3, alpha))
 	if frac > 0 then
 		draw.RoundedBox(br, bx, by, math.max(12, bw * frac), bh, col)

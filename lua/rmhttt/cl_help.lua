@@ -1,11 +1,14 @@
--- RMH TTT - the F1 "Help and Settings" window in the RMH style (same frame, tabs and controls as the shop and
--- the round report). It replaces HELPSCRN:Show from TTT's cl_help.lua and keeps everything that relies on it:
---   * the same convars on the Tutorial and Settings tabs (with TTT's translated labels and tooltips)
---   * hook.Call("TTTSettingsTabs", GAMEMODE, dtabs), so the RMH, Admin, RMH Sprint and Randomat tabs still appear
+-- RMH TTT - the F1 "Help and Settings" window in the RMH style. This is the one RMH menu: a side menu with
+-- TTT's Tutorial and Settings, every RMH settings page (Interface, Shop, Sound, Sprint, Credits, and the admin
+-- pages for admins) and the tabs other addons add. !rmh, rmh_menu and !sprint open this same window.
+-- It replaces HELPSCRN:Show and the ttt_helpscreen command from TTT's cl_help.lua and keeps what relies on them:
+--   * the same convars on the Tutorial and Settings pages (with TTT's translated labels and tooltips)
+--   * hook.Call("TTTSettingsTabs", GAMEMODE, dtabs) with a real (RMHSheet) DPropertySheet whose tab strip is
+--     hidden: tabs other addons add (Randomat...) are listed in the side menu under "Addons"
 --   * the Settings tab is found by its translated name and keeps :AddItem(panel) (Grenade Trajectories uses it)
 -- Tabs other addons build out of plain Derma are restyled with RMHTTT.Controls.Themify.
--- F1 opens it and F1 again closes it. rmh_ui_classic_help 1 brings back TTT's own window. If building the
--- RMH window fails for any reason, TTT's own window opens instead.
+-- F1 opens it and F1 again closes it; it reopens at the page you had open. rmh_ui_classic_help 1 brings back
+-- TTT's own window for F1. If building the RMH window fails for any reason, TTT's own window opens instead.
 
 if not CLIENT then return end
 
@@ -257,34 +260,169 @@ local function BuildSettings(parent)
 end
 
 ---------------------------------------------------------------------------
--- the window
+-- the window: a side menu (like the RMH settings) with every page in one place
 ---------------------------------------------------------------------------
-function H.Open()
-	if IsValid(H.Frame) then H.Frame:Remove() end
-	local C = R.Controls
+local function CanSee(page)
+	if R.Menu and R.Menu.CanSee then return R.Menu.CanSee(page) end
+	return not page.admin
+end
+
+local function SizeKey()
+	local f = GetConVar("rmh_ui_font")
+	return tostring(R.Theme.Scale()) .. "|" .. (f and f:GetString() or "")
+end
+
+-- pageid: a settings page id (interface, shop, sprint...), "tutorial", "settings" or a tab name.
+-- arg is handed to the page's build function (the Sprint page opens that sub tab).
+function H.Open(pageid, arg)
+	if IsValid(H.Frame) then
+		if pageid and arg == nil and H.Frame.SelectPage and H.Frame:SelectPage(pageid) then
+			H.Frame:MakePopup()
+			return H.Frame
+		end
+		H.Frame:Remove()
+	end
+	local C, T = R.Controls, R.Theme
+	if R.Menu and R.Menu.RegisterBuiltins then R.Menu.RegisterBuiltins() end
 
 	local frame = vgui.Create("RMHFrame")
 	H.Frame = frame
 	frame:SetTitle(L("help_title", "Help and Settings"))
-	frame:SetSubtitle("Trouble in Terrorist Town  -  press F1 again to close")
-	frame:SetIcon("icon16/help.png")
+	frame:SetSubtitle("RMH Trouble in Terrorist Town  -  F1 opens and closes this window, !rmh opens it too")
+	frame:SetIcon("icon16/cog.png")
 	frame:SetSizable(true)
-	frame:SetMinSize(640, 460)
-	frame:SetRemember("help", math.min(ScrW(), S(960)), math.min(ScrH(), S(680)))
+	frame:SetMinSize(720, 480)
+	frame:SetRemember("help", math.min(ScrW(), S(1000)), math.min(ScrH(), S(700)))
 
+	-- side menu
+	local nav = vgui.Create("RMHScroll", frame)
+	nav:Dock(LEFT)
+	nav:DockMargin(0, 0, S(10), 0)
+	nav:SetWide(S(190))
+	nav.Paint = function(_, w, h) C.Box(0, 0, w, h, T.Col("bg2"), T.Radius()) end
+	nav:GetCanvas():DockPadding(S(6), S(6), S(6), S(6))
+
+	local function Section(text)
+		local p = vgui.Create("Panel")
+		nav:AddItem(p)
+		p:Dock(TOP)
+		p:DockMargin(S(4), #nav:GetCanvas():GetChildren() > 1 and S(8) or 0, 0, S(2))
+		p:SetTall(S(20))
+		p.Paint = function(_, w, h)
+			draw.SimpleText(string.upper(text), F(12, 700), 0, h / 2, T.Col("dim"), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		end
+	end
+
+	-- pages live in a DPropertySheet with its tab strip hidden, so TTTSettingsTabs addons can still add
+	-- tabs (they show up in the side menu) and find the Settings tab by name
 	local sheet = vgui.Create("RMHSheet", frame)
 	sheet:Dock(FILL)
+	sheet:SetTabsHidden(true)
+	sheet.rmh_unified = true -- RMH's own TTTSettingsTabs hooks skip it: their pages are in the side menu
 	frame.Sheet = sheet
 
-	local tut = BuildTutorial(sheet)
-	sheet:AddSheet(L("help_tut", "Tutorial"), tut, "icon16/book_open.png", false, false, L("help_tut_tip", "How TTT works"))
+	local items = {}
+	local section -- the section new tabs are listed under; nil = another addon's tab
+	local addons_listed = false
 
+	local function SyncNav(tab)
+		for _, it in ipairs(items) do
+			local on = it.sheet.Tab == tab
+			if IsValid(it.button) then it.button:SetSelected(on) end
+			if on then
+				H.lastpage = it.id
+				if it.build and not it.built then
+					it.built = true
+					local holder = it.sheet.Panel
+					local ok, err = pcall(it.build, holder, it.arg)
+					if not ok then
+						ErrorNoHalt("[RMH] settings page '" .. tostring(it.id) .. "' failed: " .. tostring(err) .. "\n")
+						holder:Clear()
+						local l = vgui.Create("DLabel", holder)
+						l:Dock(FILL)
+						l:SetContentAlignment(5)
+						l:SetWrap(true)
+						l:SetText("This page could not be built:\n" .. tostring(err))
+						l:SetTextColor(T.Bad)
+					end
+					holder:InvalidateLayout()
+				end
+			end
+		end
+	end
+
+	local function Select(it)
+		sheet:SetActiveTab(it.sheet.Tab)
+		SyncNav(it.sheet.Tab)
+		sheet:InvalidateLayout()
+	end
+
+	sheet.OnActiveTabChanged = function(_, _, new) SyncNav(new) end
+	sheet.OnSheetAdded = function(_, sh)
+		if not section and not addons_listed then
+			addons_listed = true
+			Section("Addons")
+		end
+		local it = {sheet = sh, id = sh.rmh_id or sh.Name}
+		local b = vgui.Create("RMHButton")
+		nav:AddItem(b)
+		b:Dock(TOP)
+		b:DockMargin(0, 0, 0, S(4))
+		b:SetStyle("tab")
+		b:SetTall(S(34))
+		b:SetContentAlignment(4)
+		b:SetText(tostring(sh.Label or sh.Name or "?"))
+		if sh.Icon then b:SetIcon(sh.Icon) end
+		if sh.Tip and sh.Tip ~= "" then b:SetTooltip(sh.Tip) end
+		b.DoClick = function() Select(it) surface.PlaySound("ui/buttonclick.wav") end
+		it.button = b
+		items[#items + 1] = it
+		sh.rmh_item = it
+	end
+
+	local function AddPage(id, label, pnl, icon, tip)
+		local sh = sheet:AddSheet(label, pnl, icon, false, false, tip)
+		if sh then
+			sh.rmh_id = id
+			if sh.rmh_item then sh.rmh_item.id = id end
+		end
+		return sh
+	end
+
+	-- Trouble in Terrorist Town
+	section = "ttt"
+	Section("Trouble in Terrorist Town")
+	local tut = BuildTutorial(sheet)
+	AddPage("tutorial", L("help_tut", "Tutorial"), tut, "icon16/book_open.png", L("help_tut_tip", "How TTT works"))
 	local settings = BuildSettings(sheet)
 	-- named exactly like TTT does it: addons look the Settings tab up by LANG.GetTranslation("help_settings")
 	local setname = LANG and LANG.GetTranslation and LANG.GetTranslation("help_settings") or L("help_settings", "Settings")
-	sheet:AddSheet(setname, settings, "icon16/wrench.png", false, false, L("help_settings_tip", "Client-side settings"))
+	AddPage("settings", setname, settings, "icon16/wrench.png", L("help_settings_tip", "Client-side settings"))
 
-	-- other addons' tabs (RMH, Admin, RMH Sprint, Randomat, ...) and their additions to the Settings tab
+	-- RMH pages (built when first opened)
+	local pages, adminpages = {}, {}
+	for _, page in ipairs(R.Settings and R.Settings.Sorted() or {}) do
+		if isfunction(page.build) and CanSee(page) then
+			if page.admin then adminpages[#adminpages + 1] = page else pages[#pages + 1] = page end
+		end
+	end
+	local function AddRMH(page)
+		local holder = vgui.Create("Panel", sheet)
+		holder.rmh_native = true
+		local sh = AddPage(page.id, tostring(page.title or page.id), holder, page.icon, page.title)
+		if sh and sh.rmh_item then
+			sh.rmh_item.build = page.build
+			if page.id == pageid then sh.rmh_item.arg = arg end
+		end
+	end
+	section = "rmh"
+	if #pages > 0 then Section("RMH") end
+	for _, page in ipairs(pages) do AddRMH(page) end
+	if #adminpages > 0 then Section("Server") end
+	for _, page in ipairs(adminpages) do AddRMH(page) end
+	section = nil
+
+	-- other addons' tabs (Randomat, ...) and their additions to the Settings tab
 	local before = {}
 	for _, item in ipairs(sheet:GetItems()) do before[item.Panel] = true end
 	local ok, err = xpcall(function() hook.Call("TTTSettingsTabs", GAMEMODE, sheet) end, debug.traceback)
@@ -293,6 +431,21 @@ function H.Open()
 		if not before[item.Panel] then C.Themify(item.Panel) end
 	end
 	C.Themify(settings)
+
+	function frame:SelectPage(id)
+		local low = string.lower(tostring(id))
+		for _, it in ipairs(items) do
+			if it.id == id or string.lower(tostring(it.sheet.Name)) == low then
+				Select(it)
+				return true
+			end
+		end
+		return false
+	end
+
+	if not (pageid and frame:SelectPage(pageid)) then
+		if not (H.lastpage and frame:SelectPage(H.lastpage)) and items[1] then Select(items[1]) end
+	end
 
 	-- addons sometimes add controls to their tab after a delay (or when it is first shown): restyle new ones
 	frame.Think = function(s)
@@ -305,6 +458,19 @@ function H.Open()
 		if IsValid(page) and page ~= tut then C.Themify(page) end
 	end
 
+	-- pages take their sizes when they are built: reopen on a scale or font change
+	local key = SizeKey()
+	hook.Add("RMHTTT_ThemeChanged", frame, function()
+		if SizeKey() == key then return end
+		key = SizeKey()
+		timer.Simple(0, function()
+			if not IsValid(frame) or H.Frame ~= frame then return end
+			local cur = H.lastpage
+			frame:Remove()
+			H.Open(cur)
+		end)
+	end)
+
 	-- F1 (gm_showhelp) toggles the window closed again
 	frame.OnKeyCodePressed = function(s, code)
 		if input.LookupKeyBinding(code) == "gm_showhelp" then s:Close() end
@@ -315,29 +481,54 @@ function H.Open()
 end
 
 ---------------------------------------------------------------------------
--- hook into TTT
+-- hook into TTT: HELPSCRN:Show and the ttt_helpscreen command (F1 runs it) both open the RMH window
 ---------------------------------------------------------------------------
-local function Install()
-	if not HELPSCRN or HELPSCRN.RMH_Installed then return end
-	HELPSCRN.RMH_Installed = true
-	local classic = HELPSCRN.Show
-	HELPSCRN.RMH_ClassicShow = classic
+local classic_cmd
+local in_classic = false
+local function ShowClassic()
+	if in_classic then return end
+	in_classic = true
+	local ok, err = pcall(function()
+		if HELPSCRN and HELPSCRN.RMH_ClassicShow then
+			HELPSCRN.RMH_ClassicShow(HELPSCRN)
+		elseif classic_cmd then
+			classic_cmd(LocalPlayer(), "ttt_helpscreen", {}, "")
+		end
+	end)
+	in_classic = false
+	if not ok then ErrorNoHalt("[RMH TTT] TTT's F1 window failed: " .. tostring(err) .. "\n") end
+end
 
-	HELPSCRN.Show = function(self, ...)
-		if IsValid(H.Frame) then
-			H.Frame:Close() -- F1 while open closes it
-			return
-		end
-		if cv_classic:GetBool() or not Ready() then return classic(self, ...) end
-		local ok, err = pcall(H.Open)
-		if not ok then
-			ErrorNoHalt("[RMH TTT] F1 window failed, using TTT's own: " .. tostring(err) .. "\n")
-			if IsValid(H.Frame) then H.Frame:Remove() end
-			return classic(self, ...)
-		end
+function H.Toggle()
+	if IsValid(H.Frame) then
+		H.Frame:Close() -- F1 while open closes it
+		return
 	end
+	if cv_classic:GetBool() or not Ready() then return ShowClassic() end
+	local ok, err = pcall(H.Open)
+	if not ok then
+		ErrorNoHalt("[RMH TTT] F1 window failed, using TTT's own: " .. tostring(err) .. "\n")
+		if IsValid(H.Frame) then H.Frame:Remove() end
+		ShowClassic()
+	end
+end
+
+local function HelpCommand() H.Toggle() end
+
+local function Install()
+	if HELPSCRN and not HELPSCRN.RMH_Installed then
+		HELPSCRN.RMH_Installed = true
+		HELPSCRN.RMH_ClassicShow = HELPSCRN.Show
+		HELPSCRN.Show = function() H.Toggle() end
+	end
+	-- the gamemode's command may not go through the global HELPSCRN (forks keep it local): take it over
+	local cmds = concommand.GetTable and concommand.GetTable()
+	local cur = istable(cmds) and cmds["ttt_helpscreen"]
+	if cur and cur ~= HelpCommand then classic_cmd = cur end
+	if cur ~= HelpCommand then concommand.Add("ttt_helpscreen", HelpCommand) end
 end
 
 hook.Add("PostGamemodeLoaded", "RMH_HelpScreen", Install)
 hook.Add("Initialize", "RMH_HelpScreen", Install)
+hook.Add("InitPostEntity", "RMH_HelpScreen", Install)
 Install()

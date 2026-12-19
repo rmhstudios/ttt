@@ -1,5 +1,7 @@
--- RMH TTT - settings menu.
--- Open with:  rmh_menu [page id]   |   !rmh or /rmh in chat   |   the "RMH" tab of TTT's F1 settings window.
+-- RMH TTT - settings pages.
+-- They are shown in the F1 window (cl_help.lua), which is the RMH menu. Open it at a page with:
+--   F1   |   rmh_menu [page id]   |   !rmh or /rmh in chat
+-- With TTT's own F1 window (rmh_ui_classic_help 1) the pages are also on its "RMH" tab.
 --
 -- Pages come from RMHTTT.Settings (cl_theme.lua):
 --   RMHTTT.Settings.Register(id, {title = "...", icon = "icon16/x.png", order = 10, admin = false,
@@ -275,7 +277,7 @@ local function BuildInterface(parent)
 			follow:SetChecked(true)
 		end, style = "danger", icon = "icon16/arrow_undo.png"},
 	})
-	R.Controls.Help(canvas, "Open this menu any time with !rmh or /rmh in chat, the rmh_menu console command, or the RMH tab in the F1 settings window. Hold Shift and scroll over a slider for fine steps.")
+	R.Controls.Help(canvas, "These settings are in the F1 window. !rmh or /rmh in chat and the rmh_menu console command open it here. Hold Shift and scroll over a slider for fine steps.")
 	return canvas
 end
 
@@ -420,6 +422,7 @@ local function CanSee(page)
 	local lp = LocalPlayer()
 	return IsValid(lp) and R.CanConfigure and R.CanConfigure(lp) or false
 end
+Menu.CanSee = CanSee
 
 local function BuildBody(parent, startpage, navw)
 	RegisterBuiltins()
@@ -522,25 +525,19 @@ end
 Menu.BuildBody = BuildBody
 
 ---------------------------------------------------------------------------
--- window
+-- open: the F1 window at a page (the pages are its side menu)
 ---------------------------------------------------------------------------
-function Menu.Open(page)
-	if not Ready() then
+function Menu.Open(page, arg)
+	if not Ready() or not (R.Help and R.Help.Open) then
 		chat.AddText(Color(255, 120, 120), "[RMH] ", color_white, "The RMH interface is not loaded yet.")
 		return
 	end
-	if IsValid(Menu.Frame) then Menu.Frame:Remove() end
-
-	local frame = vgui.Create("RMHFrame")
+	local ok, frame = pcall(R.Help.Open, page or "interface", arg)
+	if not ok then
+		ErrorNoHalt("[RMH] menu failed: " .. tostring(frame) .. "\n")
+		return
+	end
 	Menu.Frame = frame
-	frame:SetTitle("RMH Settings")
-	frame:SetSubtitle("Personal interface settings" .. ((IsValid(LocalPlayer()) and R.CanConfigure and R.CanConfigure(LocalPlayer())) and " and server options" or ""))
-	frame:SetIcon("icon16/cog.png")
-	frame:SetSizable(true)
-	frame:SetMinSize(640, 440)
-	frame:SetRemember("rmhmenu", math.min(ScrW(), S(940)), math.min(ScrH(), S(660)))
-	BuildBody(frame, page)
-	frame:MakePopup()
 	return frame
 end
 
@@ -567,20 +564,23 @@ end)
 ---------------------------------------------------------------------------
 -- TTT F1 settings tab
 ---------------------------------------------------------------------------
+-- only for TTT's own window (rmh_ui_classic_help 1): the RMH F1 window lists the pages in its side menu
 hook.Add("TTTSettingsTabs", "RMH_SettingsTab", function(dtabs)
-	if not Ready() then return end
+	if not Ready() or dtabs.rmh_unified then return end
 	local ok, err = pcall(function()
 		local holder = vgui.Create("DPanel", dtabs)
 		holder:SetPaintBackground(false)
 		holder:StretchToParent(0, 0, dtabs:GetPadding() * 2, 0)
-		holder.Paint = function() end
-		holder.rmh_native = true -- RMH: already themed, the F1 window's Themify pass leaves it alone
+		-- a solid backing: the RMH colours are made for a dark window, TTT's grey one made them hard to read
+		holder.Paint = function(_, w, h) R.Controls.Box(0, 0, w, h, R.Theme.Col("solid_bg"), R.Theme.Radius()) end
+		holder:DockPadding(6, 6, 6, 6)
+		holder.rmh_native = true
 
 		local top = vgui.Create("RMHButton", holder)
 		top:Dock(TOP)
 		top:DockMargin(0, 0, 0, 6)
 		top:SetStyle("primary")
-		top:SetText("Open the full RMH settings window  (or type !rmh in chat)")
+		top:SetText("Open the RMH window  (or type !rmh in chat)")
 		top.DoClick = function()
 			-- close TTT's help window (the top-level panel holding the tabs), then open ours
 			local p = dtabs
@@ -594,7 +594,7 @@ hook.Add("TTTSettingsTabs", "RMH_SettingsTab", function(dtabs)
 
 		local inner = vgui.Create("Panel", holder)
 		inner:Dock(FILL)
-		BuildBody(inner, nil, 130)
+		BuildBody(inner, nil, 150)
 
 		dtabs:AddSheet("RMH", holder, "icon16/palette.png", false, false, "RMH interface settings")
 	end)
