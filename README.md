@@ -5,7 +5,7 @@
 
 One Workshop addon that replaces almost everything in the "TTT Mods" collection: Town of Terror roles, about 55 shop weapons and items, Randomat, MapVote, Death Panel, HUD and quality-of-life addons. Every bug we found is fixed, there are 14 new roles, the whole interface has a new look you can customise, and balance is closer to modern TTT servers.
 
-Maps and gun packs are **not** included, so you can keep adding your own to each server.
+Maps and gun packs are **not** included, so you can keep adding your own to each server. The one exception is **TTT M9K Weapons**, which is bundled with player-model arms (see below).
 
 ---
 
@@ -189,7 +189,7 @@ Unzip `rmh_ttt.zip` into `garrysmod/addons/`, so that you end up with `garrysmod
 
 ## Workshop collection changes
 
-### Keep in your server collection (38 items)
+### Keep in your server collection (34 items)
 
 Maps, gun packs and model packs. RMH TTT does not include these.
 
@@ -220,13 +220,9 @@ Maps, gun packs and model packs. RMH TTT does not include these.
 - `2040439222` ttt_terrortown_smaller
 - `2217754806` ttt_tokyodistrict
 
-**Gun packs (12)**
+**Gun packs (8)**
 
 - `609125395` TTT A-3000 Pistol
-- `253647726` TTT M9K Assault Rifles
-- `254364811` TTT M9K Heavy Weapons
-- `257522321` TTT M9K Small Arms
-- `716631815` TTT M9K Weapons
 - `166184041` TTT Weapon - Heckler & Koch XM8
 - `194965598` TTT Weapon Collection
 - `243597513` [Gamemode: TTT] Mini Uzi
@@ -240,7 +236,7 @@ Maps, gun packs and model packs. RMH TTT does not include these.
 - `875909371` CSGO HQ c_arms V3
 - `1290527288` Fortnite - Player Structures
 
-### Remove from your server collection (93 items)
+### Remove from your server collection (97 items)
 
 RMH TTT contains these. Players still download their models and sounds automatically, because RMH TTT tells the server to send the original Workshop items (`rmh_workshop_downloads 1`), so you don't need them in the collection.
 
@@ -338,6 +334,13 @@ RMH TTT contains these. Players still download their models and sounds automatic
 - `654767702` ttt_Taser (For Traitors)
 - `1786804187` Viewmodel Stains
 
+**TTT M9K guns (4).** RMH TTT now contains all of these guns. Keeping them would load a second copy of the same classes with different numbers.
+
+- `716631815` TTT M9K Weapons
+- `253647726` TTT M9K Assault Rifles
+- `254364811` TTT M9K Heavy Weapons
+- `257522321` TTT M9K Small Arms
+
 ### Replaced or duplicates, also remove (6 items)
 
 - `173955637` TTT Cannibalism — TTT Cannibalism - duplicate of the fixed-icon version
@@ -434,6 +437,7 @@ With 8 players that works out to about 3–4 special roles per round, and plain 
 | `rmh_katana_dash_cooldown` | 6 | Seconds for the katana's right-click dash to recharge (a bar under the crosshair shows it) |
 | `rmh_katana_dash_distance` | 380 | How far the dash goes; 0 turns the dash off |
 | `rmh_katana_dash_damage` | 25 | Damage the dash does to each player it passes through |
+| `rmh_m9k_traitor_shop` | 1 | M9K guns that were traitor items in the TTT M9K packs stay in the traitor shop (0 = on the floor; map change) |
 | `rmh_rpg_spare_rockets` | 1 | Rockets the RPG comes with. They start in reserve with the tube empty, so you reload before the first shot. The default of 1 means the RPG has exactly one rocket (it had 3). |
 | `rmh_stungun_paralyze` / `rmh_stungun_mute` | 6 / 8 | Taser paralysis / mute seconds (was 10 / 12) |
 | `rmh_superdiscomb_force` | 650 | Super Discombobulator push (was 3000) |
@@ -482,6 +486,8 @@ The **Admin** page of the F1 menu has round actions (restart round, start a map 
 **Gun damage scale:** `rmh_gun_damage_scale` multiplies bullet damage to players. It is 1 (off) by default; 0.8 makes guns take about 25 % longer to kill. The AWP, which now kills with any hit, and other one-shot guns are never scaled. The H.U.G.E-249 does 10 damage per bullet (was 7).
 
 **Gun balance:** the floor guns from the gun packs (M9K, TTT Weapon Collection, Mini Uzi, R8, BAR, Tommy Gun) are balanced against vanilla TTT, whose guns are themselves Counter-Strike: Source guns scaled for TTT. Each gun uses the CS:S damage of its nearest CS:S counterpart, and a fire rate that keeps it in its class (pistols kill in 4 shots, assault rifles in 5 at 120–150 DPS, and so on). BALANCE.md lists every gun. Classic Weapons Remade (Lykrast's TTT pack) and the vanilla guns are unchanged. `rmh_balance_guns 0` turns this off.
+
+**M9K guns (TTT M9K Weapons, bundled):** all 83 guns of TTT M9K Weapons plus the G36, S&W Model 500 and Minigun from the TTT M9K packs, with their models, textures and sounds. In first person they show the **arms of the playermodel you are wearing** (the player-hands models from "Support C_hands for M9K"), not the old CS:S arms, with the iron sights lined up for those models. Every gun is balanced into its class (BALANCE.md). The guns that were traitor shop items in the TTT M9K packs stay in the traitor shop: AW-50, Barrett M82, Intervention, Ares Shrike, Jackhammer, USAS-12, Minigun and the silenced HK416, AS VAL, Honey Badger, KAC PDW, MP5SD, MP9 and Winchester 1873. `rmh_m9k_traitor_shop 0` puts them on the floor instead, as TTT M9K Weapons does (except the Minigun). Remove the four TTT M9K items from your collection (list below).
 
 **Map packs in the map vote:** every map in a Workshop addon tagged "map" (the server's collection) can come up in the vote, whatever its prefix. "TTT Map Pack 1/2/3" hold `cs_`, `de_` and `xmas_` maps that the `ttt_` prefix filter used to hide. Set `"IncludeWorkshopMaps": false` in `data/mapvote/config.txt` to go back to prefixes only.
 
@@ -611,10 +617,12 @@ Randomat 2.0 was written for Custom Roles. RMH TTT adds a compatibility layer, s
 
 ## Credits
 
-RMH TTT is built from 93 Workshop addons by 54 authors. The original code, models, materials and sounds belong to them; RMH TTT adds the fixes, balance changes, 14 new roles and the new interface.
+RMH TTT is built from 101 Workshop addons by 57 authors. The original code, models, materials and sounds belong to them; RMH TTT adds the fixes, balance changes, 14 new roles and the new interface.
 - In game: `!rmh` → **Credits** lists every addon and author, with buttons that open the Workshop page and the author's profile.
 - On the Workshop: `rmh_ttt_workshop_description.txt` lists them all.
 - Keep the item **Unlisted**. If an author asks you to take their work out, tell me and I'll remove it from the pack.
+
+The M9K guns are Bob's M9K packs as ported to TTT by BocciardoLight (TTT M9K Weapons) and Snugzz (TTT M9K Assault Rifles / Heavy Weapons / Small Arms). Their player-model arms come from Риджи's "Support C_hands for M9K".
 
 The 14 role icons and RMH Sprint are original work.
 
@@ -635,5 +643,6 @@ The UI also passed offline mock tests. Things that need a real player to check:
 - How the new HUD, shop, scoreboard, round report, map vote and death panel look and feel.
 - That the role icons render.
 - Footprint direction, Impostor fog on different maps, and knife and tablet prediction.
+- The M9K guns' first-person arms and iron sights. On the server every one of the 86 guns loads its arms model, sounds and icon, fires and reloads without errors.
 
 If something looks wrong, the old interface is one command away: `tot_setskin default` (or `!rmh` → Skins).

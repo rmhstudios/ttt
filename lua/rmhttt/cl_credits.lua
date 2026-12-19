@@ -100,6 +100,14 @@ R.Credits = {
 	{id = "1517464837", title = "ttt_cigarette", author = "marlboro", sid = "76561198079095683"},
 	{id = "654767702", title = "ttt_Taser (For Traitors)", author = "darthmorf", sid = "76561198090804596"},
 	{id = "1786804187", title = "Viewmodel Stains", author = "Krede", sid = "76561198077944666"},
+	{id = "716631815", title = "TTT M9K Weapons", author = "BocciardoLight", sid = "76561198078338275"},
+	{id = "253647726", title = "TTT M9K Assault Rifles", author = "Snugzz", sid = "76561198098002947"},
+	{id = "254364811", title = "TTT M9K Heavy Weapons", author = "Snugzz", sid = "76561198098002947"},
+	{id = "257522321", title = "TTT M9K Small Arms", author = "Snugzz", sid = "76561198098002947"},
+	{id = "128089118", title = "M9K Assault Rifles", author = "Bob (INCONCEIVABLE!)", sid = "76561197975940404"},
+	{id = "128091208", title = "M9K Heavy Weapons", author = "Bob (INCONCEIVABLE!)", sid = "76561197975940404"},
+	{id = "128093075", title = "M9K Small Arms pack", author = "Bob (INCONCEIVABLE!)", sid = "76561197975940404"},
+	{id = "3451239016", title = "Support C_hands for M9K", author = "Риджи", sid = "76561198171547413"},
 }
 
 local WS = "https://steamcommunity.com/sharedfiles/filedetails/?id="

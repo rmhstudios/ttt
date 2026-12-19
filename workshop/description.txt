@@ -13,13 +13,13 @@ One addon that bundles our TTT server's mods: Town of Terror roles, about 55 tra
 [*][b]RMH Sprint[/b] replaces TTT Sprint.
 [/list]
 
-Maps and gun packs are not included.
+Maps and gun packs are not included, except TTT M9K Weapons (bundled, with player-model arms).
 
 [h2]Server owners[/h2]
 Add this item to your server's collection and remove the originals it replaces. Server owners can find details in the README that comes with the pack.
 
 [h2]Credits[/h2]
-RMH TTT is built from these 93 Workshop addons. Thank you to all of their authors. Workshop ids are in brackets; you can also open each page from [b]!rmh > Credits[/b] in game.
+RMH TTT is built from these 101 Workshop addons. Thank you to all of their authors. Workshop ids are in brackets; you can also open each page from [b]!rmh > Credits[/b] in game.
 [list]
 [*][Gamemode: TTT] Detective Portal Gun - RustyPrime (409155327)
 [*][Gamemode: TTT] Traitor Harpoon - RustyPrime (456189236)
@@ -114,6 +114,14 @@ RMH TTT is built from these 93 Workshop addons. Thank you to all of their author
 [*]ttt_cigarette - marlboro (1517464837)
 [*]ttt_Taser (For Traitors) - darthmorf (654767702)
 [*]Viewmodel Stains - Krede (1786804187)
+[*]TTT M9K Weapons - BocciardoLight (716631815)
+[*]TTT M9K Assault Rifles - Snugzz (253647726)
+[*]TTT M9K Heavy Weapons - Snugzz (254364811)
+[*]TTT M9K Small Arms - Snugzz (257522321)
+[*]M9K Assault Rifles - Bob (INCONCEIVABLE!) (128089118)
+[*]M9K Heavy Weapons - Bob (INCONCEIVABLE!) (128091208)
+[*]M9K Small Arms pack - Bob (INCONCEIVABLE!) (128093075)
+[*]Support C_hands for M9K - Риджи (3451239016)
 [/list]
 Garry's Mod and Trouble in Terrorist Town by Facepunch / Bad King Urgrain. The RMH role code, role icons and RMH Sprint are original work.
 
