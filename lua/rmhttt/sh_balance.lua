@@ -170,6 +170,12 @@ R.BalanceGuns = {
 	-- Sniper (bolt)
 	m9k_m24 = {Primary = {Damage = 50, Delay = 1.5, Cone = 0.005, Recoil = 7}, HeadshotMultiplier = 4},
 	m9k_m98b = {Primary = {Damage = 55, Delay = 1.6, Cone = 0.005, Recoil = 7}, HeadshotMultiplier = 4},
+	-- Thompson Contender G2: single shot, pistol slot, reload after every shot
+	m9k_contender = {Primary = {Damage = 50, Delay = 1.5, Cone = 0.005, Recoil = 7}, HeadshotMultiplier = 4},
+	-- Remington 7615P: TTT M9K Weapons gave this pump-action rifle 8 buckshot pellets; it fires rifle rounds (.357
+	-- ammo boxes) like the other scoped rifles now
+	m9k_remington7615p = {AmmoEnt = "item_ammo_357_ttt", HeadshotMultiplier = 3,
+		Primary = {Damage = 45, Delay = 1.1, Cone = 0.006, Recoil = 5, NumShots = 1, Ammo = "357", ClipMax = 20}},
 	-- Shotgun (pump)
 	m9k_m3 = {Primary = {Damage = 11, Delay = 0.85, Cone = 0.08, Recoil = 7, NumShots = 8}},
 	m9k_remington870 = {Primary = {Damage = 11, Delay = 0.85, Cone = 0.08, Recoil = 7, NumShots = 8}},
@@ -177,6 +183,9 @@ R.BalanceGuns = {
 	weapon_ttt_pump = {Primary = {Damage = 11, Delay = 0.85, Cone = 0.08, Recoil = 7, NumShots = 8}},
 	m9k_ithacam37 = {Primary = {Damage = 11, Delay = 0.8, Cone = 0.085, Recoil = 7, NumShots = 8}},
 	m9k_1897winchester = {Primary = {Damage = 11, Delay = 0.8, Cone = 0.085, Recoil = 7, NumShots = 8}},
+	m9k_1887winchester = {Primary = {Damage = 11, Delay = 0.8, Cone = 0.085, Recoil = 7, NumShots = 8}},
+	-- two barrels back to back, then a reload
+	m9k_dbarrel = {Primary = {Damage = 11, Delay = 0.35, Cone = 0.09, Recoil = 7, NumShots = 8}},
 	-- Shotgun (auto)
 	m9k_spas12 = {Primary = {Damage = 8, Delay = 0.5, Cone = 0.07, Recoil = 5, NumShots = 8}},
 	m9k_browningauto5 = {Primary = {Damage = 8, Delay = 0.5, Cone = 0.08, Recoil = 5, NumShots = 8}},
@@ -190,6 +199,17 @@ R.BalanceGuns = {
 	m9k_val = {Primary = {Damage = 20, Delay = 0.12, Cone = 0.02, Recoil = 1.4}},
 	m9k_honeybadger = {Primary = {Damage = 20, Delay = 0.12, Cone = 0.02, Recoil = 1.4}},
 	m9k_mp5sd = {Primary = {Damage = 15, Delay = 0.085, Cone = 0.025, Recoil = 1.1}, HeadshotMultiplier = 2},
+	m9k_kac_pdw = {Primary = {Damage = 16, Delay = 0.09, Cone = 0.022, Recoil = 1.2}, HeadshotMultiplier = 2},
+	m9k_mp9 = {Primary = {Damage = 13, Delay = 0.075, Cone = 0.026, Recoil = 1}, HeadshotMultiplier = 2},
+	-- lever action; keeps its own close-range headshot bonus (like the shotgun's)
+	m9k_winchester73 = {Primary = {Damage = 35, Delay = 0.55, Cone = 0.01, Recoil = 4}},
+	-- .50 / .408 snipers: 2 body shots or one headshot (the floor bolt rifles do 50-55 and need 2 as well)
+	m9k_aw50 = {Primary = {Damage = 70, Delay = 2, Cone = 0.004, Recoil = 7}, HeadshotMultiplier = 4},
+	m9k_barret_m82 = {Primary = {Damage = 70, Delay = 1.8, Cone = 0.004, Recoil = 7}, HeadshotMultiplier = 4},
+	m9k_intervention = {Primary = {Damage = 60, Delay = 1.5, Cone = 0.004, Recoil = 7}, HeadshotMultiplier = 4},
+	m9k_ares_shrike = {Primary = {Damage = 11, Delay = 0.07, Cone = 0.09, Recoil = 1.9}, HeadshotMultiplier = 2.2},
+	m9k_jackhammer = {Primary = {Damage = 9, Delay = 0.4, Cone = 0.08, Recoil = 5, NumShots = 8}},
+	m9k_usas = {Primary = {Damage = 9, Delay = 0.4, Cone = 0.08, Recoil = 5, NumShots = 8}},
 	weapon_ttt_ak47 = {Primary = {Damage = 22, Delay = 0.13, Cone = 0.022, Recoil = 1.8}},
 	weapon_ttt_tmp_s = {Primary = {Damage = 13, Delay = 0.075, Cone = 0.025, Recoil = 1}, HeadshotMultiplier = 2},
 	-- Shop (detective)
