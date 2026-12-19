@@ -447,6 +447,8 @@ With 8 players that works out to about 3–4 special roles per round, and plain 
 
 The **Admin** page of the F1 menu has round actions (restart round, start a map vote, reload the map) and the main server settings with their current values: round times, karma, starting credits, role distribution, each role's on/off, chance and player minimum, gameplay switches, Randomat and weapon tuning. It is only shown to admins, and the server re-checks permission for every change.
 
+**Scoreboard buttons:** under the player list are Help & Settings and Shop (shown only when you can buy right now), plus Show map vote on the right while a map vote is running. Click to use them while holding Tab, the same way you click players.
+
 **After the round ends** players can hurt and kill each other until the next round starts (`rmh_postround_dm`, on by default, also on the Admin page). Karma isn't affected.
 
 **Gun damage scale:** `rmh_gun_damage_scale` multiplies bullet damage to players. It is 1 (off) by default; 0.8 makes guns take about 25 % longer to kill. The AWP, which now kills with any hit, and other one-shot guns are never scaled. The H.U.G.E-249 does 10 damage per bullet (was 7).
