@@ -19,6 +19,11 @@ local cv_guns = R.CVar("rmh_balance_guns", 1, "Also balance the floor guns of th
 --   * one-off power items and multi-target crowd control are limited to one purchase per round
 --   * numbers that live inside weapon/entity code are rmh_* convars (see the weapon files), not fields here
 R.Balance = {
+	-- AWP: one bullet that kills wherever it hits (limb x0.55, body armour -30 % and a low-karma damage factor
+	-- all left 125 short of 100), as Stig's shop text already promised ("1-shot-kill, only has 1 ammo").
+	-- Was 125 dmg x 2 shots. One guaranteed kill = 1 credit. Also covers TTT Weapon Collection's AWP (same class).
+	weapon_ttt_awp = {Primary = {Damage = 1000, ClipSize = 1, DefaultClip = 1},
+		EquipMenuData = {desc = "AWP sniper rifle.\n\nOne shot, and it kills wherever it hits\n(arms, legs and through body armour).\n\nOnly has 1 bullet."}},
 	-- "It's High Noon": locks on to everyone in view (+66 dmg/s each, up to 6 targets) after a global warning
 	weapon_ttt_peacekeeper = {credits = 2},
 	-- one 1000-dmg shot + 10 s slow motion. RMH: back to 1 credit - a single kill, like the 1-credit AWP/knife
@@ -268,6 +273,36 @@ end
 
 -- runs after ToT/Stig/Weapon Stats Changer have finished their own Initialize tweaks
 R.AfterInit("balance", R.ApplyBalance, 1)
+
+-- RMH: slower fights. Bullet damage to players is scaled by rmh_gun_damage_scale (0.6 = guns take about 65 %
+-- longer to kill: 1 / 1.65). The AWP and guns built to kill in one shot (100+ damage per bullet: Slow-Mo Gun,
+-- S&W 500, the Sheriff's revolver...) are left alone, and so is everything that isn't a bullet (melee,
+-- explosions, fire). Applied on the server before TTT's own karma and armour scaling.
+local cv_gunscale = R.CVar("rmh_gun_damage_scale", 0.6, "Bullet damage multiplier for guns (0.6 = about 65% longer to kill; 1 = off)", 0.1, 1)
+R.GunScaleExempt = R.GunScaleExempt or {weapon_ttt_awp = true}
+
+if SERVER then
+	local function SourceWeapon(dmg)
+		local inf = dmg:GetInflictor()
+		if IsValid(inf) and inf:IsWeapon() then return inf end
+		local att = dmg:GetAttacker()
+		if IsValid(att) and att:IsPlayer() then return att:GetActiveWeapon() end
+	end
+
+	hook.Add("EntityTakeDamage", "RMH_GunDamageScale", function(ent, dmg)
+		if not IsValid(ent) or not ent:IsPlayer() then return end
+		if not (dmg:IsBulletDamage() or dmg:IsDamageType(DMG_BUCKSHOT)) then return end
+		local scale = cv_gunscale:GetFloat()
+		if scale >= 0.999 then return end
+		local wep = SourceWeapon(dmg)
+		if IsValid(wep) then
+			if R.GunScaleExempt[wep:GetClass()] then return end
+			local p = wep.Primary
+			if istable(p) and (tonumber(p.Damage) or 0) >= 100 then return end
+		end
+		dmg:ScaleDamage(scale)
+	end)
+end
 
 if SERVER then
 	util.AddNetworkString("RMHTTT_BalanceExtra")

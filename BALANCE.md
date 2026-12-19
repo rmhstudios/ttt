@@ -18,10 +18,10 @@ It is not part of the built addon (`addon.json` ignores `*.md`). README.md has t
 
 | Item (class) | Slot | Price / stock before → after | Numbers before → after | TTK / lethality | Verdict | Use | Reason |
 |---|---|---|---|---|---|---|---|
-| AWP (`weapon_ttt_awp`) | 7 | 1, one per round | 125 dmg, 2 shots, 2 s, HS ×6 | One body shot (two through armor) | fine | Long-range pick that can kill twice | Loud, 2 shots, slow; same as TTT2 |
+| AWP (`weapon_ttt_awp`) | 7 | 1, one per round | **125 dmg × 2 shots → 1000 dmg × 1 shot**, 2 s | **Any hit kills** (was: a chest hit on an unarmoured target; limbs did 69, armour 87) | weak (unreliable) | One certain long-range kill | An AWP should one-shot. 125 failed on limb hits, through body armour and at low karma, and the shop text already promised "1-shot-kill, 1 ammo". One guaranteed kill = 1 credit |
 | Silenced M4A1 (`weapon_ttt_silm4a1`) | 7 | 1, one per round | 18 dmg / 0.114 s, 30+60 | 0.57 s body, 0.23 s HS (158 DPS) | fine | Winning a gunfight without making noise | The traitor's "real gun"; floor MAC-10 out-DPSes it but is loud and inaccurate |
 | Peacekeeper (`weapon_ttt_peacekeeper`) | 7 | 2, one per round | +66 dmg/s on everyone in view (max 6), 7 s | 1.5 s of lock-on per target | fine | Wiping a room you can see into | Global "It's High Noon" warning and you're frozen; already 2 credits |
-| Slow-Mo Gun (`weapon_ttt_slowmogun`) | 7 | **2 → 1**, one per round | 1 shot, 1000 dmg, then 10 s slow motion for everyone | One shot, kills through armor | weak at 2 | A guaranteed single kill plus 10 s of chaos to escape in | At 2 credits it was strictly worse than the 1-credit AWP (two shots). One kill is worth 1 credit |
+| Slow-Mo Gun (`weapon_ttt_slowmogun`) | 7 | **2 → 1**, one per round | 1 shot, 1000 dmg, then 10 s slow motion for everyone | One shot, kills through armor | weak at 2 | A guaranteed single kill plus 10 s of chaos to escape in | At 2 credits it was strictly worse than the 1-credit AWP. One kill is worth 1 credit |
 | Kamehameha (`ttt_kamehameha_swep`) | 7 | 2, one per round | 3.4 s announced charge, then 50 × (30 dmg + 170/r200 blast) over 0.5 s | Anyone near the beam dies | fine | Room wipe | Long global warning and you're frozen |
 | Weeping Angel (`ttt_weeping_angel`) | 7 | 2, one per round | 2 angels, 500-dmg stab when the target looks away | Slow, but certain | fine | Two delayed kills | Victims can stall by watching it |
 | Blue Firework (`weapon_blue_firework`) | 7 | **1 → 2**, one per round | 2 hitscan shots; each launches the victim and explodes (magnitude 220) | Each hit is a certain kill, plus splash | **OP** | Two quick, flashy kills | Two guaranteed hitscan kills for 1 credit beat every other 1-credit item |
@@ -93,6 +93,22 @@ It is not part of the built addon (`addon.json` ignores `*.md`). README.md has t
 | Deadtector, Clutterbomb, Lift Grenade, Seekgull, Zap Grenade, vanilla incendiary / smoke / discombobulator | utility grenades | none | fine | Utility |
 
 The floor MAC-10 out-DPSes the shop's Silenced M4A1, but it is loud and inaccurate past close range. That is vanilla TTT's own tradeoff, so it was left alone.
+
+## Slower gunfights: `rmh_gun_damage_scale` (0.6)
+
+Bullet damage to players is multiplied by **0.6**, so every gun takes about **65 % longer to kill** (1 / 1.65 ≈ 0.6). Because shots come in whole numbers, a gun's real increase can be a bit more or less than that. Examples:
+
+* The M16 goes from 5 to 8 body shots (0.76 → 1.33 s).
+* The pistol goes from 4 to 7 shots (1.14 → 2.28 s).
+* A Deagle headshot (148 → 89) no longer kills in one shot.
+
+**Not scaled:**
+
+* The **AWP**, which kills with any hit.
+* Guns built to kill in one shot: 100+ damage per bullet, such as the Slow-Mo Gun, the S&W 500 and the Sheriff's revolver.
+* Everything that isn't a bullet: melee, explosions, fire, and role and shop effects.
+
+The damage, TTK and headshot numbers in the tables on this page are **before** this multiplier. `rmh_gun_damage_scale 1` turns it off. Admins can also change it on the F1 → Admin page (Weapon tuning).
 
 ## Gun packs (floor guns)
 
