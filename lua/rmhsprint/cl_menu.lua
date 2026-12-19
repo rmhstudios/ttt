@@ -315,8 +315,8 @@ local function BuildHudTab(sheet)
 
 	-- RMH: theme option, only when the RMH TTT interface is installed
 	if RMHTTT and RMHTTT.Theme and GetConVar("rmh_sprint_cl_hud_rmhtheme") then
-		f:CheckBox("Use the RMH interface theme (colours, font, position above the RMH HUD)", "rmh_sprint_cl_hud_rmhtheme")
-		f:ControlHelp("While this is on the bar uses your RMH accent colour; the colour below is used when it is off.")
+		f:CheckBox("Use the RMH interface theme (accent colour and font)", "rmh_sprint_cl_hud_rmhtheme")
+		f:ControlHelp("While this is on the bar uses your RMH accent colour; the colour below is used when it is off. Every option here also applies to the stamina built into the RMH HUD (the Ring style puts it inside the health ring there).")
 	end
 
 	local c = Form(scroll, "Bar colour")
