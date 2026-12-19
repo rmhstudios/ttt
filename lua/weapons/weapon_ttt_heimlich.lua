@@ -31,7 +31,7 @@
 --   * A traitor weapon: the victim explodes at the end (the first version halved their health). The blast kills
 --     only the victim, credited to you, so it never takes you or bystanders with it.
 --
--- Convar: rmh_heimlich_time (10 s, first version 20)
+-- Convar: rmh_heimlich_time (15 s, first version 20)
 
 AddCSLuaFile()
 
@@ -39,7 +39,7 @@ local R = RMHTTT
 local CVar = (R and R.CVar) or function(n, d, h, mn, mx)
 	return CreateConVar(n, tostring(d), {FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY}, h, mn, mx)
 end
-local cv_time = CVar("rmh_heimlich_time", 10, "Seconds a Heimlich Maneuver lasts before the victim explodes", 3, 30)
+local cv_time = CVar("rmh_heimlich_time", 15, "Seconds a Heimlich Maneuver lasts before the victim explodes", 3, 30)
 
 local RANGE = 90           -- eye to target (the first version allowed 75 units between the two players' feet)
 local SETTLE = 0.12        -- seconds the ragdolls settle, hidden, before they replace the players
@@ -131,7 +131,7 @@ if CLIENT then
 	SWEP.Icon = "vgui/ttt/icon_rmh_heimlich.png"
 	SWEP.EquipMenuData = {
 		type = "item_weapon",
-		desc = "Grab someone from behind and give them the\nHeimlich maneuver. You are both stuck for 10 s,\n"
+		desc = "Grab someone from behind and give them the\nHeimlich maneuver. You are both stuck for 15 s,\n"
 			.. "then they explode.\n\nNeither of you is protected: anyone can shoot\n"
 			.. "either of you while it lasts. If you die first,\nthey live.\n\nOne use."
 	}

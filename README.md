@@ -435,7 +435,7 @@ With 8 players that works out to about 3–4 special roles per round, and plain 
 | `rmh_fix_autoswitch` | 1 | Stops TTT weapons from pulling themselves out when picked up or given |
 | `rmh_balance` | 1 | Applies the balance table below (0 = original values) |
 | `rmh_spartankick_uses` | 3 | Kicks per Spartan Kick (0 = unlimited) |
-| `rmh_heimlich_time` | 10 | Seconds a Heimlich Maneuver lasts before the victim explodes (was 20) |
+| `rmh_heimlich_time` | 15 | Seconds a Heimlich Maneuver lasts before the victim explodes (was 20) |
 | `rmh_katana_speed` | 1.3 | Move speed with Genji's katana (was 1.75) |
 | `rmh_katana_dash_cooldown` | 6 | Seconds for the katana's right-click dash to recharge (a bar under the crosshair shows it) |
 | `rmh_katana_dash_distance` | 380 | How far the dash goes; 0 turns the dash off |
@@ -588,7 +588,7 @@ are one per round. **[BALANCE.md](BALANCE.md)** lists every weapon with its numb
 | Grav Nade | one per round, 6 s (was 10) | Groups helpless for 10 s, buyable without limit |
 | Boogie Bomb | one per round, now in slot 8 | In the grenade slot it couldn't be bought while you carried a floor grenade |
 | Spartan Kick | 3 kicks, one per round | Unlimited instant kills |
-| Heimlich Maneuver (new) | traitor shop, 1 credit, one per round, one use; 10 s (was 20), then the victim explodes; both players can be hurt while it lasts; can also come out of the detective's T-Suitcase | The first version made both players untouchable for 20 s, only halved the victim's health and could be used again and again |
+| Heimlich Maneuver (new) | traitor shop, 1 credit, one per round, one use; 15 s (was 20), then the victim explodes; both players can be hurt while it lasts; can also come out of the detective's T-Suitcase | The first version made both players untouchable for 20 s, only halved the victim's health and could be used again and again |
 | Chicken, Eagleflight, Headcrab Launcher, M4 SLAM | one per round | Kill items with unlimited stock |
 | Genji's Katana | 42–70 per slash (was 60–100), 1.3× speed (was 1.75×), one per round | |
 | Melon Launcher | blast 150 dmg / 250 radius (was 120 / 150) | Weak: it only killed within about 25 units |
