@@ -28,10 +28,12 @@
 --     one Think hook that only runs while a maneuver is in progress.
 --
 --   * One use, like a gun with one bullet: the first version gave the weapon back after every maneuver.
---   * A traitor weapon: the victim explodes at the end (the first version halved their health). The blast kills
---     only the victim, credited to you, so it never takes you or bystanders with it.
+--   * A traitor weapon: the victim explodes at the end (the first version halved their health), a kill credited
+--     to you. The blast also hurts everyone else nearby: up to 50 damage, less with distance, out to 200 units,
+--     and not through walls. You, holding the victim, are spared.
 --
--- Convar: rmh_heimlich_time (15 s, first version 20)
+-- Convars: rmh_heimlich_time (15 s, first version 20), rmh_heimlich_blast_damage (50),
+--          rmh_heimlich_blast_radius (200)
 
 AddCSLuaFile()
 
@@ -40,6 +42,9 @@ local CVar = (R and R.CVar) or function(n, d, h, mn, mx)
 	return CreateConVar(n, tostring(d), {FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY}, h, mn, mx)
 end
 local cv_time = CVar("rmh_heimlich_time", 15, "Seconds a Heimlich Maneuver lasts before the victim explodes", 3, 30)
+local cv_blast_dmg = CVar("rmh_heimlich_blast_damage", 50,
+	"Damage the Heimlich explosion does to others at its centre (falls off to 0 at the radius; 0 = only the victim)", 0, 200)
+local cv_blast_radius = CVar("rmh_heimlich_blast_radius", 200, "Radius of the Heimlich explosion's damage to others", 0, 600)
 
 local RANGE = 90           -- eye to target (the first version allowed 75 units between the two players' feet)
 local SETTLE = 0.12        -- seconds the ragdolls settle, hidden, before they replace the players
@@ -132,7 +137,7 @@ if CLIENT then
 	SWEP.EquipMenuData = {
 		type = "item_weapon",
 		desc = "Grab someone from behind and give them the\nHeimlich maneuver. You are both stuck for 15 s,\n"
-			.. "then they explode.\n\nNeither of you is protected: anyone can shoot\n"
+			.. "then they explode, hurting anyone nearby\n(not you).\n\nNeither of you is protected: anyone can shoot\n"
 			.. "either of you while it lasts. If you die first,\nthey live.\n\nOne use."
 	}
 end
@@ -551,6 +556,42 @@ local function RemoveRag(rag, lastVoice)
 	rag:Remove()
 end
 
+-- The explosion's damage to everyone else in range: up to rmh_heimlich_blast_damage at the centre, falling off
+-- linearly to 0 at rmh_heimlich_blast_radius, blocked by walls. The attacker (who was holding the victim) is
+-- spared; the victim already died from their own blast. Bodies of other maneuvers in range pass it on to their
+-- players through the damage hook below. Props get pushed and broken as by any blast.
+local splashTrace = {mask = MASK_SOLID_BRUSHONLY}
+local function Splash(pos, attacker, victim, wep)
+	local maxDmg, radius = cv_blast_dmg:GetFloat(), cv_blast_radius:GetFloat()
+	if maxDmg <= 0 or radius <= 0 then return end
+	local world = game.GetWorld()
+	local att = IsValid(attacker) and attacker or world
+	local infl = IsValid(wep) and wep or att
+	for _, ent in ipairs(ents.FindInSphere(pos, radius)) do
+		if ent ~= attacker and ent ~= victim and IsValid(ent) and not (ent:IsPlayer() and not ent:Alive()) then
+			local target = ent:WorldSpaceCenter()
+			splashTrace.start = pos
+			splashTrace.endpos = target
+			if not util.TraceLine(splashTrace).Hit then
+				local dist = pos:Distance(target)
+				local dmg = maxDmg * (1 - dist / radius)
+				if dmg >= 1 then
+					local dir = target - pos
+					dir:Normalize()
+					local info = DamageInfo()
+					info:SetDamage(dmg)
+					info:SetDamageType(DMG_BLAST)
+					info:SetAttacker(att)
+					info:SetInflictor(infl)
+					info:SetDamagePosition(pos)
+					info:SetDamageForce(dir * dmg * 300)
+					ent:TakeDamageInfo(info)
+				end
+			end
+		end
+	end
+end
+
 -- reason: "done" (ran its full time) or anything else (someone died, left, the round restarted...)
 local function Finish(m, reason)
 	if m.ending then return end
@@ -598,6 +639,8 @@ local function Finish(m, reason)
 		v:TakeDamageInfo(info)
 		-- a damage hook (another addon, a role ability) blocked it: the maneuver still ends in a death
 		if v:Alive() then v:Kill() end
+
+		Splash(blastPos, a, v, m.wep)
 	end
 
 	-- single use: the weapon goes (you're back on whatever you held before; if that was this, your hands)
