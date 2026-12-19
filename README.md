@@ -508,6 +508,21 @@ The **Admin** page of the F1 menu has round actions (restart round, start a map 
   - Leg rendering no longer opens a 3D camera every frame when no legs are drawn.
   - HUDs, scopes and world-model drawing (Fortnite building, the scoped-gun base of the Bob's weapon pack, taser, Deadtector, locker, prop disguiser, Peacekeeper, Dead Ringer, impostor knife and tablet, medigun, portal gun, satchel, cigarettes, paper plane, spitballs, Randomat Tunnel Vision and Our Little Secret) no longer create materials, textures, colours or vectors, or look up convars by name, on every frame.
   - The Peacekeeper no longer loops over every player every frame while it is not charging; the medigun beam hook stops early when nobody has a medigun; the Deadtector uses the tracked ragdoll list.
+- **Faster entity field lookups (server and clients).** Every `ent.SomeField` in every addon used to ask the engine for the entity's Lua table. RMH TTT remembers that table per entity, which makes these lookups about 3x faster (measured: 62–91 ns down to 22–29 ns each). It behaves exactly like GMod's own lookup, including after `SetTable` and after an entity is removed (`rmh_perf_fastindex`).
+- **Weapon models load while you join.** The first time anyone pulled out a gun nobody had used yet that map, every player who saw it hitched while the model and its textures were read from disk. TTT weapon models are now put in the engine's model table when the map loads, so players load them on the join screen. The precache never crowds out anything else. It counts what the map uses (static props, read from the map file, and every entity's model). It assumes the smaller 4096-entry limit of older builds (current ones allow 8192). It always leaves at least half the table plus a margin free. It adds at most `rmh_perf_precache_max` models: floor weapons first, then shop weapons, then the rest, then view models. On the test map it added 186 models in 0.26 s at map load. This uses more memory on players' machines, up to a few hundred MB of textures. A player on a 32-bit game who runs out of memory can be helped by lowering `rmh_perf_precache_max`.
+- **Lighter round reset.** At every reset the engine deletes and re-creates every map entity. Map lights, fires and ambient sounds are now left in place when nothing on the map can switch them. A class is kept only when no output anywhere on the map targets any of its entities (by name, class or wildcard) and none is parented. Ambient sounds must play from their own position. Fires must burn forever and not delete themselves. Copies that Lua created, like an incendiary's fire, are still removed. On the test map this kept the 112 fires and their smoke: 224 fewer entities re-created and re-sent to players each round. The server's own reset time didn't measurably change, so the gain, if any, is on players' side. The map's lights were not kept, because the map switches one of them (`rmh_perf_reset_keep`).
+- **Multi-threaded network sending, only while it's safe.** `sv_parallel_sendsnapshot` builds each player's network update on its own CPU thread. Its known crash causes (Facepunch issues #697, #5316, #6465, Valve Source-1-Games #11, GMod's June/July 2023 fixes) are:
+  - players kicked from inside a sending thread when a large burst of reliable data overflows, usually while joining;
+  - game events raised off the main thread;
+  - a race after server hitches.
+
+  RMH TTT turns it on 5 s into each round and off during all of those situations:
+  - from a player's spawn until 20 s after they are fully in;
+  - from the end of a round until the next one is under way (reset, respawns, map vote, map change);
+  - for 10 s after any server hitch;
+  - for the first 30 s of a map.
+
+  A hitch is only noticed afterwards, and engine settings change from the next frame, so a hitch that comes out of nowhere can't be fully covered. Bots get no network updates, so the gain can only be judged with real players (`rmh_perf_parallel_send`; 0 puts back what `server.cfg` had).
 - **Per-tick work removed (server):**
   - The sprint speed hook caches each role's team.
   - Some Randomat events (Can't Stop, Stealth Build, Real Gun Game, corpse highlight) no longer resend the same thing to every player every tick.
@@ -524,6 +539,11 @@ The **Admin** page of the F1 menu has round actions (restart round, start a map 
 | `rmh_perf_widgets` | 1 | Turns off GMod's sandbox widgets system, which TTT doesn't use; it turns back on by itself if a widget is ever created (0 = leave it on) |
 | `rmh_perf_netrate` | 1 | Raise `sv_minrate` from the engine default 3500 to 100000 when `server.cfg` doesn't set it (0 = leave it) |
 | `rmh_perf_multicore` (client) | 1 | Multicore rendering settings while playing (0 = restore the player's own values) |
+| `rmh_perf_fastindex` | 1 | Faster `ent.field` lookups on server and clients (0 = GMod's own lookup) |
+| `rmh_perf_precache` | 1 | Load TTT weapon models while players join instead of on first sight (0 = off) |
+| `rmh_perf_precache_max` | 500 | Most weapon models the precache adds; it always leaves at least half of the engine's model table free |
+| `rmh_perf_reset_keep` | 1 | Round reset keeps map lights, fires and ambient sounds that the map can never switch (0 = re-create everything) |
+| `rmh_perf_parallel_send` | 1 | Multi-threaded network sending (`sv_parallel_sendsnapshot`) during rounds only, off whenever it's unsafe (0 = put back the `server.cfg` value) |
 
 **Your own balance overrides:** create `garrysmod/data/rmhttt/balance.json`, for example:
 ```json
