@@ -126,6 +126,15 @@ function SWEP:Deploy()
     return true
 end
 
+-- RMH: hit registration. The slash used to run from a timer 0.2 s after the click, outside lag compensation,
+-- with one thin 14x14x7 hull trace that only reached above eye level: against a moving target (or with any
+-- ping) it missed things the player clearly hit. The slash now runs from Think, inside the player's command
+-- with lag compensation on, and sweeps a few traces across the blade's arc (line + wider hull).
+local SLASH_DELAY = 0.15 -- matches the swing animation
+local SLASH_RANGE = 95
+local SLASH_HULL = Vector(10, 10, 10)
+local SLASH_YAWS = {0, -14, 14, -28, 28}
+
 function SWEP:PrimaryAttack()
     if not IsValid(self) or not IsValid(self.Owner) then
         return
@@ -133,61 +142,84 @@ function SWEP:PrimaryAttack()
     self:SetNextPrimaryFire(CurTime() + self.Primary.Delay)
     self:EmitSound("weapons/katana/katana_swing_miss.wav")
     self:SendWeaponAnim(ACT_VM_HITCENTER)
-    timer.Simple(0.2, function()
-        if IsValid(self) then
-            self:Slash()
-        end
-    end)
     -- RMH: removed SendWeaponAnim(ACT_VM_MISSCENTER) here; v_katana has no such activity, the swing is the
     -- HITCENTER above (two variants, picked at random by the engine)
     self.Owner:SetAnimation(PLAYER_ATTACK1)
+    if SERVER then self.SlashAt = CurTime() + SLASH_DELAY end
+end
+
+function SWEP:Think()
+    self.BaseClass.Think(self) -- weapon_tttbase (ironsights / zoom bookkeeping)
+    if SERVER and self.SlashAt and CurTime() >= self.SlashAt then
+        self.SlashAt = nil
+        self:Slash()
+    end
+end
+
+-- first thing the blade meets along one direction: a line trace, then a wider hull for near misses
+local function SlashTrace(owner, pos, dir)
+    local tr = util.TraceLine({start = pos, endpos = pos + dir * SLASH_RANGE, filter = owner, mask = MASK_SHOT_HULL})
+    if IsValid(tr.Entity) then return tr end
+    local hull = util.TraceHull({start = pos, endpos = pos + dir * SLASH_RANGE, filter = owner, mask = MASK_SHOT_HULL,
+        mins = -SLASH_HULL, maxs = SLASH_HULL})
+    if IsValid(hull.Entity) then return hull end
+    return tr
 end
 
 function SWEP:Slash()
     if not IsValid(self) or not IsValid(self.Owner) then
         return
     end
-    local pos = self.Owner:GetShootPos()
-    local ang = self.Owner:GetAimVector()
+    local owner = self.Owner
+    if not owner:Alive() or owner:GetActiveWeapon() ~= self then return end
     local damagedice = math.Rand(6, 10)
     local pain = self.Primary.Damage * damagedice
     if SERVER then
-        local slash = {
-            start = pos,
-            endpos = pos + (ang * 120),
-            filter = self.Owner,
-            mins = Vector(-7, -7, 0),
-            maxs = Vector(7, 7, 7),
-        }
-        local slashtrace = util.TraceHull(slash)
-        if slashtrace.Hit then
-            local targ = slashtrace.Entity
+        owner:LagCompensation(true)
+        local pos = owner:GetShootPos()
+        local aim = owner:EyeAngles()
+        local best, world
+        for _, yaw in ipairs(SLASH_YAWS) do
+            local ang = Angle(aim.p, aim.y + yaw, 0)
+            local tr = SlashTrace(owner, pos, ang:Forward())
+            local e = tr.Entity
+            if IsValid(e) and (e:IsPlayer() or e:IsNPC()) then
+                best = tr
+                break
+            end
+            if not best and IsValid(e) then best = tr end
+            if not world and tr.Hit then world = tr end
+        end
+        owner:LagCompensation(false)
+
+        local slashtrace = best
+        local targ = slashtrace and slashtrace.Entity
+        if IsValid(targ) then
+            local paininfo = DamageInfo()
+            paininfo:SetDamage(pain)
+            paininfo:SetDamageType(DMG_SLASH)
+            paininfo:SetAttacker(owner)
+            paininfo:SetInflictor(self)
+            paininfo:SetDamagePosition(slashtrace.HitPos)
+            paininfo:SetDamageForce(slashtrace.Normal * math.random(1000, 20000))
             if targ:IsPlayer() or targ:IsNPC() then
-                self.Owner:EmitSound("weapons/knife/knife_hit1.wav") -- RMH: katana_impact_world1.wav isn't shipped
-                local paininfo = DamageInfo()
-                paininfo:SetDamage(pain)
-                paininfo:SetDamageType(DMG_SLASH)
-                paininfo:SetAttacker(self.Owner)
-                paininfo:SetInflictor(self)
-                local RandomForce = math.random(1000, 20000)
-                paininfo:SetDamageForce(slashtrace.Normal * RandomForce)
+                owner:EmitSound("weapons/knife/knife_hit1.wav") -- RMH: katana_impact_world1.wav isn't shipped
                 if targ:IsPlayer() then
                     targ:ViewPunch(Angle(-10, -20, 0))
                 end
                 local blood = targ:GetBloodColor()
-                local fleshimpact = EffectData()
-                fleshimpact:SetEntity(self)
-                fleshimpact:SetOrigin(slashtrace.HitPos)
-                fleshimpact:SetNormal(slashtrace.HitPos)
-                if blood >= 0 then
+                if blood and blood >= 0 then
+                    local fleshimpact = EffectData()
+                    fleshimpact:SetEntity(self)
+                    fleshimpact:SetOrigin(slashtrace.HitPos)
+                    fleshimpact:SetNormal(-slashtrace.Normal)
                     fleshimpact:SetColor(blood)
                     util.Effect("BloodImpact", fleshimpact)
                 end
-                targ:TakeDamageInfo(paininfo)
-            else
-                local look = self.Owner:GetEyeTrace()
-                util.Decal("ManhackCut", look.HitPos + look.HitNormal, look.HitPos - look.HitNormal)
             end
+            targ:DispatchTraceAttack(paininfo, slashtrace, slashtrace.Normal)
+        elseif world then
+            util.Decal("ManhackCut", world.HitPos + world.HitNormal, world.HitPos - world.HitNormal)
         end
     end
 end
