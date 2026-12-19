@@ -11,6 +11,7 @@ local S = T.S
 local col = Color(0, 0, 0, 0)
 local col_text = Color(255, 255, 255, 255)
 local col_bg = Color(0, 0, 0, 0)
+local col_line = Color(0, 0, 0, 0)
 
 TOT_RegisterPickupHistorySkin("rmh", function(self)
 	if not self.PickupHistory then return end
@@ -57,10 +58,20 @@ TOT_RegisterPickupHistorySkin("rmh", function(self)
 			SK.Box(rx, ry, wide, entry_h, col_bg, r)
 			local vc = v.color or T.Accent()
 			col.r, col.g, col.b, col.a = vc.r, vc.g, vc.b, alpha
-			SK.BoxEx(rx, ry, S(5), entry_h, col, r, true, false, true, false)
+			local nx = rx + S(14)
+			if T.Glass() then
+				-- glass: a dot instead of an edge strip, and the hairline border faded with the entry
+				SK.Box(rx + S(11), ry + entry_h / 2 - S(3), S(6), S(6), col, S(3))
+				nx = rx + S(24)
+				local l = T.Col("line")
+				col_line.r, col_line.g, col_line.b, col_line.a = l.r, l.g, l.b, l.a * alpha / 255
+				SK.ROutline(rx, ry, wide, entry_h, col_line, r)
+			else
+				SK.BoxEx(rx, ry, S(5), entry_h, col, r, true, false, true, false)
+			end
 
 			col_text.a = alpha
-			draw.SimpleText(v.name or "", font, rx + S(14), ry + entry_h / 2, col_text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+			draw.SimpleText(v.name or "", font, nx, ry + entry_h / 2, col_text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 			if v.amount then
 				draw.SimpleText(v.amount, font, rx + wide - S(10), ry + entry_h / 2, col_text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
 			end

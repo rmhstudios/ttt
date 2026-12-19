@@ -121,10 +121,191 @@ end
 SK.TimerText = TimerText
 
 ---------------------------------------------------------------------------
+-- glass layout (rmh_ui_preset glass): a health ring tile, then a column with role and timer pills, an ammo
+-- tile and chips for credits and owned equipment. Same data and rules as the classic layout below.
+---------------------------------------------------------------------------
+local col_ring_bg = Color(255, 255, 255, 55)
+local col_ring_low = Color(255, 110, 100)
+local col_bar_bg = Color(255, 255, 255, 55)
+
+local wepname = {wep = nil, text = ""}
+local function WeaponName(wep)
+	if wepname.wep ~= wep then
+		wepname.wep = wep
+		local n = wep.GetPrintName and wep:GetPrintName() or wep.PrintName or ""
+		wepname.text = SK.Try(n)
+	end
+	return wepname.text
+end
+
+local inv_cache = {n = -1, text = ""}
+local function InvText(n)
+	if n ~= inv_cache.n then
+		inv_cache.n = n
+		inv_cache.text = "/ " .. n
+	end
+	return inv_cache.text
+end
+
+local function DrawGlass(client, role_data)
+	local state = GAMEMODE.round_state
+	local active = state == ROUND_ACTIVE
+	local r = T.Radius()
+	local m = S(16)
+	local gap = S(10)
+	local tile = S(124)
+	local colw = S(236)
+	local pill_h = S(34)
+	local ammo_h = S(56)
+	local chip_h = S(26)
+
+	local wep = client:GetActiveWeapon()
+	local clip, clipmax, inv = -1, 0, 0
+	if IsValid(wep) and wep.Primary then
+		clip = wep:Clip1() or -1
+		clipmax = wep.Primary.ClipSize or 0
+		inv = wep:Ammo1() or 0
+	end
+	local has_ammo = clip ~= -1
+
+	local items = OwnedEquipment(client)
+	local credits = (active and HasShop(client)) and client:GetCredits() or 0
+	local has_chips = credits > 0 or #items > 0
+
+	local colh = pill_h + (has_ammo and (gap + ammo_h) or 0) + (has_chips and (gap + chip_h) or 0)
+	local h = math.max(tile, colh)
+	local bottom = ScrH() - m
+	local x = m
+	local cx0 = x + tile + gap
+
+	local L = SK.Layout
+	L.hud_top, L.hud_left, L.hud_w, L.hud_frame = bottom - h, x, tile + gap + colw, FrameNumber()
+
+	-- health tile with ring
+	local ty = bottom - tile
+	SK.Panel(x, ty, tile, tile, T.Col("bg"), r)
+	local hp = math.max(0, client:Health())
+	local maxhp = math.max(1, client:GetMaxHealth())
+	local rx, ry = x + tile / 2, ty + tile / 2
+	local rr, rt = S(50), S(8)
+	local frac = hp / maxhp
+	R.UI.Ring("rmh_hud_hp", rx, ry, rr, rt, 0, 1, col_ring_bg)
+	R.UI.Ring("rmh_hud_hp", rx, ry, rr, rt, 0, math.min(1, frac), frac < 0.25 and col_ring_low or col_white)
+	local sub, subcol = SK.Lang("hud_health", "Health"), T.Col("dim")
+	if hp > maxhp then
+		R.UI.Ring("rmh_hud_hp", rx, ry, rr, rt, 0, math.Clamp((hp - maxhp) / maxhp, 0, 1), col_gold)
+		sub, subcol = OverText(hp - maxhp), col_gold
+	elseif cv_label:GetBool() then
+		sub = SK.HealthStatus(hp, maxhp)
+	end
+	SK.Text(SK.Num(hp), SK.F(34, 800), rx, ry - S(5), col_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+	SK.Text(sub, SK.F(12, 600), rx, ry + S(19), subcol, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+
+	-- role (or round state) pill + timer pill
+	local cy = bottom - colh
+	local half = math.floor(pill_h / 2)
+	local title = active and SK.RoleName(role_data.id) or RoundStateText(state)
+	local tfont = SK.F(16, 700)
+	local pw = SK.TextSize(title, tfont) + S(28)
+	if active then
+		local rcol = SK.RoleCol(role_data.id)
+		SK.Box(cx0, cy, pw, pill_h, SK.Alpha(rcol, 240), half)
+		draw.SimpleText(title, tfont, cx0 + pw / 2, cy + half, SK.TextOn(rcol), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+	else
+		SK.Panel(cx0, cy, pw, pill_h, T.Col("bg"), half)
+		SK.Text(title, tfont, cx0 + pw / 2, cy + half, T.Col("text"), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+	end
+
+	local ttext, tc, haste = TimerText(client, state)
+	local tf = SK.F(16, 700)
+	local hw = 0
+	local hastetxt
+	if haste then
+		hastetxt = SK.Lang("hastemode", "HASTE MODE")
+		hw = SK.TextSize(hastetxt, SK.F(11, 800)) + S(8)
+	end
+	local tw = math.max(S(70), SK.TextSize(ttext, tf) + S(28) + hw)
+	local tx = cx0 + pw + S(8)
+	SK.Panel(tx, cy, tw, pill_h, T.Col("bg"), half)
+	if haste then
+		draw.SimpleText(hastetxt, SK.F(11, 800), tx + S(14), cy + half, T.Warn, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		SK.Text(ttext, tf, tx + tw - S(14), cy + half, tc, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+	else
+		SK.Text(ttext, tf, tx + tw / 2, cy + half, tc, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+	end
+	cy = cy + pill_h + gap
+
+	-- ammo tile
+	if has_ammo then
+		local pad = S(14)
+		SK.Panel(cx0, cy, colw, ammo_h, T.Col("bg"), r)
+		local right = cx0 + colw - pad
+		local ly = cy + S(20)
+		local invt = InvText(inv)
+		local invf = SK.F(14, 600)
+		local iw = SK.TextSize(invt, invf)
+		SK.Text(invt, invf, right, ly + S(2), T.Col("dim"), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+		local empty = clip == 0 and inv == 0
+		local clipf = SK.F(24, 800)
+		local ctext = SK.Num(clip)
+		SK.Text(ctext, clipf, right - iw - S(5), ly, empty and col_red or col_white, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+		local used = iw + S(5) + SK.TextSize(ctext, clipf) + S(10)
+		SK.Text(SK.Fit(WeaponName(wep), SK.F(13, 600), colw - pad * 2 - used), SK.F(13, 600), cx0 + pad, ly + S(2), T.Col("dim"), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		SK.Bar(cx0 + pad, cy + ammo_h - S(16), colw - pad * 2, S(6), clipmax > 0 and clip / clipmax or 0, col_white, col_bar_bg)
+		cy = cy + ammo_h + gap
+	end
+
+	-- chips: credits (accent colour), then owned passive equipment
+	if has_chips then
+		local cx = cx0
+		local maxx = cx0 + colw
+		local cf = SK.F(13, 700)
+		local chalf = math.floor(chip_h / 2)
+		if credits > 0 then
+			local ct = CreditText(credits)
+			local cw = SK.TextSize(ct, cf) + S(22)
+			local acc = T.Accent()
+			SK.Box(cx, cy, cw, chip_h, acc, chalf)
+			draw.SimpleText(ct, cf, cx + cw / 2, cy + chalf, SK.TextOn(acc), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+			cx = cx + cw + S(6)
+		end
+		-- named chips when they all fit, otherwise icon-only chips (initials for items without an icon)
+		local is = S(16)
+		local named = true
+		local total = cx
+		for i = 1, #items do
+			local it = items[i]
+			total = total + SK.TextSize(SK.Fit(it.name, cf, S(96)), cf) + S(28) + (it.mat and (is + S(5)) or 0)
+			if total > maxx + S(6) then named = false break end
+		end
+		for i = 1, #items do
+			local it = items[i]
+			local name = named and SK.Fit(it.name, cf, S(96)) or nil
+			local cw = named and (SK.TextSize(name, cf) + S(22) + (it.mat and (is + S(5)) or 0)) or chip_h
+			if cx + cw > maxx then break end
+			SK.Panel(cx, cy, cw, chip_h, T.Col("bg"), chalf, false)
+			local nx = named and cx + S(11) or cx + (chip_h - is) / 2
+			if it.mat then
+				surface.SetMaterial(it.mat)
+				surface.SetDrawColor(255, 255, 255, 255)
+				surface.DrawTexturedRect(nx, cy + (chip_h - is) / 2, is, is)
+				nx = nx + is + S(5)
+			elseif not named then
+				SK.Placeholder(nx, cy + (chip_h - is) / 2, is, is, it.name, it.id)
+			end
+			if named then SK.Text(name, cf, nx, cy + chalf, T.Col("text"), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER) end
+			cx = cx + cw + S(6)
+		end
+	end
+end
+
+---------------------------------------------------------------------------
 -- draw
 ---------------------------------------------------------------------------
 TOT_RegisterHUDSkin("rmh", function(client, role_data)
 	if not hook.Call("HUDShouldDraw", GAMEMODE, "TTTInfoPanel") then return end
+
+	if T.Glass() and R.UI and R.UI.Ring then return DrawGlass(client, role_data) end
 
 	local state = GAMEMODE.round_state
 	local active = state == ROUND_ACTIVE

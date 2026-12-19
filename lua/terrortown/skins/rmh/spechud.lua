@@ -33,8 +33,7 @@ local function BonusText(bonus)
 end
 
 local function TopCard(cx, y, w, h)
-	if T.Blur() and R.UI then R.UI.BlurRect(cx - w / 2, y, w, h, 3) end
-	SK.Box(cx - w / 2, y, w, h, T.Col("bg"), T.Radius())
+	SK.Panel(cx - w / 2, y, w, h, T.Col("bg"), T.Radius())
 end
 
 TOT_RegisterSpecHUDSkin("rmh", function(client)
@@ -46,12 +45,18 @@ TOT_RegisterSpecHUDSkin("rmh", function(client)
 	local w, h = S(260), S(40)
 	local x, y = m, sh - m - h
 	if sw < 1000 then y = y - S(15) end
-	if T.Blur() and R.UI then R.UI.BlurRect(x, y, w, h, 3) end
-	SK.Box(x, y, w, h, T.Col("bg"), r)
+	SK.Panel(x, y, w, h, T.Col("bg"), r)
 	local state = GAMEMODE.round_state
 	local stext = SK.RoundStateText and SK.RoundStateText(state) or ""
-	SK.BoxEx(x, y, S(6), h, T.Accent(), r, true, false, true, false)
-	SK.Text(stext, SK.F(19, 800), x + S(16), y + h / 2, T.Col("text"), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+	local stx = x + S(16)
+	if T.Glass() then
+		-- glass: an accent dot instead of a strip, which would poke out of the round corners
+		SK.Box(x + S(14), y + h / 2 - S(4), S(8), S(8), T.Accent(), S(4))
+		stx = x + S(30)
+	else
+		SK.BoxEx(x, y, S(6), h, T.Accent(), r, true, false, true, false)
+	end
+	SK.Text(stext, SK.F(19, 800), stx, y + h / 2, T.Col("text"), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 	local ttext = SK.SimpleTime(GetGlobalFloat("ttt_round_end", 0) - CurTime())
 	SK.Text(ttext, SK.F(19, 700), x + w - S(14), y + h / 2, T.Col("text"), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
 
@@ -66,7 +71,11 @@ TOT_RegisterSpecHUDSkin("rmh", function(client)
 		TopCard(cx, m, cw, ch)
 		local role = SK.KnownRole(tgt)
 		local rc = role and SK.RoleCol(role) or T.Accent()
-		SK.BoxEx(cx - cw / 2, m, cw, S(4), rc, r, true, true, false, false)
+		if T.Glass() then
+			SK.Box(cx - cw / 2 + r, m + S(1), cw - r * 2, S(3), rc, 0)
+		else
+			SK.BoxEx(cx - cw / 2, m, cw, S(4), rc, r, true, true, false, false)
+		end
 		local name = SK.Fit(tgt:Nick(), SK.F(19, 800), cw - S(110))
 		SK.Text(name, SK.F(19, 800), cx - cw / 2 + S(14), m + S(22), T.Col("text"), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		if role then

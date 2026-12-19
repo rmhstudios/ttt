@@ -88,8 +88,9 @@ TOT_RegisterWepSwitchSkin("rmh", function(self, client)
 		local sel = self.Selected == i
 		local ry = y + (i - 1) * (h + gap)
 
-		if T.Blur() and sel and R.UI then R.UI.BlurRect(x, ry, w, h, 2) end
+		if T.Blur() and sel and R.UI then R.UI.BlurRect(x, ry, w, h, 2, r) end
 		SK.Box(x, ry, w, h, sel and T.Col("bg") or SK.A("bg", math.floor(T.Col("bg").a * 0.75)), r)
+		if sel and T.Glass() then SK.ROutline(x, ry, w, h, T.Col("line"), r) end
 
 		-- slot block
 		local sb = h

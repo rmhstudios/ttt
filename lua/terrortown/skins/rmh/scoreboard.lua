@@ -474,9 +474,7 @@ function ROW:Paint(w, h)
 	if hv > 0.01 then SK.Box(0, 0, w, rh, SK.Scratch(255, 255, 255, 12 * hv), r) end
 
 	if ply == LocalPlayer() then
-		local a = T.Accent()
-		surface.SetDrawColor(a.r, a.g, a.b, 160)
-		surface.DrawOutlinedRect(0, 0, w, h, 1)
+		SK.ROutline(0, 0, w, h, SK.Alpha(T.Accent(), 160), r)
 	end
 
 	-- role stripe + speaking dot
@@ -856,14 +854,21 @@ local HEADER_H = 84
 local COLHEAD_H = 26
 
 function PANEL:Paint(w, h)
-	if T.Blur() and R.UI then R.UI.BlurPanel(self, 4) end
 	local r = T.Radius()
+	local glass = T.Glass()
+	if T.Blur() and R.UI then R.UI.BlurPanel(self, glass and 6 or 4, r) end
 	SK.Box(0, 0, w, h, T.Col("bg"), r)
 	local hh = S(HEADER_H)
-	SK.BoxEx(0, 0, w, hh, T.Col("bg2"), r, true, true, false, false)
-	local a = T.Accent()
-	surface.SetDrawColor(a.r, a.g, a.b, 255)
-	surface.DrawRect(0, hh - S(2), w, S(2))
+	if glass then
+		local l = T.Col("line")
+		surface.SetDrawColor(l.r, l.g, l.b, l.a)
+		surface.DrawRect(S(18), hh - 1, w - S(36), 1)
+	else
+		SK.BoxEx(0, 0, w, hh, T.Col("bg2"), r, true, true, false, false)
+		local a = T.Accent()
+		surface.SetDrawColor(a.r, a.g, a.b, 255)
+		surface.DrawRect(0, hh - S(2), w, S(2))
+	end
 
 	local pad = S(18)
 	draw.SimpleText(SK.Fit(GetHostName(), SK.F(24, 800), w * 0.62), SK.F(24, 800), pad, S(28), T.Col("text"), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
@@ -872,8 +877,8 @@ function PANEL:Paint(w, h)
 	draw.SimpleText(self.counts_text or "", SK.F(14, 500), w - pad, S(58), T.Col("dim"), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
 
 	local l = T.Col("line")
+	SK.ROutline(0, 0, w, h, l, r)
 	surface.SetDrawColor(l.r, l.g, l.b, l.a)
-	surface.DrawOutlinedRect(0, 0, w, h, 1)
 	-- separator between the player list and the footer buttons
 	if IsValid(self.footer) then
 		local fy = self.footer:GetY() - S(5)

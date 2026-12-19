@@ -24,8 +24,7 @@ TOT_RegisterRadarSkin("rmh", function(self, client)
 	local L = SK.Layout
 	if L.sprint_frame and L.sprint_frame >= FrameNumber() - 2 and L.sprint_h then y = y - L.sprint_h end
 
-	if T.Blur() and R.UI then R.UI.BlurRect(x, y, w, h, 3) end
-	SK.Box(x, y, w, h, T.Col("bg"), T.Radius())
+	SK.Panel(x, y, w, h, T.Col("bg"), T.Radius())
 	draw.SimpleText(label, SK.F(13, 700), x + S(10), y + S(11), T.Col("text"), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 	draw.SimpleText(SK.SimpleTime(remaining), SK.F(13, 800), x + w - S(10), y + S(11), col_radar, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
 	SK.Bar(x + S(10), y + S(22), w - S(20), S(6), remaining / dur, col_radar, col_radar_bg)

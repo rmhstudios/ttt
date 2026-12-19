@@ -185,7 +185,7 @@ end
 ---------------------------------------------------------------------------
 function SK.Box(x, y, w, h, col, r)
 	r = r or T.Radius()
-	if r > 0 and w > 2 * r and h > 2 * r then
+	if r > 0 and w >= 2 * r and h >= 2 * r then -- >= so a pill (r = h / 2) stays round
 		draw.RoundedBox(r, x, y, w, h, col)
 	elseif w > 0 and h > 0 then
 		surface.SetDrawColor(col.r, col.g, col.b, col.a)
@@ -195,11 +195,30 @@ end
 
 function SK.BoxEx(x, y, w, h, col, r, tl, tr, bl, br)
 	r = r or T.Radius()
-	if r > 0 and w > 2 * r and h > 2 * r then
+	if r > 0 and w >= 2 * r and h >= 2 * r then
 		draw.RoundedBoxEx(r, x, y, w, h, col, tl, tr, bl, br)
 	elseif w > 0 and h > 0 then
 		surface.SetDrawColor(col.r, col.g, col.b, col.a)
 		surface.DrawRect(x, y, w, h)
+	end
+end
+
+-- themed HUD panel (screen space): blur clipped to the rounded shape, background and, with the glass preset,
+-- a hairline border. blur: nil = default strength, false = none, number = strength.
+function SK.Panel(x, y, w, h, col, r, blur)
+	r = r or T.Radius()
+	col = col or T.Col("bg")
+	if R.UI and R.UI.Glass then return R.UI.Glass(x, y, w, h, col, r, blur) end
+	SK.Box(x, y, w, h, col, r)
+end
+
+-- outline that follows the theme's rounded corners (th = thickness in px, drawn inwards)
+function SK.ROutline(x, y, w, h, col, r, th)
+	r = r or T.Radius()
+	th = th or 1
+	if r <= 0 or not (R.UI and R.UI.RoundedOutline) then return SK.Outline(x, y, w, h, col, th) end
+	for i = 0, th - 1 do
+		R.UI.RoundedOutline(x + i, y + i, w - i * 2, h - i * 2, math.max(0, r - i), col)
 	end
 end
 

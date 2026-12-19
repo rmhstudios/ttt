@@ -189,20 +189,28 @@ end
 function FRAME:OnClose() end
 
 function FRAME:Paint(w, h)
-	if T.Blur() and R.UI and R.UI.BlurPanel then R.UI.BlurPanel(self, 4) end
 	local r = T.Radius()
+	local glass = T.Glass()
+	if T.Blur() and R.UI and R.UI.BlurPanel then R.UI.BlurPanel(self, glass and 6 or 4, r) end
 	Box(0, 0, w, h, T.Col("bg"), r)
 	local hh = self:GetHeaderHeight()
-	local bg2 = T.Col("bg2")
-	if r > 0 then
-		draw.RoundedBoxEx(r, 0, 0, w, hh, bg2, true, true, false, false)
+	if glass then
+		-- glass: no header band, just a hairline under the title row
+		local l = T.Col("line")
+		surface.SetDrawColor(l.r, l.g, l.b, l.a)
+		surface.DrawRect(S(14), hh - 1, w - S(28), 1)
 	else
-		surface.SetDrawColor(bg2.r, bg2.g, bg2.b, bg2.a)
-		surface.DrawRect(0, 0, w, hh)
+		local bg2 = T.Col("bg2")
+		if r > 0 then
+			draw.RoundedBoxEx(r, 0, 0, w, hh, bg2, true, true, false, false)
+		else
+			surface.SetDrawColor(bg2.r, bg2.g, bg2.b, bg2.a)
+			surface.DrawRect(0, 0, w, hh)
+		end
+		local acc = T.Accent()
+		surface.SetDrawColor(acc.r, acc.g, acc.b, 255)
+		surface.DrawRect(0, hh - S(2), w, S(2))
 	end
-	local acc = T.Accent()
-	surface.SetDrawColor(acc.r, acc.g, acc.b, 255)
-	surface.DrawRect(0, hh - S(2), w, S(2))
 
 	local x = S(14)
 	if self.icon then
@@ -221,8 +229,12 @@ function FRAME:Paint(w, h)
 	self:PaintHeaderExtra(w, hh)
 
 	local line = T.Col("line")
-	surface.SetDrawColor(line.r, line.g, line.b, line.a)
-	surface.DrawOutlinedRect(0, 0, w, h, 1)
+	if r > 0 and R.UI and R.UI.RoundedOutline then
+		R.UI.RoundedOutline(0, 0, w, h, r, line)
+	else
+		surface.SetDrawColor(line.r, line.g, line.b, line.a)
+		surface.DrawOutlinedRect(0, 0, w, h, 1)
+	end
 	return true
 end
 
