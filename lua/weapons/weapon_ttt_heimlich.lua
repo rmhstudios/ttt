@@ -14,12 +14,12 @@
 --     to their hands, can't move, shoot or switch weapons, and get their weapon back afterwards.
 --   * The maneuver starts on the server with a lag-compensated trace. The first version ran it from a console
 --     command any client could send, with no range check.
---   * Smooth animation. The attacker's hips were kicked by a velocity spike every 0.3 s (and launched at
---     100000 u/s on the first frame), which made the ragdolls jerk. A spring now drives the hips along a
---     smooth inward-and-upward thrust every tick. The pose is turned to face the way the attacker grabbed
---     (it always faced the map's +X axis), bones are found by name (so player models whose
---     physics bones are in another order still pose), and the ragdolls only appear after they settle.
---     The view is a smooth third-person camera you can turn with the mouse, instead of the spectator chase cam.
+--   * The animation is the first version's, 1:1: the same pose on the map's axes, the same bones frozen and
+--     collisions, the 100000 u/s opening kick and a 750 u/s kick on bone 11 every 0.3 s, with a 1-in-5 thud.
+--     One fix: the pose is placed on the floor under the attacker (the first version traced down from 30 units
+--     below their feet, i.e. from inside the floor). The ragdolls stay hidden for their first 0.12 s, while the
+--     free pelvis snaps into place, and the players are hidden (the first-person legs too) until it ends.
+--     The view is a smoothed third-person camera you can turn with the mouse, instead of the spectator chase cam.
 --   * Smooth sound. Voice lines played every 1.5 s whatever their length, so they overlapped and cut each
 --     other off. Each line now waits for the last one to finish, never repeats twice in a row and plays on the
 --     voice channel; the body thuds land on the thrusts. Every sound is precached, and missing files
@@ -32,7 +32,7 @@
 --     to you. The blast also hurts everyone else nearby: up to 50 damage, less with distance, out to 200 units,
 --     and not through walls. You, holding the victim, are spared.
 --
--- Convars: rmh_heimlich_time (15 s, first version 20), rmh_heimlich_blast_damage (50),
+-- Convars: rmh_heimlich_time (10 s, first version 20), rmh_heimlich_blast_damage (50),
 --          rmh_heimlich_blast_radius (200)
 
 AddCSLuaFile()
@@ -41,16 +41,13 @@ local R = RMHTTT
 local CVar = (R and R.CVar) or function(n, d, h, mn, mx)
 	return CreateConVar(n, tostring(d), {FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY}, h, mn, mx)
 end
-local cv_time = CVar("rmh_heimlich_time", 15, "Seconds a Heimlich Maneuver lasts before the victim explodes", 3, 30)
+local cv_time = CVar("rmh_heimlich_time", 10, "Seconds a Heimlich Maneuver lasts before the victim explodes", 3, 30)
 local cv_blast_dmg = CVar("rmh_heimlich_blast_damage", 50,
 	"Damage the Heimlich explosion does to others at its centre (falls off to 0 at the radius; 0 = only the victim)", 0, 200)
 local cv_blast_radius = CVar("rmh_heimlich_blast_radius", 200, "Radius of the Heimlich explosion's damage to others", 0, 600)
 
 local RANGE = 90           -- eye to target (the first version allowed 75 units between the two players' feet)
 local SETTLE = 0.12        -- seconds the ragdolls settle, hidden, before they replace the players
-local THRUST_HZ = 2        -- thrusts per second
-local THRUST_AMP = 7       -- units the hips travel per thrust
-local THRUST_GAIN = 16     -- spring stiffness of the hip drive (1/s)
 
 local SND_START = "vo/novaprospekt/al_holdon.wav"
 local SND_TAUNT = "bot/where_are_you_hiding.wav"
@@ -136,7 +133,7 @@ if CLIENT then
 	SWEP.Icon = "vgui/ttt/icon_rmh_heimlich.png"
 	SWEP.EquipMenuData = {
 		type = "item_weapon",
-		desc = "Grab someone from behind and give them the\nHeimlich maneuver. You are both stuck for 15 s,\n"
+		desc = "Grab someone from behind and give them the\nHeimlich maneuver. You are both stuck for 10 s,\n"
 			.. "then they explode, hurting anyone nearby\n(not you).\n\nNeither of you is protected: anyone can shoot\n"
 			.. "either of you while it lasts. If you die first,\nthey live.\n\nOne use."
 	}
@@ -274,6 +271,14 @@ if CLIENT then
 	end
 	hook.Add("PreDrawViewModel", "RMH_Heimlich", function() if Hidden() then return true end end)
 	hook.Add("PreDrawPlayerHands", "RMH_Heimlich", function() if Hidden() then return true end end)
+	-- the pack's first-person legs (sh_legs.lua) are a separate model at your hidden player: they floated,
+	-- detached, where you stood. Off while you're in a maneuver, back as soon as it ends or is cut short.
+	hook.Add("ShouldDisableLegs", "RMH_Heimlich", function() if Hidden() then return true end end)
+	-- the players' own models stay hidden while their ragdolls stand in for them, even if the server's
+	-- no-draw flag arrives a frame late; drawn again the moment the ragdoll link is cleared
+	hook.Add("PrePlayerDraw", "RMH_Heimlich", function(ply)
+		if IsValid(ply:GetNW2Entity(NW_RAG)) then return true end
+	end)
 
 	local COL_BG = Color(0, 0, 0, 170)
 	local COL_BAR = Color(255, 214, 64, 255)
@@ -313,18 +318,9 @@ SND_VOICE = Existing(SND_VOICE)
 SND_THUD = Existing(SND_THUD)
 SND_END = Existing(SND_END)
 
--- The first version's pose, recorded on a standard HL2 ragdoll: physics bones 1-14 in that model's order (the pelvis,
--- bone 0, was left free). Offsets are from a point on the floor, with both bodies facing +X; the attacker
--- kneels behind the victim. Bones are looked up by name, so other player models pose as well.
-local BONES = {
-	"ValveBiped.Bip01_Spine2", "ValveBiped.Bip01_R_UpperArm", "ValveBiped.Bip01_L_UpperArm",
-	"ValveBiped.Bip01_L_Forearm", "ValveBiped.Bip01_L_Hand", "ValveBiped.Bip01_R_Forearm",
-	"ValveBiped.Bip01_R_Hand", "ValveBiped.Bip01_R_Thigh", "ValveBiped.Bip01_R_Calf",
-	"ValveBiped.Bip01_Head1", "ValveBiped.Bip01_L_Thigh", "ValveBiped.Bip01_L_Calf",
-	"ValveBiped.Bip01_L_Foot", "ValveBiped.Bip01_R_Foot",
-}
-local PELVIS = "ValveBiped.Bip01_Pelvis"
-
+-- The first version's pose, 1:1: physics bones 1-14 of a standard player ragdoll (the pelvis, bone 0, is left
+-- free), as offsets from a point on the floor along the map's own axes. The attacker kneels behind the victim,
+-- both facing +X.
 local VICTIM_POS = {
 	Vector(4.1165, 0.3381, 24.5459), Vector(10.8860, -6.7129, 17.7129), Vector(14.3247, 6.6111, 24.6621),
 	Vector(10.5620, 11.8638, 14.9170), Vector(14.1567, 11.9358, 4.0127), Vector(8.0779, -10.6984, 7.0859),
@@ -353,15 +349,17 @@ local ATTACKER_ANG = {
 	Angle(4.1484, 25.9585, 65.9606), Angle(59.8345, 108.7074, 10.8020), Angle(5.1143, -177.7751, 61.3385),
 	Angle(46.2665, 113.9200, 15.2132), Angle(49.3107, -157.7391, 96.9051),
 }
--- attacker bones held in place (head, hands, feet, right upper arm); the rest hang from them and move
+-- attacker bones held in place (as the first version: 2, 5, 7, 10, 13, 14); the rest hang from them and move
 local ATTACKER_FROZEN = {[2] = true, [5] = true, [7] = true, [10] = true, [13] = true, [14] = true}
--- where the free pelvis starts: between the hips, so nothing snaps on the first tick
-local VICTIM_PELVIS = Vector(-6.9, 0.3, 24)
-local ATTACKER_PELVIS = Vector(-10.7, -0.8, 27)
--- the thrust: in under the ribs and up (the pose faces +X)
-local THRUST_DIR = Vector(0.8, 0, 0.6):GetNormalized()
+-- the thrust, as the first version: one kick at the start, then one every 0.3 s, on physics bone 11
+local THRUST_BONE = 11
+local THRUST_INTERVAL = 0.3
+local THRUST_FIRST = Vector(0, 0, 100000)
+local THRUST_KICK = Vector(0, 0, 750)
+-- the victim is in front of the attacker along +X: the way the explosion throws the body
+local POSE_FORWARD = Vector(1, 0, 0)
 
--- per model: physics bone of each pose bone, the pelvis, and the hit group of every physics bone
+-- per model: the hit group of every physics bone (for headshots and limb hits on the ragdolls)
 local ModelCache = {}
 
 local function HitGroupFor(name)
@@ -383,30 +381,11 @@ local function ModelInfo(rag)
 	local info = ModelCache[mdl]
 	if info then return info end
 	local count = rag:GetPhysicsObjectCount()
-	local map, used = {}, {}
-	local function phys(name)
-		local b = rag:LookupBone(name)
-		if not b then return nil end
-		local p = rag:TranslateBoneToPhysBone(b)
-		if p and p >= 0 and p < count and rag:TranslatePhysBoneToBone(p) == b then return p end
-		return nil
-	end
-	local pelvis = phys(PELVIS) or 0
-	used[pelvis] = true
-	for i, name in ipairs(BONES) do
-		local p = phys(name)
-		-- unnamed bones: fall back to the first version's numbering when the model has as many physics bones
-		if not p and count >= 15 then p = i end
-		if p and not used[p] then
-			map[i] = p
-			used[p] = true
-		end
-	end
 	local groups = {}
 	for p = 0, count - 1 do
 		groups[p] = HitGroupFor(rag:GetBoneName(rag:TranslatePhysBoneToBone(p)))
 	end
-	info = {map = map, pelvis = pelvis, groups = groups, count = count, posed = table.Count(map)}
+	info = {groups = groups, count = count}
 	ModelCache[mdl] = info
 	return info
 end
@@ -453,49 +432,51 @@ local function CopyLook(rag, ply)
 	rag:SetMaterial(ply:GetMaterial())
 end
 
-local function MakeRagdoll(ply, base, yaw, poses, angs, pelvisPos, frozen)
+-- spawned like the first version: the player's model at the victim's position, then posed bone by bone
+local function MakeRagdoll(ply, spawnPos)
 	local rag = ents.Create("prop_ragdoll")
 	if not IsValid(rag) then return nil end
 	CopyLook(rag, ply)
-	rag:SetPos(base)
-	rag:SetAngles(yaw)
-	-- players walk through it, bullets, knives and explosions still hit it
+	rag:SetPos(spawnPos)
+	-- players walk through it; bullets, knives and explosions still hit it
 	rag:SetCollisionGroup(COLLISION_GROUP_WEAPON)
-	-- the two ragdolls overlap (arms around the waist), so they must never collide with each other
-	rag:SetCustomCollisionCheck(true)
 	rag:Spawn()
 	rag:Activate()
-	if rag:GetPhysicsObjectCount() < 2 then
+	if rag:GetPhysicsObjectCount() < 15 then -- not a player ragdoll the pose fits
 		rag:Remove()
 		return nil
 	end
 	rag:SetNoDraw(true)
 	rag.CanPickup = false -- TTT's magneto-stick
-	rag.RMH_HeimlichRag = true
-
-	local info = ModelInfo(rag)
-	for i, p in pairs(info.map) do
-		local phys = rag:GetPhysicsObjectNum(p)
-		if IsValid(phys) then
-			local pos, ang = LocalToWorld(poses[i], angs[i], base, yaw)
-			phys:SetPos(pos)
-			phys:SetAngles(ang)
-			phys:SetVelocity(vector_origin)
-			phys:EnableMotion(not frozen[i])
-		end
-	end
-	local pelvis = rag:GetPhysicsObjectNum(info.pelvis)
-	if IsValid(pelvis) then
-		pelvis:SetPos((LocalToWorld(pelvisPos, angle_zero, base, yaw)))
-		pelvis:SetVelocity(vector_origin)
-		pelvis:EnableMotion(true)
-		pelvis:Wake()
-	end
-	return rag, info
+	return rag, ModelInfo(rag)
 end
 
-local ALL_FROZEN = {}
-for i = 1, #BONES do ALL_FROZEN[i] = true end
+-- the first version's victim loop
+local function PoseVictim(rag, basepos)
+	for i = 1, 14 do
+		local phys = rag:GetPhysicsObjectNum(i)
+		if IsValid(phys) then
+			phys:EnableCollisions(true)
+			phys:EnableMotion(false)
+			phys:SetPos(basepos + VICTIM_POS[i])
+			phys:SetAngles(VICTIM_ANG[i])
+		end
+	end
+end
+
+-- the first version's attacker loop
+local function PoseAttacker(rag, basepos)
+	for i = 1, 14 do
+		local phys = rag:GetPhysicsObjectNum(i)
+		if IsValid(phys) then
+			phys:SetPos(basepos + ATTACKER_POS[i])
+			phys:SetAngles(ATTACKER_ANG[i])
+			phys:EnableCollisions(false)
+			phys:EnableMotion(true)
+			if ATTACKER_FROZEN[i] then phys:EnableMotion(false) end
+		end
+	end
+end
 
 local function CanTake(ply)
 	return IsValid(ply) and ply:IsPlayer() and ply:Alive() and (not ply.IsTerror or ply:IsTerror())
@@ -658,29 +639,13 @@ function Think()
 		else
 			if not m.shown and now >= m.start + SETTLE then Show(m) end
 
-			-- the thrust: a spring pulls the attacker's hips along a smooth in-and-up curve every tick (the
-			-- first version kicked them with a velocity spike every 0.3 s)
-			local phys = m.drive
-			if m.shown and IsValid(phys) then
-				if not m.rest then
-					m.rest = phys:GetPos()
-					m.t0 = now
-				end
-				local t = now - m.t0
-				local w = 2 * math.pi * THRUST_HZ
-				local target = m.rest + m.dir * (THRUST_AMP * (0.5 - 0.5 * math.cos(w * t)))
-				local vel = (target - phys:GetPos()) * THRUST_GAIN + m.dir * (THRUST_AMP * 0.5 * w * math.sin(w * t))
-				phys:SetVelocity(vel)
-				phys:AddAngleVelocity(phys:GetAngleVelocity() * -0.3) -- damp the wobble
-				phys:Wake()
-
-				-- a thud on some of the thrusts, as the hips reach the victim
-				local cycle = math.floor(t * THRUST_HZ + 0.5)
-				if cycle ~= m.cycle then
-					m.cycle = cycle
-					if cycle > 0 and #SND_THUD > 0 and math.random(3) == 1 then
-						m.ragV:EmitSound(SND_THUD[math.random(#SND_THUD)], 70, math.random(95, 108), 0.8, CHAN_BODY)
-					end
+			-- the thrust, as the first version's 0.3 s timer: a 750 u/s upward kick on bone 11, and a 1-in-5 thud
+			while now >= m.nextThrust do
+				m.nextThrust = m.nextThrust + THRUST_INTERVAL
+				local phys = m.drive
+				if IsValid(phys) then phys:SetVelocity(THRUST_KICK) end
+				if m.shown and #SND_THUD > 0 and math.random(5) == 3 then
+					m.ragV:EmitSound(SND_THUD[math.random(#SND_THUD)], 75, 100, 1, CHAN_BODY)
 				end
 			end
 
@@ -706,25 +671,24 @@ function SWEP.RMH_Heimlich_Start(attacker, victim, wep)
 	if attacker == victim or not CanTake(attacker) or not CanTake(victim) then return false end
 
 	local posA, posV = attacker:GetPos(), victim:GetPos()
-	local fwd = posV - posA
-	fwd.z = 0
-	if fwd:LengthSqr() < 1 then fwd = attacker:GetAimVector() fwd.z = 0 end
-	fwd:Normalize()
-	local yaw = Angle(0, fwd:Angle().y, 0)
-	-- the victim's chest stays about where they stood; the attacker kneels in behind them
-	local base = FloorBelow(posV - fwd * 5, {attacker, victim})
+	-- the floor under the attacker (the first version started this trace 30 units below their feet)
+	local base = FloorBelow(posA, {attacker, victim})
 
-	local ragV, infoV = MakeRagdoll(victim, base, yaw, VICTIM_POS, VICTIM_ANG, VICTIM_PELVIS, ALL_FROZEN)
+	local ragV, infoV = MakeRagdoll(victim, posV)
 	if not ragV then return false end
-	local ragA, infoA = MakeRagdoll(attacker, base, yaw, ATTACKER_POS, ATTACKER_ANG, ATTACKER_PELVIS, ATTACKER_FROZEN)
+	local ragA, infoA = MakeRagdoll(attacker, posV)
 	if not ragA then
 		ragV:Remove()
 		return false
 	end
+	PoseVictim(ragV, base)
+	PoseAttacker(ragA, base)
 	ragA.RMH_HeimPartner = ragV
 	ragV.RMH_HeimPartner = ragA
-	ragA:CollisionRulesChanged()
-	ragV:CollisionRulesChanged()
+
+	-- the first version's opening kick
+	local drive = ragA:GetPhysicsObjectNum(THRUST_BONE)
+	if IsValid(drive) then drive:SetVelocity(THRUST_FIRST) end
 
 	local len = cv_time:GetFloat()
 	local now = CurTime()
@@ -733,8 +697,8 @@ function SWEP.RMH_Heimlich_Start(attacker, victim, wep)
 		ragA = ragA, ragV = ragV, infoA = infoA, infoV = infoV,
 		posA = posA, posV = posV, base = base,
 		start = now, finish = now + SETTLE + len,
-		drive = ragA:GetPhysicsObjectNum(infoA.pelvis),
-		dir = LocalToWorld(THRUST_DIR, angle_zero, vector_origin, yaw),
+		drive = drive, nextThrust = now + THRUST_INTERVAL,
+		dir = POSE_FORWARD,
 		nextVoice = math.huge,
 	}
 	-- holster first: once marked, PlayerSwitchWeapon blocks every switch
@@ -814,11 +778,6 @@ hook.Add("EntityTakeDamage", "RMH_Heimlich", function(ent, dmginfo)
 	ply:TakeDamageInfo(fwd)
 	ply.RMH_HeimForward = nil
 	return true -- the ragdoll itself takes nothing
-end)
-
--- the two ragdolls of a maneuver never collide with each other (they overlap by design)
-hook.Add("ShouldCollide", "RMH_Heimlich", function(a, b)
-	if a.RMH_HeimPartner == b then return false end
 end)
 
 ---------------------------------------------------------------------------------------------------------------
