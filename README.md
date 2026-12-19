@@ -459,6 +459,15 @@ The **Admin** page of the F1 menu has round actions (restart round, start a map 
 
 **Map vote thumbnails:** players only download a map's Workshop addon when that map is played, so they usually lack the other maps' thumbnails. The map vote now shows the map's Workshop preview image instead. Maps installed by hand (not from the Workshop) can be given a Workshop id in `data/mapvote/config.txt`: `"MapWorkshopIDs": {"ttt_mymap": "123456789"}`. Only convars starting with `rmh_ ttt_ tot_ randomat_ ttt2_ healthregen_` can be changed this way.
 
+**Performance:** the lag when a round resets (end of round → preparing) is smaller. Floor weapons and prep-phase respawn loadouts are handed out over a few ticks, Randomat only ends the events that ran, and several addons no longer do work every frame that changes nothing. On a test server (24 bots) the reset hitch fell from about 208 ms to 162 ms. Settings:
+
+| Convar | Default | What it does |
+|---|---|---|
+| `rmh_floor_weapons_per_tick` | 12 | Floor weapons spawned per tick after a reset (0 = all at once, the old way) |
+| `rmh_perf_loadouts_per_tick` | 4 | Prep-phase loadouts given per tick (0 = all at once) |
+| `rmh_randomat_end_all_events` | 0 | 1 = end every registered Randomat event at each prep (old way) |
+| `rmh_perf_widgets` | 1 | Turns off GMod's sandbox widgets system, which TTT doesn't use; it turns back on by itself if a widget is ever created (0 = leave it on) |
+
 **Your own balance overrides:** create `garrysmod/data/rmhttt/balance.json`, for example:
 ```json
 { "weapon_ttt_awp": { "credits": 2, "LimitedStock": true }, "ttt_weapon_rpg": { "Primary": { "DefaultClip": 2 } } }
