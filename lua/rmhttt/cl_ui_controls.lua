@@ -74,7 +74,7 @@ end
 C.Box = Box
 
 local function ReadableOn(col)
-	return (col.r * 0.299 + col.g * 0.587 + col.b * 0.114) > 160
+	return T.DarkTextOn(col)
 end
 
 local text_dark, text_light = Color(18, 20, 26), Color(255, 255, 255)
@@ -95,6 +95,53 @@ local function ThemeHook(pnl)
 		if self.ApplyTheme then self:ApplyTheme() end
 	end)
 end
+
+-- word wrap: lines of text that fit a width (cached per text/font/width). "\n" starts a new line.
+local wrapcache, wrapcount = {}, 0
+local function WrapText(text, font, width)
+	text = tostring(text or "")
+	width = math.max(10, math.floor(width))
+	local key = font .. "\1" .. width .. "\1" .. text
+	local c = wrapcache[key]
+	if c then return c end
+	surface.SetFont(font)
+	local lines = {}
+	for para in string.gmatch(text .. "\n", "(.-)\n") do
+		local line = ""
+		for word in string.gmatch(para, "%S+") do
+			local try = line == "" and word or (line .. " " .. word)
+			if line == "" or surface.GetTextSize(try) <= width then
+				line = try
+			else
+				lines[#lines + 1] = line
+				line = word
+			end
+		end
+		lines[#lines + 1] = line
+	end
+	if wrapcount > 2000 then wrapcache, wrapcount = {}, 0 end
+	wrapcache[key] = lines
+	wrapcount = wrapcount + 1
+	return lines
+end
+C.WrapText = WrapText
+
+local function LineHeight(font)
+	surface.SetFont(font)
+	local _, h = surface.GetTextSize("Ag")
+	return h
+end
+C.LineHeight = LineHeight
+
+-- sets a docked panel's height and has its parent lay out again (only when it really changed)
+local function FitTall(pnl, h)
+	h = math.ceil(h)
+	if pnl:GetTall() == h then return end
+	pnl:SetTall(h)
+	local par = pnl:GetParent()
+	if IsValid(par) then par:InvalidateLayout() end
+end
+C.FitTall = FitTall
 
 ---------------------------------------------------------------------------
 -- RMHFrame
@@ -417,10 +464,12 @@ end
 local function ButtonTextColour(self)
 	local bg = self:BackgroundColor()
 	local col
+	-- glass: unselected tabs/ghost buttons sit on a see-through veil over the world, so they use the full text
+	-- colour (the dim grey was hard to read on bright maps)
 	if self.style == "ghost" then
-		col = (self.selected or self.Hovered) and T.Col("text") or T.Col("dim")
+		col = (self.selected or self.Hovered or T.Glass()) and T.Col("text") or T.Col("dim")
 	elseif self.style == "tab" and not self.selected then
-		col = self.Hovered and T.Col("text") or T.Col("dim")
+		col = (self.Hovered or T.Glass()) and T.Col("text") or T.Col("dim")
 	else
 		col = TextOn(bg)
 		if self.style == "normal" then col = T.Col("text") end
@@ -450,12 +499,19 @@ local function PaintButtonBG(self, w, h)
 
 	local bg = self:BackgroundColor()
 	if not self:IsEnabled() then
-		Box(0, 0, w, h, WithAlpha(T.Col("panel"), 140), r)
+		local p = T.Col("panel")
+		Box(0, 0, w, h, WithAlpha(p, T.Glass() and p.a * 0.6 or 140), r)
 		return
 	end
 	if st == "normal" or (st == "tab" and not self.selected) then
-		local target = T.IsLight() and color_black or color_white
-		Box(0, 0, w, h, Mix(bg, target, 0.08 * hv + 0.05 * dn, 255), r)
+		if T.Glass() then
+			-- glass: panel is a faint white veil. Keep it see-through (forcing it opaque made white buttons
+			-- with white text) and let hover/press only thicken the veil.
+			Box(0, 0, w, h, WithAlpha(bg, math.min(255, bg.a + 26 * hv + 14 * dn)), r)
+		else
+			local target = T.IsLight() and color_black or color_white
+			Box(0, 0, w, h, Mix(bg, target, 0.08 * hv + 0.05 * dn, 255), r)
+		end
 		if self.selected then
 			local a = T.Accent()
 			Box(0, 0, w, h, WithAlpha(a, 60), r)
@@ -495,7 +551,12 @@ local function PaintButtonLabel(self, w, h)
 	-- a caller's inset still moves left-aligned text (never back under the icon)
 	if self.inset and (a == 4 or a == 7 or a == 1) then tx = math.max(tx, self.inset) end
 	if tw > 0 then
-		draw.SimpleText(text, font, tx, math.floor(h / 2), self.rmh_textcol or ButtonTextColour(self), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		local col = self.rmh_textcol or ButtonTextColour(self)
+		-- light text gets a soft shadow so it stays readable whatever shows through a glass button
+		if not ReadableOn(col) then
+			draw.SimpleText(text, font, tx + 1, math.floor(h / 2) + 1, WithAlpha(color_black, math.min(140, (col.a or 255) * 0.55)), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		end
+		draw.SimpleText(text, font, tx, math.floor(h / 2), col, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 	end
 end
 
@@ -632,7 +693,19 @@ function CB:Init()
 end
 
 function CB:ApplyTheme()
-	self:SetTall(S(self.desc and 44 or 30))
+	if not self.desc then self:SetTall(S(30)) end
+	self:InvalidateLayout()
+end
+
+-- the description wraps under the label (it used to be one line, cut off when long)
+function CB:DescLines(w)
+	return WrapText(self.desc, F(13, 400), w - S(38) - S(18))
+end
+
+function CB:PerformLayout(w, h)
+	if not self.desc or w <= S(60) then return end
+	local lines = self:DescLines(w)
+	FitTall(self, S(26) + #lines * LineHeight(F(13, 400)) + S(6))
 end
 
 local panelmeta = FindMetaTable("Panel")
@@ -684,7 +757,12 @@ function CB:Paint(w, h)
 	local tc = self:IsEnabled() and T.Col("text") or T.Col("dim")
 	if self.desc then
 		draw.SimpleText(self.label, F(15, 600), S(2), S(14), tc, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-		draw.SimpleText(self.desc, F(13, 400), S(2), S(32), T.Col("dim"), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		local df = F(13, 400)
+		local lh = LineHeight(df)
+		local dc = T.Col("dim")
+		for i, line in ipairs(self:DescLines(w)) do
+			draw.SimpleText(line, df, S(2), S(26) + (i - 1) * lh, dc, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+		end
 	else
 		draw.SimpleText(self.label, F(15, 500), S(2), h / 2, tc, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 	end
@@ -784,9 +862,16 @@ end
 
 function SL:Paint(w, h)
 	local tc = self:IsEnabled() and T.Col("text") or T.Col("dim")
-	draw.SimpleText(self.label, F(15, 500), S(2), S(12), tc, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 	local fmt = self.decimals > 0 and ("%." .. self.decimals .. "f") or "%d"
-	draw.SimpleText(string.format(fmt, self.value) .. self.suffix, F(15, 700), w - S(2), S(12), T.Accent(), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+	local vtext = string.format(fmt, self.value) .. self.suffix
+	local vf = F(15, 700)
+	surface.SetFont(vf)
+	local vw = surface.GetTextSize(vtext)
+	-- a long label is shortened instead of running under the value
+	local lf = F(15, 500)
+	local label = (R.Skin and R.Skin.Fit) and R.Skin.Fit(self.label, lf, math.max(S(40), w - vw - S(16))) or self.label
+	draw.SimpleText(label, lf, S(2), S(12), tc, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+	draw.SimpleText(vtext, vf, w - S(2), S(12), T.Accent(), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
 	local tx, ty, tw, th = self:TrackRect()
 	local f = (self.value - self.min) / math.max(1e-6, self.max - self.min)
 	Box(tx, ty, tw, th, T.Col("solid_panel"), math.floor(th / 2))
@@ -1105,15 +1190,45 @@ function C.Header(parent, text, sub)
 	return p
 end
 
+-- docked help text that wraps itself and grows to fit every line. It was a wrapped DLabel: its height could
+-- lag behind its width, and the text, centred vertically, then spilled over the controls above and below.
+local HELP = {}
+function HELP:Init()
+	self.text = ""
+	self.fontsize = 14
+	self:SetTall(S(18))
+	self:SetMouseInputEnabled(false)
+	ThemeHook(self)
+end
+function HELP:ApplyTheme() self:InvalidateLayout() end
+function HELP:SetText(t) self.text = tostring(t or "") self:InvalidateLayout() end
+function HELP:GetText() return self.text end
+function HELP:SetTextColor(col) self.col = col end
+function HELP:SetFontSize(size) self.fontsize = size self:InvalidateLayout() end
+function HELP:SetFont() end -- DLabel compatibility: the theme font is used
+function HELP:SetWrap() end
+function HELP:SetAutoStretchVertical() end
+function HELP:SetContentAlignment() end
+function HELP:PerformLayout(w)
+	if w <= 1 then return end
+	local font = F(self.fontsize, 400)
+	FitTall(self, #WrapText(self.text, font, w) * LineHeight(font) + S(2))
+end
+function HELP:Paint(w, h)
+	local font = F(self.fontsize, 400)
+	local lh = LineHeight(font)
+	local col = self.col or T.Col("dim")
+	for i, line in ipairs(WrapText(self.text, font, w)) do
+		draw.SimpleText(line, font, 0, (i - 1) * lh, col, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+	end
+end
+vgui.Register("RMHHelpText", HELP, "Panel")
+
 function C.Help(parent, text)
-	local l = vgui.Create("DLabel", parent)
+	local l = vgui.Create("RMHHelpText", parent)
 	l:Dock(TOP)
 	l:DockMargin(0, 0, 0, S(6))
-	l:SetWrap(true)
-	l:SetAutoStretchVertical(true)
 	l:SetText(text)
-	l:SetFont(F(14, 400))
-	l.Think = function(s) s:SetTextColor(T.Col("dim")) end
 	return l
 end
 
@@ -1223,7 +1338,8 @@ local function HeaderPaint(s, w, h)
 	local a = T.Accent()
 	surface.SetDrawColor(a.r, a.g, a.b, 90)
 	surface.DrawRect(S(8), h - 1, w - S(16), 1)
-	return true
+	-- no `return true`: on a DCategoryHeader (a DButton) that also stops GMod drawing the title text, which left
+	-- every section header of other addons' pages blank
 end
 
 -- restyles one panel; returns true when its children must be left alone
@@ -1245,6 +1361,7 @@ local function StylePanel(p, cls)
 	elseif cls == "DTextEntry" then
 		p.placeholder = p.placeholder or ""
 		p.Paint = TE.Paint
+		if not p.rmh_bigfont and p:GetFont() == "DermaDefault" then p:SetFont(F(14, 500)) end
 	elseif cls == "DComboBox" then
 		p.Paint = CO.Paint
 		p.UpdateColours = CO.UpdateColours
@@ -1269,6 +1386,14 @@ local function StylePanel(p, cls)
 		p.UpdateColours = BTN.UpdateColours
 		p.m_colText = nil
 		if p:GetFont() == "DermaDefault" then p:SetFont(F(14, 600)) else p:ApplySchemeSettings() end
+	elseif cls == "DNumSlider" then
+		-- the typed-number box: a readable font and room for it (it kept DermaDefault, tiny at 1080p+)
+		local te = p.TextArea
+		if IsValid(te) then
+			te:SetWide(math.max(te:GetWide(), S(56)))
+			te:SetFont(F(15, 700))
+			te.rmh_bigfont = true
+		end
 	elseif cls == "DLabel" then
 		ThemeLabel(p)
 	elseif cls == "DPanelList" or cls == "DScrollPanel" or cls == "DCategoryList" then

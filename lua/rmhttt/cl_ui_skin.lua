@@ -70,7 +70,15 @@ function SK.Alpha(col, a)
 	return c
 end
 
-function SK.A(key, a) return SK.Alpha(R.Theme.Col(key), a) end
+-- With the glass preset bg/bg2/panel are see-through veils (panel is white): an alpha written for the solid
+-- presets (e.g. SK.A("panel", 150)) would paint a nearly opaque white box under white text, so for those keys
+-- the alpha is scaled by how see-through the veil is.
+local VEIL = {bg = true, bg2 = true, panel = true}
+function SK.A(key, a)
+	local col = R.Theme.Col(key)
+	if VEIL[key] and R.Theme.Glass() then a = a * col.a / 255 end
+	return SK.Alpha(col, a)
+end
 
 -- reusable scratch colour for one-off draws (never store it)
 local scratch = Color(0, 0, 0, 0)
@@ -106,7 +114,7 @@ end
 -- readable text colour on top of a background colour (cached black/white)
 local dark_text, light_text = Color(20, 22, 28), Color(255, 255, 255)
 function SK.TextOn(col)
-	return (col.r * 0.299 + col.g * 0.587 + col.b * 0.114) > 160 and dark_text or light_text
+	return T.DarkTextOn(col) and dark_text or light_text
 end
 
 ---------------------------------------------------------------------------

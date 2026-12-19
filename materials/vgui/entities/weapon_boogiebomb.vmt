@@ -1,1 +1,1 @@
-"UnlitGeneric"{"$baseTexture" "vgui/entities/weapon_boogiebomb""$vertexcolor" 		1 "$vertexalpha" 		1 "$nolod" 			1 "Proxies"{"AnimatedTexture"{"animatedTextureVar" "$basetexture""animatedTextureFrameNumVar" "$frame""animatedTextureFrameRate" "12"}}
+"UnlitGeneric"{"$baseTexture" "vgui/entities/weapon_boogiebomb""$vertexcolor" 		1 "$vertexalpha" 		1 "$nolod" 			1 "Proxies"{"AnimatedTexture"{"animatedTextureVar" "$basetexture""animatedTextureFrameNumVar" "$frame""animatedTextureFrameRate" "12"}}}
