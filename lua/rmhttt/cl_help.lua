@@ -7,8 +7,8 @@
 --     hidden: tabs other addons add (Randomat...) are listed in the side menu under "Addons"
 --   * the Settings tab is found by its translated name and keeps :AddItem(panel) (Grenade Trajectories uses it)
 -- Tabs other addons build out of plain Derma are restyled with RMHTTT.Controls.Themify.
--- F1 opens it and F1 again closes it; it reopens at the page you had open. rmh_ui_classic_help 1 brings back
--- TTT's own window for F1. If building the RMH window fails for any reason, TTT's own window opens instead.
+-- F1 opens it and F1 again closes it; it reopens at the page you had open. TTT's own grey window is gone: if
+-- the RMH window ever fails to build, the error is printed and a chat line says so.
 
 if not CLIENT then return end
 
@@ -16,8 +16,6 @@ RMHTTT = RMHTTT or {}
 local R = RMHTTT
 local H = R.Help or {}
 R.Help = H
-
-local cv_classic = CreateClientConVar("rmh_ui_classic_help", "0", true, false, "Use TTT's original F1 window instead of the RMH one", 0, 1)
 
 local function S(px) return R.Theme.S(px) end
 local function F(size, weight) return R.Skin and R.Skin.F(size, weight) or R.Theme.Font(size, weight) end
@@ -483,20 +481,9 @@ end
 ---------------------------------------------------------------------------
 -- hook into TTT: HELPSCRN:Show and the ttt_helpscreen command (F1 runs it) both open the RMH window
 ---------------------------------------------------------------------------
-local classic_cmd
-local in_classic = false
-local function ShowClassic()
-	if in_classic then return end
-	in_classic = true
-	local ok, err = pcall(function()
-		if HELPSCRN and HELPSCRN.RMH_ClassicShow then
-			HELPSCRN.RMH_ClassicShow(HELPSCRN)
-		elseif classic_cmd then
-			classic_cmd(LocalPlayer(), "ttt_helpscreen", {}, "")
-		end
-	end)
-	in_classic = false
-	if not ok then ErrorNoHalt("[RMH TTT] TTT's F1 window failed: " .. tostring(err) .. "\n") end
+local function Fail(why)
+	ErrorNoHalt("[RMH TTT] F1 window: " .. tostring(why) .. "\n")
+	chat.AddText(Color(255, 120, 120), "[RMH] ", color_white, "The help and settings window could not open (see the console).")
 end
 
 function H.Toggle()
@@ -504,12 +491,11 @@ function H.Toggle()
 		H.Frame:Close() -- F1 while open closes it
 		return
 	end
-	if cv_classic:GetBool() or not Ready() then return ShowClassic() end
+	if not Ready() then return Fail("the RMH interface is not loaded yet") end
 	local ok, err = pcall(H.Open)
 	if not ok then
-		ErrorNoHalt("[RMH TTT] F1 window failed, using TTT's own: " .. tostring(err) .. "\n")
 		if IsValid(H.Frame) then H.Frame:Remove() end
-		ShowClassic()
+		Fail(err)
 	end
 end
 
@@ -518,14 +504,11 @@ local function HelpCommand() H.Toggle() end
 local function Install()
 	if HELPSCRN and not HELPSCRN.RMH_Installed then
 		HELPSCRN.RMH_Installed = true
-		HELPSCRN.RMH_ClassicShow = HELPSCRN.Show
 		HELPSCRN.Show = function() H.Toggle() end
 	end
 	-- the gamemode's command may not go through the global HELPSCRN (forks keep it local): take it over
 	local cmds = concommand.GetTable and concommand.GetTable()
-	local cur = istable(cmds) and cmds["ttt_helpscreen"]
-	if cur and cur ~= HelpCommand then classic_cmd = cur end
-	if cur ~= HelpCommand then concommand.Add("ttt_helpscreen", HelpCommand) end
+	if not (istable(cmds) and cmds["ttt_helpscreen"] == HelpCommand) then concommand.Add("ttt_helpscreen", HelpCommand) end
 end
 
 hook.Add("PostGamemodeLoaded", "RMH_HelpScreen", Install)

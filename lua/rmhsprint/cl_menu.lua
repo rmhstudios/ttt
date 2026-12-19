@@ -715,29 +715,18 @@ end, nil, "Print the RMH Sprint compatibility report.")
 -- TTT F1 settings integration
 ---------------------------------------------------------------------------
 hook.Add("TTTSettingsTabs", "RMHSprint_SettingsTab", function(dtabs)
-	-- RMH: the RMH F1 window already lists the Sprint page in its side menu
-	if dtabs.rmh_unified then return end
+	-- RMH: with RMH TTT the F1 window is RMH's own, and it lists the Sprint page in its side menu. This tab is
+	-- only for RMH Sprint on its own, in TTT's original window.
+	if dtabs.rmh_unified or RMHAvailable() then return end
+	RMH = false
 	local holder = vgui.Create("DPanel", dtabs)
 	holder:StretchToParent(0, 0, dtabs:GetPadding() * 2, 0)
 	holder.Paint = function() end
 
-	RMH = RMHAvailable()
-	local top = Button(holder, RMH and "Open the RMH window at Sprint (or type !sprint in chat)"
-		or "Open the full RMH Sprint window (or type !sprint in chat)")
+	local top = Button(holder, "Open the full RMH Sprint window (or type !sprint in chat)")
 	top:Dock(TOP)
-	if RMH then
-		holder.rmh_native = true -- already themed: the RMH F1 window's restyle pass leaves it alone
-		-- a solid backing: the RMH colours are made for a dark window, TTT's grey one made them hard to read
-		holder.Paint = function(_, w, h)
-			RMHTTT.Controls.Box(0, 0, w, h, RMHTTT.Theme.Col("solid_bg"), RMHTTT.Theme.Radius())
-		end
-		holder:DockPadding(S(6), S(6), S(6), S(6))
-		top:SetStyle("primary")
-		top:DockMargin(0, 0, 0, S(6))
-	else
-		top:SetTall(24)
-		top:DockMargin(0, 0, 0, 4)
-	end
+	top:SetTall(24)
+	top:DockMargin(0, 0, 0, 4)
 	top.DoClick = function()
 		-- Close TTT's settings window (the top-level panel holding the tabs).
 		local p = dtabs

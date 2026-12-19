@@ -1,7 +1,6 @@
 -- RMH TTT - settings pages.
 -- They are shown in the F1 window (cl_help.lua), which is the RMH menu. Open it at a page with:
 --   F1   |   rmh_menu [page id]   |   !rmh or /rmh in chat
--- With TTT's own F1 window (rmh_ui_classic_help 1) the pages are also on its "RMH" tab.
 --
 -- Pages come from RMHTTT.Settings (cl_theme.lua):
 --   RMHTTT.Settings.Register(id, {title = "...", icon = "icon16/x.png", order = 10, admin = false,
@@ -415,7 +414,7 @@ Menu.RegisterBuiltins = RegisterBuiltins
 hook.Add("Initialize", "RMH_MenuPages", function() RegisterBuiltins() end)
 
 ---------------------------------------------------------------------------
--- menu body (shared by the window and the F1 tab)
+-- page visibility (admin pages only for admins)
 ---------------------------------------------------------------------------
 local function CanSee(page)
 	if not page.admin then return true end
@@ -423,106 +422,6 @@ local function CanSee(page)
 	return IsValid(lp) and R.CanConfigure and R.CanConfigure(lp) or false
 end
 Menu.CanSee = CanSee
-
-local function BuildBody(parent, startpage, navw)
-	RegisterBuiltins()
-	local body = {pages = {}, buttons = {}}
-
-	local nav = vgui.Create("RMHScroll", parent)
-	nav:Dock(LEFT)
-	nav:DockMargin(0, 0, S(10), 0)
-	nav:SetWide(S(navw or 190))
-	nav.Paint = function(s, w, h)
-		R.Controls.Box(0, 0, w, h, R.Theme.Col("bg2"), R.Theme.Radius())
-	end
-	nav:GetCanvas():DockPadding(S(6), S(6), S(6), S(6))
-
-	local content = vgui.Create("Panel", parent)
-	content:Dock(FILL)
-	body.content = content
-
-	function body:Select(id)
-		local page = R.Settings.pages[id]
-		if not page then return end
-		self.current = id
-		for pid, b in pairs(self.buttons) do
-			if IsValid(b) then b:SetSelected(pid == id) end
-		end
-		for pid, pnl in pairs(self.pages) do
-			if IsValid(pnl) then pnl:SetVisible(pid == id) end
-		end
-		if not IsValid(self.pages[id]) then
-			local holder = vgui.Create("Panel", content)
-			holder:Dock(FILL)
-			local ok, err = pcall(page.build, holder)
-			if not ok then
-				ErrorNoHalt("[RMH] settings page '" .. tostring(id) .. "' failed: " .. tostring(err) .. "\n")
-				holder:Clear()
-				local l = vgui.Create("DLabel", holder)
-				l:Dock(FILL)
-				l:SetContentAlignment(5)
-				l:SetWrap(true)
-				l:SetText("This page could not be built:\n" .. tostring(err))
-				l:SetTextColor(R.Theme.Bad)
-			end
-			self.pages[id] = holder
-		end
-		content:InvalidateLayout()
-	end
-
-	-- rebuild built pages when the scale/font changes (sizes are applied when a page is built)
-	local lastkey
-	local function SizeKey()
-		local f = GetConVar("rmh_ui_font")
-		return tostring(R.Theme.Scale()) .. "|" .. (f and f:GetString() or "")
-	end
-	lastkey = SizeKey()
-	hook.Add("RMHTTT_ThemeChanged", content, function()
-		local k = SizeKey()
-		if k == lastkey then return end
-		lastkey = k
-		timer.Simple(0, function()
-			if not IsValid(content) then return end
-			for pid, pnl in pairs(body.pages) do
-				if IsValid(pnl) then pnl:Remove() end
-				body.pages[pid] = nil
-			end
-			nav:SetWide(S(navw or 190))
-			for _, b in pairs(body.buttons) do
-				if IsValid(b) then b:SetTall(S(34)) b:SetTextInset(S(32), 0) end
-			end
-			if body.current then body:Select(body.current) end
-		end)
-	end)
-
-	local first
-	for _, page in ipairs(R.Settings.Sorted()) do
-		if CanSee(page) and isfunction(page.build) then
-			local b = vgui.Create("RMHButton")
-			nav:AddItem(b)
-			b:Dock(TOP)
-			b:DockMargin(0, 0, 0, S(4))
-			b:SetStyle("tab")
-			b:SetTall(S(34))
-			b:SetText(tostring(page.title or page.id))
-			if page.icon then b:SetIcon(page.icon) end
-			b:SetContentAlignment(4)
-			b:SetTextInset(S(32), 0)
-			local id = page.id
-			b.DoClick = function() body:Select(id) end
-			body.buttons[id] = b
-			first = first or id
-		end
-	end
-
-	if startpage and body.buttons[startpage] then
-		body:Select(startpage)
-	elseif first then
-		body:Select(first)
-	end
-	return body
-end
-Menu.BuildBody = BuildBody
 
 ---------------------------------------------------------------------------
 -- open: the F1 window at a page (the pages are its side menu)
@@ -559,44 +458,4 @@ hook.Add("OnPlayerChat", "RMH_MenuChat", function(ply, text)
 		timer.Simple(0, function() Menu.Open() end) -- after the chatbox has closed
 		return true
 	end
-end)
-
----------------------------------------------------------------------------
--- TTT F1 settings tab
----------------------------------------------------------------------------
--- only for TTT's own window (rmh_ui_classic_help 1): the RMH F1 window lists the pages in its side menu
-hook.Add("TTTSettingsTabs", "RMH_SettingsTab", function(dtabs)
-	if not Ready() or dtabs.rmh_unified then return end
-	local ok, err = pcall(function()
-		local holder = vgui.Create("DPanel", dtabs)
-		holder:SetPaintBackground(false)
-		holder:StretchToParent(0, 0, dtabs:GetPadding() * 2, 0)
-		-- a solid backing: the RMH colours are made for a dark window, TTT's grey one made them hard to read
-		holder.Paint = function(_, w, h) R.Controls.Box(0, 0, w, h, R.Theme.Col("solid_bg"), R.Theme.Radius()) end
-		holder:DockPadding(6, 6, 6, 6)
-		holder.rmh_native = true
-
-		local top = vgui.Create("RMHButton", holder)
-		top:Dock(TOP)
-		top:DockMargin(0, 0, 0, 6)
-		top:SetStyle("primary")
-		top:SetText("Open the RMH window  (or type !rmh in chat)")
-		top.DoClick = function()
-			-- close TTT's help window (the top-level panel holding the tabs), then open ours
-			local p = dtabs
-			local world = vgui.GetWorldPanel()
-			while IsValid(p:GetParent()) and p:GetParent() ~= world do p = p:GetParent() end
-			if IsValid(p) and p ~= world then
-				if p.Close then p:Close() else p:Remove() end
-			end
-			Menu.Open()
-		end
-
-		local inner = vgui.Create("Panel", holder)
-		inner:Dock(FILL)
-		BuildBody(inner, nil, 150)
-
-		dtabs:AddSheet("RMH", holder, "icon16/palette.png", false, false, "RMH interface settings")
-	end)
-	if not ok then ErrorNoHalt("[RMH] F1 settings tab failed: " .. tostring(err) .. "\n") end
 end)
