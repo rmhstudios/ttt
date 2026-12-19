@@ -22,8 +22,12 @@ R.Balance = {
 	-- AWP: one bullet that kills wherever it hits (limb x0.55, body armour -30 % and a low-karma damage factor
 	-- all left 125 short of 100), as Stig's shop text already promised ("1-shot-kill, only has 1 ammo").
 	-- Was 125 dmg x 2 shots. One guaranteed kill = 1 credit. Also covers TTT Weapon Collection's AWP (same class).
-	weapon_ttt_awp = {Primary = {Damage = 1000, ClipSize = 1, DefaultClip = 1},
-		EquipMenuData = {desc = "AWP sniper rifle.\n\nOne shot, and it kills wherever it hits\n(arms, legs and through body armour).\n\nOnly has 1 bullet."}},
+	-- The Workshop AWP on the server is the "(Unsilenced)" version (loud AWP shot, IsSilent false); the traitor
+	-- AWP is meant to be the silenced one: suppressed shot heard only nearby (like the silenced pistol, 50 dB)
+	-- and no death scream
+	weapon_ttt_awp = {IsSilent = true,
+		Primary = {Damage = 1000, ClipSize = 1, DefaultClip = 1, Sound = "Weapon_M4A1.Silenced", SoundLevel = 50},
+		EquipMenuData = {desc = "Silenced AWP sniper rifle.\n\nOne shot, and it kills wherever it hits\n(arms, legs and through body armour).\nQuiet shot, and victims die without a scream.\n\nOnly has 1 bullet."}},
 	-- H.U.G.E-249: 7 -> 10 per bullet (117 -> 167 DPS, 15 -> 10 body shots). Still the 0.06 s fire rate and the
 	-- wide 0.09 cone, so it shreds up close and sprays at range
 	weapon_zm_sledge = {Primary = {Damage = 10}},
@@ -41,7 +45,10 @@ R.Balance = {
 	-- rocket 175 dmg / r200 at point blank, growing with flight time; 1 loaded + rmh_rpg_spare_rockets (1)
 	ttt_weapon_rpg = {Primary = {ClipSize = 1, DefaultClip = 1, ClipMax = 2}},
 	-- katana: slash = Damage x random(6-10); was 60-100 per 0.6 s swing at 1.75x move speed (speed is now rmh_katana_speed, 1.3)
-	genji_melee = {LimitedStock = true, Primary = {Damage = 7}},
+	-- right-click dash: ~380 units in 0.24 s, cuts each player it passes through for 25, recharges in 6 s
+	-- (rmh_katana_dash_distance / _damage / _cooldown)
+	genji_melee = {LimitedStock = true, Primary = {Damage = 7},
+		EquipMenuData = {desc = "Genji's katana. Fast slashes and you move faster while holding it.\n\nRight-click: dash forward, cutting everyone\nyou pass through. Recharges in a few seconds\n(bar under the crosshair)."}},
 	-- taser: 3 charges; paralysis is now rmh_stungun_paralyze (6 s, was 10)
 	stungun = {LimitedStock = true},
 	-- banana: 15 sub-bombs x 90 blast damage (r230) - a room wipe
@@ -193,7 +200,8 @@ R.BalanceApplied = R.BalanceApplied or {}
 local ALLOWED = {
 	credits = true, LimitedStock = true, AllowDrop = true, CanBuy = true, Kind = true, Slot = true, AutoSpawnable = true,
 	HeadshotMultiplier = true, DeploySpeed = true, IsSilent = true, NoSights = true, AmmoEnt = true,
-	Primary = {Damage = true, Delay = true, Cone = true, Recoil = true, NumShots = true, ClipSize = true, ClipMax = true, DefaultClip = true, Automatic = true, Ammo = true},
+	Primary = {Damage = true, Delay = true, Cone = true, Recoil = true, NumShots = true, ClipSize = true, ClipMax = true, DefaultClip = true, Automatic = true, Ammo = true,
+		Sound = true, SoundLevel = true},
 	Secondary = {Damage = true, Delay = true, ClipSize = true, DefaultClip = true},
 	EquipMenuData = {type = true, desc = true},
 }

@@ -3,18 +3,23 @@ util.AddNetworkString("RAM_MapVoteUpdate")
 util.AddNetworkString("RAM_MapVoteCancel")
 util.AddNetworkString("RTV_Delay")
 util.AddNetworkString("RMH_MapVoteThumbs")
+util.AddNetworkString("RMH_MapThumbReq")
+util.AddNetworkString("RMH_MapThumbData")
 
 -- RMH: map -> Workshop id of the mounted addon that holds it. Players only download a map's addon when
--- that map is played, so they usually lack the thumbnails of the other maps in the vote. Clients fetch
--- the Workshop preview image instead. Maps installed by hand can be listed in mapvote/config.txt as
+-- that map is played, so they usually lack the thumbnails of the other maps in the vote. If any addon on the
+-- server has the thumbnail image, the server sends that file; otherwise clients fetch the Workshop preview. Maps installed by hand can be listed in mapvote/config.txt as
 -- "MapWorkshopIDs": {"ttt_mymap": "123456789"}.
 --
 -- RMH: also the set of maps that come from Workshop addons tagged "map" (map packs such as "TTT Map Pack 1"
 -- hold cs_, de_ and xmas_ maps that the "ttt_" prefix filter hid from the vote), and how many maps each
 -- addon holds (a pack's preview picture is the pack's, so its maps get no Workshop preview).
+-- RMH: a map can be in several mounted addons (a map pack and the map's own addon): map_wsid prefers the addon
+-- that holds that map alone, whose Workshop picture is the map's.
 local map_wsid, map_from_mapaddon, addon_mapcount
 local function MapWorkshopIDs()
     if map_wsid then return map_wsid end
+    local holders = {}
     map_wsid, map_from_mapaddon, addon_mapcount = {}, {}, {}
     for _, a in ipairs(engine.GetAddons() or {}) do
         if a.mounted ~= false and a.wsid and a.title and a.title ~= "" then
@@ -25,14 +30,97 @@ local function MapWorkshopIDs()
             for _, f in ipairs(file.Find("maps/*.bsp", a.title) or {}) do
                 local m = string.lower(string.StripExtension(f))
                 n = n + 1
-                if not map_wsid[m] then map_wsid[m] = id end
+                holders[m] = holders[m] or {}
+                table.insert(holders[m], id)
                 if ismap then map_from_mapaddon[m] = true end
             end
             addon_mapcount[id] = (addon_mapcount[id] or 0) + n
         end
     end
+    for m, ids in pairs(holders) do
+        local best = ids[1]
+        for _, id in ipairs(ids) do
+            if (addon_mapcount[id] or 0) < (addon_mapcount[best] or 0) then best = id end
+        end
+        map_wsid[m] = best
+    end
     return map_wsid
 end
+
+-- RMH: a thumbnail image somewhere on the server: any mounted addon (map packs, other map addons, a map vote
+-- addon's icons) or the server's own garrysmod folder. Players who don't have the map get it from the server.
+local THUMB_MAX = 2 * 1024 * 1024
+local THUMB_PATHS = {"maps/thumb/%s.png", "maps/%s.png", "maps/thumb/%s.jpg", "maps/%s.jpg",
+    "materials/mapvote/%s.png", "materials/mapvote/%s.jpg", "materials/maps/%s.png", "materials/maps/thumb/%s.png"}
+local thumb_files = {}
+local function ServerThumb(map)
+    local m = string.lower(map)
+    local t = thumb_files[m]
+    if t ~= nil then return t or nil end
+    thumb_files[m] = false
+    for _, pat in ipairs(THUMB_PATHS) do
+        local path = string.format(pat, m)
+        if file.Exists(path, "GAME") then
+            local f = file.Open(path, "rb", "GAME")
+            if f then
+                local size = f:Size()
+                local data = size > 0 and size <= THUMB_MAX and f:Read(size) or nil
+                f:Close()
+                if data and #data == size then
+                    t = {data = data, crc = util.CRC(data), ext = string.GetExtensionFromFilename(path)}
+                    thumb_files[m] = t
+                    return t
+                end
+            end
+        end
+    end
+    return nil
+end
+
+-- requested thumbnails go out in pieces, a few per tick, so a vote doesn't overflow anyone's net buffer
+local THUMB_CHUNK = 24000
+local thumb_queue = {} -- ply -> list of {map, t, pos}
+net.Receive("RMH_MapThumbReq", function(_, ply)
+    if not (MapVote.Allow and istable(MapVote.CurrentMaps)) then return end
+    local allowed = {}
+    for _, m in ipairs(MapVote.CurrentMaps) do allowed[string.lower(m)] = m end
+    ply.rmh_thumbs_sent = ply.rmh_thumbs_sent or {}
+    local q = thumb_queue[ply] or {}
+    local n = math.min(net.ReadUInt(8), 32)
+    for _ = 1, n do
+        local name = allowed[string.lower(net.ReadString())]
+        local t = name and ServerThumb(name)
+        if t and not ply.rmh_thumbs_sent[name] then
+            ply.rmh_thumbs_sent[name] = true
+            q[#q + 1] = {map = name, t = t, pos = 1}
+        end
+    end
+    if #q > 0 then thumb_queue[ply] = q end
+end)
+
+hook.Add("Think", "RMH_MapThumbSend", function()
+    if next(thumb_queue) == nil then return end
+    for ply, q in pairs(thumb_queue) do
+        if not IsValid(ply) or #q == 0 then
+            thumb_queue[ply] = nil
+        else
+            local job = q[1]
+            local data = job.t.data
+            local piece = string.sub(data, job.pos, job.pos + THUMB_CHUNK - 1)
+            net.Start("RMH_MapThumbData")
+            net.WriteString(job.map)
+            net.WriteString(job.t.crc)
+            net.WriteString(job.t.ext)
+            net.WriteUInt(#data, 32)
+            net.WriteUInt(job.pos, 32)
+            net.WriteUInt(#piece, 16)
+            net.WriteData(piece, #piece)
+            net.Send(ply)
+            job.pos = job.pos + #piece
+            if job.pos > #data then table.remove(q, 1) end
+        end
+    end
+end)
 
 -- true for a map that is in a mounted Workshop addon tagged "map" (the server's collection)
 local function FromMapAddon(mapname)
@@ -40,6 +128,34 @@ local function FromMapAddon(mapname)
     local ok = pcall(MapWorkshopIDs)
     return ok and map_from_mapaddon and map_from_mapaddon[string.lower(mapname)] or false
 end
+
+-- RMH: the map packs in the collection (TTT Map Pack 1/2/3) hold no thumbnails, and a pack's Workshop picture
+-- shows the pack. These are the maps' own Workshop items (each checked to contain that map, or for a few the
+-- same map under an older/newer name), used only for their preview picture. mapvote/config.txt
+-- "MapWorkshopIDs" still wins over this list.
+MapVote.ThumbWorkshopIDs = MapVote.ThumbWorkshopIDs or {
+    cs_cia = "489960270",
+    cs_drugbust = "510837069",
+    de_doomhouse = "1741757017",
+    de_haunts = "238000636",
+    de_livehouse = "3047554334",
+    de_nightfever = "295512589",
+    de_nipperhouse = "1409454933",
+    de_panicroom_s = "108917789",
+    de_thematrix_11 = "1481313152",
+    de_westwood = "751088810",
+    ttt_arctic_complex_b3 = "489548403",
+    ttt_fallout = "284868129",
+    ttt_juveniledetention_v1 = "449319939",
+    ttt_lost_temple_v2 = "106527577",
+    ttt_nippers_opus = "221142757",
+    ttt_onesmallshamble_b2 = "104797349",
+    ttt_residentevil2_se = "229003350",
+    ttt_siege = "1396161478",
+    ttt_slumcity_b2 = "3286244504",
+    ttt_urban_ruins_b1 = "106545993",
+    xmas_nipperhouse = "492960269",
+}
 
 MapVote.Continued = false
 
@@ -207,13 +323,19 @@ function MapVote.Start(length, current, limit, prefix, callback)
         local id = extra[vote_maps[i]] or extra[m]
         -- a map pack's preview shows the pack, not the map: leave those maps to their local thumbnail
         if not id and ids[m] and (addon_mapcount and addon_mapcount[ids[m]] or 0) <= 1 then id = ids[m] end
-        if id and tonumber(id) then send[#send + 1] = {vote_maps[i], tostring(id)} end
+        if not id then id = MapVote.ThumbWorkshopIDs[m] end
+        local okf, t = pcall(ServerThumb, vote_maps[i])
+        t = okf and t or nil
+        send[#send + 1] = {vote_maps[i], id and tonumber(id) and tostring(id) or "", t and t.crc or "", t and t.ext or ""}
     end
+    for _, p in player.Iterator() do p.rmh_thumbs_sent = nil end
     net.Start("RMH_MapVoteThumbs")
     net.WriteUInt(#send, 16)
     for _, v in ipairs(send) do
         net.WriteString(v[1])
         net.WriteString(v[2])
+        net.WriteString(v[3]) -- CRC of the server's own thumbnail file ("" = none)
+        net.WriteString(v[4])
     end
     net.Broadcast()
 

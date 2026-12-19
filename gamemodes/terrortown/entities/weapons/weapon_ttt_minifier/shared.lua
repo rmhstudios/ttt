@@ -51,8 +51,28 @@ SWEP.NoSights = true
 local RMH_CVar = (RMHTTT and RMHTTT.CVar) or function(n, d, h, mn, mx) return CreateConVar(n, tostring(d), {FCVAR_ARCHIVE, FCVAR_REPLICATED}, h, mn, mx) end
 local cv_hp = RMH_CVar("rmh_minifier_health", 0.75, "Fraction of health (and max health) kept while minified (original 0.5)", 0.1, 1)
 
+-- RMH: the camera shrinks with you. The model was scaled to half size but the eyes stayed at full height, so a
+-- minified player still saw the world from a normal player's head. Standing and crouched eye heights are halved
+-- (on both realms: the view offset is predicted) and put back when you grow again, drop it or the round resets.
+local function ShrinkView(ply, scale)
+    if not ply.RMH_MiniView then
+        ply.RMH_MiniView = {ply:GetViewOffset(), ply:GetViewOffsetDucked()}
+    end
+    ply:SetViewOffset(ply.RMH_MiniView[1] * scale)
+    ply:SetViewOffsetDucked(ply.RMH_MiniView[2] * scale)
+end
+
+local function RestoreView(ply)
+    local v = ply.RMH_MiniView
+    if not v then return end
+    ply:SetViewOffset(v[1])
+    ply:SetViewOffsetDucked(v[2])
+    ply.RMH_MiniView = nil
+end
+
 function SWEP:Minify()
     if not IsValid(self.Owner) then return end -- RMH
+    ShrinkView(self.Owner, 0.5) -- RMH
     self.Owner.RMH_Minified = true -- RMH: lets the round reset restore max health
     self.RMH_HPFrac = cv_hp:GetFloat() -- RMH: remembered so UnMinify undoes exactly this
     self.Owner:SetModelScale( 0.5, 1 )
@@ -65,6 +85,7 @@ end
 function SWEP:UnMinify()
     if not IsValid(self.Owner) then self.minified = false return end -- RMH
     self.Owner.RMH_Minified = nil
+    RestoreView(self.Owner) -- RMH
     self.Owner:SetModelScale( 1, 1 )
     if SERVER then self.Owner:SetMaxHealth( 100 ) end --beevis said so
     self.Owner:SetHealth( math.ceil(self.Owner:Health( ) / (self.RMH_HPFrac or 0.5)) ) -- RMH: was * 2
@@ -107,6 +128,7 @@ hook.Add("TTTPrepareRound", "UnMinifyAll",function()
         v:SetModelScale( 1, 1 )
         v:SetGravity( 1 )
 	v.minified = false
+	RestoreView(v) -- RMH: only players this changed
 	-- RMH: max health was never restored (TTT does not reset it on spawn)
 	if SERVER and v.RMH_Minified then
 		v:SetMaxHealth( 100 )
@@ -115,3 +137,9 @@ hook.Add("TTTPrepareRound", "UnMinifyAll",function()
     end
 end
 )
+-- RMH: a minified player who dies and is brought back (defib, respawn events) gets their normal eye height back
+if SERVER then
+    hook.Add("PlayerSpawn", "RMH_MinifierView", function(ply)
+        if ply.RMH_MiniView then RestoreView(ply) end
+    end)
+end

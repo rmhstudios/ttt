@@ -221,7 +221,7 @@ hook.Add("PreRegisterSWEP", "StigTTTWeaponDescriptions", function(SWEP, class)
     elseif class == "weapon_ttt_awp" then
         SWEP.EquipMenuData = {
             type = "item_weapon",
-            desc = "AWP sniper rifle.\n\nOne shot, and it kills wherever it hits\n(arms, legs and through body armour).\n\nOnly has 1 bullet."
+            desc = "Silenced AWP sniper rifle.\n\nOne shot, and it kills wherever it hits\n(arms, legs and through body armour).\nQuiet shot, and victims die without a scream.\n\nOnly has 1 bullet."
         }
     elseif class == "weapon_ttt_rsb" then
         SWEP.EquipMenuData = {

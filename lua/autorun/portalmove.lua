@@ -88,6 +88,7 @@ local function IsInFront( posA, posB, normal )
 end
 
 local nextFootStepTime = CurTime()
+local cvGravity = GetConVar("sv_gravity") -- RMH: was GetConVarNumber every tick
 function ipMove( ply, mv )
 	local portal = ply.InPortal
 	if IsValid( portal ) and ply:GetMoveType() == MOVETYPE_NOCLIP then --and IsInFront( ply:EyePos(), ply.InPortal:GetPos(), ply.InPortal:GetForward() ) then
@@ -148,7 +149,7 @@ function ipMove( ply, mv )
 		
 		//Add gravity.
 		local gravity = Vector(0,0,0)
-		local g = GetConVarNumber("sv_gravity")
+		local g = cvGravity:GetFloat()
 		if portal:IsHorizontal() then
 			if pos.z > pOrg.z-54 then
 				gravity.z = -g
@@ -204,6 +205,7 @@ function ipMove( ply, mv )
 			maxZ = 44
 		end
 		
+		local leaving = false
 		if frontDist < 16 then
 		-- if frontDist < 25.29 then
 			localOrigin.z = math.Clamp(localOrigin.z,minZ,maxZ)
@@ -211,10 +213,22 @@ function ipMove( ply, mv )
 		else
 			ply.InPortal = nil
 			ply:SetMoveType(MOVETYPE_WALK)
+			leaving = true
+			-- RMH: tell clients, which otherwise kept cutting this player's model at the portal's plane after they
+			-- stepped out sideways or backwards (only going through sent this message)
+			if SERVER then
+				umsg.Start( "Portal:ObjectLeftPortal" )
+				umsg.Entity( ply )
+				umsg.End()
+			end
 			-- ply:EmitSound("player/portal_exit".. portal.PortalType ..".wav",80,100 + (30 * (newVelocity:Length() - 100)/1000))
 		end
 		
 		local newOrigin = portal:LocalToWorld(localOrigin)
+		if leaving and PortalFreeSpot then
+			-- RMH: noclip inside the portal can leave the player's hull overlapping the wall; push them free
+			newOrigin = PortalFreeSpot(ply, newOrigin, pAng:Forward())
+		end
 
 		// Apply our velocity change
 		mv:SetVelocity( newVelocity )

@@ -351,7 +351,7 @@ RMH TTT contains these. Players still download their models and sounds automatic
 
 ## For players
 
-- **F1** opens the RMH menu: one window, in the same style as the shop and round report, with a side menu (press F1 again to close it; it reopens at the page you had open). It holds TTT's tutorial and client settings, every RMH page (Interface, Shop, Sound, Sprint, Credits, and Admin and Skins for admins) and the tabs other addons add (Randomat...) under "Addons"; plain Derma tabs from other addons are restyled to match.
+- **F1** opens the RMH menu: one window, in the same style as the shop and round report, with a side menu (press F1 again to close it; it reopens at the page you had open). It holds TTT's tutorial and client settings, every RMH page (Interface, Shop, Sound, Sprint, Credits, and Admin and Skins for admins) and the tabs other addons add (Randomat...) under "Addons". Settings that addons put in the sandbox spawn menu, which TTT doesn't have (Viewmodel Stains, Hit Numbers...), get their own page there too; ones meant for the server owner only show on a listen server. Plain Derma tabs from other addons are restyled to match. Each addon's tab is added on its own, so one broken addon only loses its own tab and prints the error to the console; the window still opens.
 - **`!rmh`** in chat (or `rmh_menu [page]` in console) opens the same window at the Interface page; **`!sprint`** opens it at the Sprint page.
 - A few seconds after you join, the menu fonts and every shop icon are loaded in the background (about 2 ms per frame), so the shop and other menus open without a hitch the first time. `rmh_ui_prewarm 0` turns this off.
   - **Interface** page: theme preset (midnight, slate, crimson, forest, paper), accent colour (follows your role colour by default), scale, opacity, corner radius, blur and font.
@@ -431,6 +431,9 @@ With 8 players that works out to about 3–4 special roles per round, and plain 
 | `rmh_balance` | 1 | Applies the balance table below (0 = original values) |
 | `rmh_spartankick_uses` | 3 | Kicks per Spartan Kick (0 = unlimited) |
 | `rmh_katana_speed` | 1.3 | Move speed with Genji's katana (was 1.75) |
+| `rmh_katana_dash_cooldown` | 6 | Seconds for the katana's right-click dash to recharge (a bar under the crosshair shows it) |
+| `rmh_katana_dash_distance` | 380 | How far the dash goes; 0 turns the dash off |
+| `rmh_katana_dash_damage` | 25 | Damage the dash does to each player it passes through |
 | `rmh_rpg_spare_rockets` | 1 | Spare rockets with a bought RPG, on top of the loaded one (was 2) |
 | `rmh_stungun_paralyze` / `rmh_stungun_mute` | 6 / 8 | Taser paralysis / mute seconds (was 10 / 12) |
 | `rmh_superdiscomb_force` | 650 | Super Discombobulator push (was 3000) |
@@ -449,6 +452,31 @@ The **Admin** page of the F1 menu has round actions (restart round, start a map 
 
 **Scoreboard buttons:** under the player list are Help & Settings and Shop (shown only when you can buy right now), plus Show map vote on the right while a map vote is running. Click to use them while holding Tab, the same way you click players.
 
+**Traitor voice:** letting go of Shift always turns traitor team voice off. Before, if the round ended (or you died) while you held Shift, the mic stayed on until you pressed Shift again.
+
+**Portal Gun:**
+- **Placing portals:**
+  - Every shot at a valid wall now makes a portal. Before, the portal only appeared if the invisible projectile was still flying when its timer ran out, and the projectile often vanished early.
+  - Players, guns, bodies and props in the way no longer block the shot; walls and doors still do.
+  - Metal surfaces take portals (`portal_allow_metal 0` brings back Portal's no-metal rule).
+  - A failed shot (sky, glass, a door, too small a wall, right on top of your other portal) plays a dry-fire click.
+- **Going through:**
+  - Crouching through a portal no longer drops you into the floor; you come out at your real eye height.
+  - You keep looking where you were looking; your view used to snap level.
+  - You are pushed free if you would come out inside a wall.
+  - Floor portals no longer make you pop in and out at the edge.
+  - Other players are no longer shown cut in half after they step back out of a portal.
+  - Dying or respawning while in a portal no longer stops you from using portals for the rest of the map.
+- **Performance:** portals are tracked in a list instead of being searched for among every entity:
+  - in every frame's drawing, and in each player's visibility check every tick;
+  - for every bullet fired anywhere; bullets now skip the portal check unless they pass near a linked portal.
+
+  A portal that is off-screen no longer costs a full extra render of the scene each frame.
+
+**Silenced guns are quiet:** every gun marked silent (no death scream) plays its shot at sound level 50, like TTT's silenced pistol, so only people nearby hear it. That covers the Silenced M4A1, the M4A1-S and TMP-S, the M9K MP5SD, VAL, Honey Badger and SVU, the AWP, and any other. Before, they played their suppressed sound at GMod's default level of 75, which carries across most of a map. `rmh_silenced_level` changes the level (75 = off).
+
+**Starting credits for every shop role:** `ttt_traitor_credits_starting` and `ttt_detective_credits_starting` set TTT's own `ttt_credits_starting` and `ttt_det_credits_starting`. Every role that can buy has a `ttt_<role>_credits_starting` (`ttt_survivalist_credits_starting`, `ttt_serialkiller_credits_starting` or `ttt_serial_killer_credits_starting`, `ttt_mercenary_credits_starting`...). Traitor-team shop roles that used the traitor value (Hypnotist, Janitor, Vampire) now have their own setting; its default, -1, keeps using the traitor value. Setting them from the console needs superadmin.
+
 **After the round ends** players can hurt and kill each other until the next round starts (`rmh_postround_dm`, on by default, also on the Admin page). Karma isn't affected.
 
 **Gun damage scale:** `rmh_gun_damage_scale` multiplies bullet damage to players. It is 1 (off) by default; 0.8 makes guns take about 25 % longer to kill. The AWP, which now kills with any hit, and other one-shot guns are never scaled. The H.U.G.E-249 does 10 damage per bullet (was 7).
@@ -457,7 +485,7 @@ The **Admin** page of the F1 menu has round actions (restart round, start a map 
 
 **Map packs in the map vote:** every map in a Workshop addon tagged "map" (the server's collection) can come up in the vote, whatever its prefix. "TTT Map Pack 1/2/3" hold `cs_`, `de_` and `xmas_` maps that the `ttt_` prefix filter used to hide. Set `"IncludeWorkshopMaps": false` in `data/mapvote/config.txt` to go back to prefixes only.
 
-**Map vote thumbnails:** players only download a map's Workshop addon when that map is played, so they usually lack the other maps' thumbnails. The map vote now shows the map's Workshop preview image instead. Maps installed by hand (not from the Workshop) can be given a Workshop id in `data/mapvote/config.txt`: `"MapWorkshopIDs": {"ttt_mymap": "123456789"}`. Only convars starting with `rmh_ ttt_ tot_ randomat_ ttt2_ healthregen_` can be changed this way.
+**Map vote thumbnails:** players only download a map's Workshop addon when that map is played, so they usually lack the other maps' thumbnails. If any addon on the server has the map's thumbnail image (`maps/thumb/<map>.png` and similar), the server sends that file to players who don't have it, and they keep it in `data/rmh_mapthumbs/` so it's only sent once. Otherwise the map vote shows the Workshop picture of the map's own addon; when a map is in a pack and in its own addon, the single-map addon's picture is used. Map packs (TTT Map Pack 1/2/3) hold no thumbnails and their Workshop picture shows the whole pack, so 21 of their 27 maps use the picture of that map's own Workshop item (`MapVote.ThumbWorkshopIDs` in `lua/mapvote/sv_mapvote.lua`); the other 6 show their initials. Maps installed by hand (not from the Workshop) can be given a Workshop id in `data/mapvote/config.txt`: `"MapWorkshopIDs": {"ttt_mymap": "123456789"}`. Only convars starting with `rmh_ ttt_ tot_ randomat_ ttt2_ healthregen_` can be changed this way.
 
 **Your own balance overrides:** create `garrysmod/data/rmhttt/balance.json`, for example:
 ```json
@@ -489,7 +517,7 @@ are one per round. **[BALANCE.md](BALANCE.md)** lists every weapon with its numb
 | Genji's Katana | 42–70 per slash (was 60–100), 1.3× speed (was 1.75×), one per round | |
 | Melon Launcher | blast 150 dmg / 250 radius (was 120 / 150) | Weak: it only killed within about 25 units |
 | Cannibalism | heals 50 (was 30) | Weak |
-| Minifier | keeps 75 % health (was 50 %) | A downgrade: the smaller hitbox didn't make up for the lost health |
+| Minifier | keeps 75 % health (was 50 %); the camera now shrinks with you (eye height halved, standing and crouched) | A downgrade: the smaller hitbox didn't make up for the lost health, and you still saw from full height |
 | Prop Disguiser | 20 s disguise, 20 s cooldown (was 10 / 30) | Too short to hide |
 | Mimic Spawner | 12–30 mimics (was 1–60) | A lottery between a wasted credit and a map-wide swarm |
 

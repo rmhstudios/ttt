@@ -173,11 +173,15 @@ function getMapThumbnail(name)
     end
 end
 
+local NOICON = "maps/thumb/noicon.png"
 local thumbs = {}
 local function Thumb(map)
     local m = thumbs[map]
     if m == nil then
-        m = Material(getMapThumbnail(map), "smooth mips")
+        -- RMH: getMapThumbnail falls back to GMod's "no icon" picture, which exists for every map. That is not
+        -- a thumbnail: treat it as missing so the Workshop preview is fetched (and drawn) instead.
+        local path = getMapThumbnail(map)
+        m = path ~= NOICON and Material(path, "smooth mips") or false
         if not m or m:IsError() then m = false end
         thumbs[map] = m
     end
@@ -185,28 +189,111 @@ local function Thumb(map)
 end
 
 -- RMH: players only download a map's addon when that map is played, so most vote maps have no local
--- thumbnail. The server sends each map's Workshop id; fetch the Workshop preview image as a fallback
--- (once per map per session; Steam caches the download).
+-- thumbnail. If an addon on the server has the thumbnail, the server sends the file (below). Otherwise it
+-- sends the map's Workshop id and the Workshop preview image is fetched (once per map per session; Steam
+-- caches the download).
 local remote = {}
-local function FetchRemoteThumb(map, wsid)
-    if remote[map] ~= nil or Thumb(map) then return end
-    if not (steamworks and steamworks.FileInfo and steamworks.Download) then return end
-    remote[map] = false
-    steamworks.FileInfo(wsid, function(info)
-        if not (info and info.previewid) then return end
-        steamworks.Download(info.previewid, true, function(path)
-            if not path then return end
-            local m = AddonMaterial(path)
-            if m and not m:IsError() then remote[map] = m end
-        end)
+local CACHE = "rmh_mapthumbs"
+
+-- some Workshop items only give a preview URL (no preview file id): fetch it over HTTP into data/
+local function FetchPreviewURL(map, url)
+    if not (isstring(url) and string.match(url, "^https?://")) then return end
+    http.Fetch(url, function(body)
+        if not body or #body < 64 then return end
+        local ext
+        if string.sub(body, 1, 8) == "\137PNG\r\n\26\n" then
+            ext = "png"
+        elseif string.sub(body, 1, 3) == "\255\216\255" then
+            ext = "jpg"
+        else
+            return -- gif/webp/html: Material can't load them
+        end
+        file.CreateDir(CACHE)
+        local name = CACHE .. "/" .. string.gsub(map, "[^%w_%-]", "_") .. "." .. ext
+        file.Write(name, body)
+        local m = Material("../data/" .. name, "smooth mips")
+        if m and not m:IsError() then remote[map] = m end
     end)
 end
 
+local function FetchRemoteThumb(map, wsid)
+    if remote[map] ~= nil or Thumb(map) then return end
+    if not (steamworks and steamworks.FileInfo) then return end
+    remote[map] = false
+    steamworks.FileInfo(wsid, function(info)
+        if not info then return end
+        local pid = tonumber(info.previewid)
+        if pid and pid ~= 0 and steamworks.Download then
+            steamworks.Download(info.previewid, true, function(path)
+                local m = path and AddonMaterial(path)
+                if m and not m:IsError() then
+                    remote[map] = m
+                else
+                    FetchPreviewURL(map, info.previewurl)
+                end
+            end)
+        else
+            FetchPreviewURL(map, info.previewurl)
+        end
+    end)
+end
+
+-- RMH: the thumbnail file from an addon on the server, sent in pieces and kept in data/rmh_mapthumbs/ (named
+-- by its CRC, so a changed picture is fetched again and an unchanged one is never sent twice)
+local function SafeName(map) return (string.gsub(map, "[^%w_%-]", "_")) end
+local function CacheName(map, crc, ext)
+    if ext ~= "png" and ext ~= "jpg" then ext = "png" end
+    return CACHE .. "/" .. SafeName(map) .. "_" .. SafeName(crc) .. "." .. ext
+end
+local function LoadCached(map, crc, ext)
+    local name = CacheName(map, crc, ext)
+    if not file.Exists(name, "DATA") then return false end
+    local m = Material("../data/" .. name, "smooth mips")
+    if not m or m:IsError() then return false end
+    remote[map] = m
+    return true
+end
+
+local incoming = {}
+net.Receive("RMH_MapThumbData", function()
+    local map, crc, ext = net.ReadString(), net.ReadString(), net.ReadString()
+    local size, pos, len = net.ReadUInt(32), net.ReadUInt(32), net.ReadUInt(16)
+    local piece = net.ReadData(len)
+    local job = incoming[map]
+    if pos == 1 or not job or job.crc ~= crc then
+        job = {crc = crc, parts = {}, got = 0}
+        incoming[map] = job
+    end
+    job.parts[#job.parts + 1] = piece
+    job.got = job.got + #piece
+    if job.got < size then return end
+    incoming[map] = nil
+    local data = table.concat(job.parts)
+    if #data ~= size or util.CRC(data) ~= crc then return end
+    file.CreateDir(CACHE)
+    file.Write(CacheName(map, crc, ext), data)
+    LoadCached(map, crc, ext)
+end)
+
 net.Receive("RMH_MapVoteThumbs", function()
     local n = net.ReadUInt(16)
+    local want = {}
     for _ = 1, n do
-        local map, wsid = net.ReadString(), net.ReadString()
-        FetchRemoteThumb(map, wsid)
+        local map, wsid, crc, ext = net.ReadString(), net.ReadString(), net.ReadString(), net.ReadString()
+        if not Thumb(map) and not remote[map] then
+            if crc ~= "" then
+                -- the server has the real thumbnail: use the cached copy or ask for it
+                if not LoadCached(map, crc, ext) then want[#want + 1] = map end
+            elseif wsid ~= "" then
+                FetchRemoteThumb(map, wsid)
+            end
+        end
+    end
+    if #want > 0 then
+        net.Start("RMH_MapThumbReq")
+        net.WriteUInt(math.min(#want, 32), 8)
+        for i = 1, math.min(#want, 32) do net.WriteString(want[i]) end
+        net.SendToServer()
     end
 end)
 

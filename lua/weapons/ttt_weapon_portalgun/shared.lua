@@ -9,6 +9,10 @@ PORTAL_WIDTH = 68
 local limitPickups = CreateConVar("portal_limitcarry", 0, {FCVAR_ARCHIVE, FCVAR_SERVER_CAN_EXECUTE,FCVAR_REPLICATED}, "Whether to limit the Portalgun to pickup certain props from the Portal game.")
 
 local ballSpeed, useNoBalls
+-- RMH: Portal-style "no portals on metal" made the gun fail on a large share of TTT map surfaces (most maps use
+-- metal textures freely), which looked like the gun randomly not working. On by default; 0 = the old rule.
+local cvMetal = CreateConVar("portal_allow_metal", "1", {FCVAR_ARCHIVE, FCVAR_REPLICATED},
+	"Allow portals on metal surfaces (1 = yes, 0 = Portal's rule: no portals on metal)", 0, 1)
 if ( SERVER ) then
         AddCSLuaFile( "shared.lua" )
         SWEP.Weight                     = 4
@@ -536,7 +540,9 @@ function SWEP:ShootBall(type,startpos,endpos,dir)
 
 	local speed = ballSpeed:GetInt()
 	local phy = ball:GetPhysicsObject()
-	if phy:IsValid() then phy:ApplyForceCenter((endpos-origin):GetNormal() * speed) end
+	-- RMH: set the speed directly; a force gave a speed that depended on the ball's mass, so it didn't arrive when
+	-- the portal timer (distance / speed) expected
+	if phy:IsValid() then phy:SetVelocity((endpos-origin):GetNormal() * speed) end
 
 	return ball
 end
@@ -559,17 +565,15 @@ function SWEP:ShootPortal( type )
 	tr.start = owner:GetShootPos()
 	tr.endpos = owner:GetShootPos() + ( owner:GetAimVector() * 2048 * 1000 )
 
-	tr.filter = { owner, EntToUse, EntToUse.Sides }
-
-	for k,v in pairs(ents.FindByClass( "prop_physics*" )) do
-			table.insert( tr.filter, v )
+	-- RMH: the shot used to stop on any player, weapon, ragdoll, body or other non-prop entity in the way
+	-- (MASK_SHOT, only props and turrets filtered), and then no portal was made. Only the world and brush
+	-- entities (doors, func_brush) stop the shot now; portals still only go on the world. This also replaces
+	-- two ents.FindByClass calls per shot.
+	tr.filter = function( e )
+		return e:IsWorld() or ( e:GetSolid() == SOLID_BSP and e:GetClass() != "prop_portal" )
 	end
 
-	for k,v in pairs( ents.FindByClass( "npc_turret_floor" ) ) do
-			table.insert( tr.filter, v )
-	end
-
-	tr.mask = MASK_SHOT
+	tr.mask = MASK_SOLID_BRUSHONLY
 
 	local trace = util.TraceLine( tr )
 
@@ -583,7 +587,12 @@ function SWEP:ShootPortal( type )
 
 				local validpos, validnormang = self:IsPosionValid( trace.HitPos, trace.HitNormal, 2, true )
 
-				if !trace.HitNoDraw and !trace.HitSky and ( trace.MatType != MAT_METAL and trace.MatType != MAT_GLASS or ( trace.MatType == MAT_CONCRETE or trace.MatType == MAT_DIRT ) ) and validpos and validnormang then
+				local surfaceOK = trace.MatType != MAT_GLASS and ( cvMetal:GetBool() or trace.MatType != MAT_METAL )
+				-- RMH: a new portal right on top of your other portal made players bounce between them forever
+				if surfaceOK and validpos and IsValid( OtherEnt ) and OtherEnt:GetPos():DistToSqr( validpos ) < 72 * 72 then
+					surfaceOK = false
+				end
+				if !trace.HitNoDraw and !trace.HitSky and surfaceOK and validpos and validnormang then
 					  --Wait until our ball lands, if it's enabled.
 					  local hitDelay = ((trace.Fraction * 2048 * 1000)-100)/ballSpeed:GetInt()
 
@@ -591,10 +600,13 @@ function SWEP:ShootPortal( type )
 					  self:SetNextSecondaryFire(math.max(CurTime()+hitDelay+.2, CurTime() + self.Delay))
 
 					  timer.Simple( hitDelay - .05, function()
-							if ball and ball:IsValid() then
-								ball:Remove()
-								-- RMH: the shooter may have disconnected in the meantime.
-								if not IsValid( owner ) then return end
+							-- RMH: the portal used to be made only if the projectile still existed at this moment. The
+							-- projectile removes itself when it touches anything (the wall a moment early, or another
+							-- portal on the way), so shots often did nothing. The portal is now made either way.
+							if IsValid( ball ) then ball:Remove() end
+							do
+								-- RMH: the shooter may have disconnected or died in the meantime.
+								if not IsValid( owner ) or not owner:Alive() then return end
 
 								local OrangePortalEnt = owner:GetNWEntity( "Portal:Orange", nil )
 								local BluePortalEnt = owner:GetNWEntity( "Portal:Blue", nil )
@@ -649,15 +661,26 @@ function SWEP:ShootPortal( type )
 						ang:RotateAroundAxis( ang:Right(), -90 )
 						ang:RotateAroundAxis( ang:Forward(), 0 )
 						ang:RotateAroundAxis( ang:Up(), 90 )
+						self:PortalFail()
 						
 				end
 
 
+			else
+				self:PortalFail() -- RMH: sky, a door or nothing in range
 			end
 
 		end
 	end
 
+end
+
+-- RMH: tell the shooter the portal couldn't be placed (the shot used to just do nothing, which looked like a bug)
+function SWEP:PortalFail()
+	if not IsValid( self.Owner ) then return end
+	timer.Simple( 0.12, function()
+		if IsValid( self ) then self:EmitSound( "weapons/physcannon/physcannon_dryfire.wav", 60, 110, .6 ) end
+	end )
 end
 
 function SWEP:SecondaryAttack()

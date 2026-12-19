@@ -323,7 +323,8 @@ if SERVER then
 		local data = B2.RoleData(role)
 		if data then
 			local cv = GetConVar("ttt_" .. data.name_lower .. "_credits_starting")
-			if cv then return cv:GetInt() end
+			-- -1 = "as before" (see sv_credits_aliases.lua): fall through to the traitor value below
+			if cv and cv:GetInt() >= 0 then return cv:GetInt() end
 			if data.is_traitor_team and data.has_shop then
 				local tcv = GetConVar("ttt_credits_starting")
 				return tcv and tcv:GetInt() or 2

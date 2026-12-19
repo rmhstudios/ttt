@@ -18,7 +18,7 @@ It is not part of the built addon (`addon.json` ignores `*.md`). README.md has t
 
 | Item (class) | Slot | Price / stock before → after | Numbers before → after | TTK / lethality | Verdict | Use | Reason |
 |---|---|---|---|---|---|---|---|
-| AWP (`weapon_ttt_awp`) | 7 | 1, one per round | **125 dmg × 2 shots → 1000 dmg × 1 shot**, 2 s | **Any hit kills** (was: a chest hit on an unarmoured target; limbs did 69, armour 87) | weak (unreliable) | One certain long-range kill | An AWP should one-shot. 125 failed on limb hits, through body armour and at low karma, and the shop text already promised "1-shot-kill, 1 ammo". One guaranteed kill = 1 credit |
+| AWP (`weapon_ttt_awp`) | 7 | 1, one per round | **125 dmg × 2 shots → 1000 dmg × 1 shot**, 2 s | **Any hit kills** (was: a chest hit on an unarmoured target; limbs did 69, armour 87). **Silenced**: the Workshop AWP on the server is the "(Unsilenced)" version, so the shot is set back to a suppressed sound heard only nearby, with no death scream | weak (unreliable) | One certain long-range kill | An AWP should one-shot. 125 failed on limb hits, through body armour and at low karma, and the shop text already promised "1-shot-kill, 1 ammo". One guaranteed kill = 1 credit |
 | Silenced M4A1 (`weapon_ttt_silm4a1`) | 7 | 1, one per round | 18 dmg / 0.114 s, 30+60 | 0.57 s body, 0.23 s HS (158 DPS) | fine | Winning a gunfight without making noise | The traitor's "real gun"; floor MAC-10 out-DPSes it but is loud and inaccurate |
 | Peacekeeper (`weapon_ttt_peacekeeper`) | 7 | 2, one per round | +66 dmg/s on everyone in view (max 6), 7 s | 1.5 s of lock-on per target | fine | Wiping a room you can see into | Global "It's High Noon" warning and you're frozen; already 2 credits |
 | Slow-Mo Gun (`weapon_ttt_slowmogun`) | 7 | **2 → 1**, one per round | 1 shot, 1000 dmg, then 10 s slow motion for everyone | One shot, kills through armor | weak at 2 | A guaranteed single kill plus 10 s of chaos to escape in | At 2 credits it was strictly worse than the 1-credit AWP. One kill is worth 1 credit |
@@ -289,5 +289,8 @@ Randomat event weapons (`weapon_ttt_randomat*` knives, club, magnum, murder hand
 | `ttt_prop_disguiser_time` / `ttt_prop_disguiser_cooldown` | 20 / 20 | 10 / 30 | Prop Disguiser (the addon's own convars, new defaults) |
 | `rmh_spartankick_uses` | 3 | unlimited | Spartan Kick |
 | `rmh_katana_speed` | 1.3 | 1.75 | Genji's Katana |
+| `rmh_katana_dash_cooldown` | 6 | new | Genji's Katana right-click dash recharge (s) |
+| `rmh_katana_dash_distance` | 380 | new | Dash distance (0 = no dash) |
+| `rmh_katana_dash_damage` | 25 | new | Dash damage to each player passed through |
 
   Other addons' own convars still work too: `ttt_golden_deagle_bullets`, `ttt_slam_bought`, `beecount`, `ttt_minty_blink_*`, `ttt_satm_*`, `ttt_painkillers_*`. So do TTT Weapon Stats Changer's `<class>_damage`, `<class>_firedelay`, `<class>_spread`, `<class>_recoil`, `<class>_ammosize`, `<class>_startingammo` and `<class>_enabled`; a changed value (set in `server.cfg`) wins over the balance table. Stats Changer applies its values once per map, when the first round starts.

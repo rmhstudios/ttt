@@ -102,10 +102,10 @@ function ENT:BootPlayer()
 		-- RMH: InPortal can be false or a removed (NULL) entity
 		if IsValid( p.InPortal ) and p.InPortal == self then
 		
-			p:SetPos(self:GetPos() + self:GetForward()*25 + self:GetUp()*-40)
-			
 			p.InPortal = false
 			p:SetMoveType(MOVETYPE_WALK)
+			-- RMH: was a fixed offset that could put the player inside a wall or the floor
+			p:SetPos(PortalFreeSpot(p, self:GetPos() + self:GetForward()*25 + self:GetUp()*-40, self:GetForward()))
 			umsg.Start( "Portal:ObjectLeftPortal" )
 			umsg.Entity( p )
 			umsg.End()
@@ -276,8 +276,14 @@ function ENT:SyncClone(ent)
 	clone:SetAngles(self:GetPortalAngleOffsets(portal,ent))
 end
 
+-- RMH: dead players and TTT spectators can't go through portals
+local function PortalBlockedPlayer(ent)
+	return ent:IsPlayer() and (not ent:Alive() or (ent.IsSpec and ent:IsSpec()))
+end
+
 function ENT:StartTouch(ent)
 	--if ent:IsPlayer() then return end
+	if PortalBlockedPlayer(ent) then return end
 	if ent:GetModel() == "models/blackops/portal_sides.mdl" then return end
 	
 	if ent:GetClass() == "projectile_portal_ball" then ent:Remove() return end
@@ -316,6 +322,7 @@ function ENT:StartTouch(ent)
 end
 
 function ENT:Touch( ent )
+	if PortalBlockedPlayer(ent) then return end
 	if ent.InPortal != self then self:StartTouch(ent) end
 	--if ent:IsPlayer() then return end
 	if !self:CanPort(ent) then return end
@@ -357,7 +364,8 @@ function ENT:PlayerEnterPortal(ent)
 	umsg.End()
 	ent.InPortal = self
 	
-	ent:GetPhysicsObject():EnableDrag(false)
+	local pphys = ent:GetPhysicsObject() -- RMH: can be invalid
+	if IsValid(pphys) then pphys:EnableDrag(false) end
 	
 	local vel = ent:GetVelocity()
 	ent:SetMoveType(MOVETYPE_NOCLIP)
@@ -451,6 +459,7 @@ function ENT:DoPort(ent) --Shared so we can predict it.
 		elseif ent.InPortal == self then
 			ent.InPortal = nil
 			ent:SetMoveType(MOVETYPE_WALK)
+			ent:SetPos(PortalFreeSpot(ent, ent:GetPos(), self:GetForward())) -- RMH: don't leave them stuck
 			if SERVER then
 				ent:EmitSound("player/portal_exit".. self.PortalType ..".wav",80,100 + (30 * (nuVel:Length() - 100)/1000))
 			end
@@ -459,12 +468,29 @@ function ENT:DoPort(ent) --Shared so we can predict it.
 	end
 end
 
+-- RMH: true if the bullet's line passes within reach of a linked, activated portal in front of the shooter
+local function BulletNearLinkedPortal(bullet)
+	local src, dir = bullet.Src, bullet.Dir
+	if not src or not dir then return false end
+	local d = dir:GetNormalized()
+	for p in PortalIterate() do
+		if p:GetNWBool("Potal:Linked", false) and p:GetNWBool("Potal:Activated", false) then
+			local v = p:GetPos() - src
+			local t = v:Dot(d)
+			if t > -100 and t < 10100 and v:LengthSqr() - t * t < 100 * 100 then return true end
+		end
+	end
+	return false
+end
+
 local function BulletHook(ent,bullet)
 	if ent.FiredBullet then return end
-	-- RMH: this runs for every bullet fired on the server; bail out immediately when no portals exist.
-	if not IsValid( ents.FindByClass("prop_portal")[1] ) then return end
+	-- RMH (performance): this runs for every bullet fired on the server. Only bullets whose line passes near a
+	-- linked portal can be ported, so everything else returns here. Before, every bullet anywhere on the map
+	-- moved every floor portal down and back up (2 SetPos each, which also re-runs the portal's touches).
+	if not BulletNearLinkedPortal(bullet) then return end
 	--Test if the bullet hits the portal.
-	for k,inport in pairs(ents.FindByClass("prop_portal")) do --fix fake portal positions.
+	for inport in PortalIterate() do --fix fake portal positions.
 		if inport:OnFloor() then
 			inport:SetPos(inport:GetPos()-Vector(0,0,20))
 		end
@@ -479,9 +505,7 @@ local function BulletHook(ent,bullet)
 			-- RMH: these used to 'return' here, skipping the position restore at the end of this
 			-- function, so floor portals sank 20 units every time someone shot an unlinked portal.
 			local outport = inport:GetNWEntity("Potal:Other")
-			if inport:GetNWBool("Potal:Linked",false) == false or inport:GetNWBool("Potal:Activated",false) == false or !IsValid(outport) then
-				goto continue_bullet
-			end
+			if inport:GetNWBool("Potal:Linked",false) == true and inport:GetNWBool("Potal:Activated",false) == true and IsValid(outport) then
 			
 			--Create our new bullet and get the hit pos of the inportal.
 			local newbullet = table.Copy(bullet)
@@ -524,11 +548,10 @@ local function BulletHook(ent,bullet)
 			if inport:OnFloor() and outport:OnFloor() then
 				outport:SetPos(outport:GetPos() - Vector(0,0,20))
 			end
-			
+			end -- RMH: end of the linked check (replaces a jump to the loop's end)
 		end
-		::continue_bullet::
 	end
-	for k,inport in pairs(ents.FindByClass("prop_portal")) do
+	for inport in PortalIterate() do
 		if inport:OnFloor() then
 			inport:SetPos(inport:GetPos()+Vector(0,0,20))
 		end
@@ -623,47 +646,28 @@ function math.VectorAngles( forward, up )
 	
 end
 
+-- RMH (performance): this ran for every player every tick, doing ents.FindByClass plus a page of view maths whose
+-- result was never used (only the AddOriginToPVS line at the end did anything). Same effect, without the rest.
 hook.Add("SetupPlayerVisibility", "Add portalPVS", function(ply,ve)
-	for k,self in pairs(ents.FindByClass("prop_portal"))do
-		if not IsValid(self) then continue end
-		local other = self:GetNWEntity("Potal:Other")
-		if (not other) or (not IsValid(other)) then continue end
-		local origin = ply:EyePos()
-		local angles = ply:EyeAngles()
-		
-		local normal = self:GetForward()
-		local distance = normal:Dot( self:GetPos() )
-
-		// quick access
-		local forward = angles:Forward()
-		local up = angles:Up()
-
-		// reflect origin
-		local dot = origin:DotProduct( normal ) - distance
-		origin = origin + ( -2 * dot ) * normal
-
-		// reflect forward
-		local dot = forward:DotProduct( normal )
-		forward = forward + ( -2 * dot ) * normal
-
-		// reflect up          
-		local dot = up:DotProduct( normal )
-		up = up + ( -2 * dot ) * normal
-		
-		local ViewOrigin = self:WorldToLocal( origin )
-	   
-		// repair
-		ViewOrigin.y = -ViewOrigin.y
-		
-		ViewOrigin = other:LocalToWorld( ViewOrigin )
-		-- if self:GetNWInt("Potal:PortalType") == TYPE_ORANGE then
-			-- umsg.Start("DebugOverlay_Cross")
-				-- umsg.Vector(ViewOrigin)
-				-- umsg.Bool(true)
-			-- umsg.End()
-		-- end
-		-- AddOriginToPVS(ViewOrigin)
-		
-		AddOriginToPVS(self:GetPos()+self:GetForward()*20)
+	for portal in PortalIterate() do
+		local other = portal:GetNWEntity("Potal:Other")
+		if IsValid(other) then
+			AddOriginToPVS(portal:GetPos()+portal:GetForward()*20)
+		end
 	end
 end)
+
+-- RMH: a player who died or respawned while inside a portal kept InPortal set, and StartTouch ignores anyone
+-- with InPortal set, so they could never use a portal again that map. Reset it on spawn and death.
+local function ResetPortalState(ply)
+	if ply.InPortal then
+		ply.InPortal = nil
+		if ply:Alive() and ply:GetMoveType() == MOVETYPE_NOCLIP then ply:SetMoveType(MOVETYPE_WALK) end
+		umsg.Start( "Portal:ObjectLeftPortal" )
+		umsg.Entity( ply )
+		umsg.End()
+	end
+	ply.JustEntered, ply.JustPorted, ply.AlreadyPorted = nil, nil, nil
+end
+hook.Add("PlayerSpawn", "RMH_PortalReset", ResetPortalState)
+hook.Add("PostPlayerDeath", "RMH_PortalReset", ResetPortalState)

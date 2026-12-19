@@ -6,6 +6,9 @@
 --   * hook.Call("TTTSettingsTabs", GAMEMODE, dtabs) with a real (RMHSheet) DPropertySheet whose tab strip is
 --     hidden: tabs other addons add (Randomat...) are listed in the side menu under "Addons"
 --   * the Settings tab is found by its translated name and keeps :AddItem(panel) (Grenade Trajectories uses it)
+--   * every TTTSettingsTabs function runs on its own, protected, so one broken addon can't keep the others out
+--   * settings other addons put in the sandbox spawn menu (spawnmenu.AddToolMenuOption from PopulateToolMenu,
+--     e.g. Viewmodel Stains, Hit Numbers) get a page under "Addons", since TTT has no spawn menu
 -- Tabs other addons build out of plain Derma are restyled with RMHTTT.Controls.Themify.
 -- F1 opens it and F1 again closes it; it reopens at the page you had open. TTT's own grey window is gone: if
 -- the RMH window ever fails to build, the error is printed and a chat line says so.
@@ -258,6 +261,186 @@ local function BuildSettings(parent)
 end
 
 ---------------------------------------------------------------------------
+-- other addons' settings
+---------------------------------------------------------------------------
+-- Run one hook's functions one by one, each protected: hook.Call stops at the first function that errors, so
+-- one broken addon used to keep every addon after it out of the window (and could stop it from opening).
+local function CallEach(event, ...)
+	local fns = {}
+	for id, fn in pairs(hook.GetTable()[event] or {}) do
+		if isfunction(fn) then fns[#fns + 1] = {id = id, fn = fn} end
+	end
+	table.sort(fns, function(a, b) return tostring(a.id) < tostring(b.id) end)
+	if GAMEMODE and isfunction(GAMEMODE[event]) then table.insert(fns, 1, {id = "GAMEMODE", fn = GAMEMODE[event], gm = true}) end
+	for _, h in ipairs(fns) do
+		local ok, err
+		if h.gm then
+			ok, err = xpcall(h.fn, debug.traceback, GAMEMODE, ...)
+		elseif isstring(h.id) then
+			ok, err = xpcall(h.fn, debug.traceback, ...)
+		elseif IsValid(h.id) then -- hook.Add with a panel/entity as the name passes it first
+			ok, err = xpcall(h.fn, debug.traceback, h.id, ...)
+		else
+			ok = true
+		end
+		if not ok then ErrorNoHalt("[RMH TTT] " .. event .. " hook '" .. tostring(h.id) .. "' failed: " .. tostring(err) .. "\n") end
+	end
+end
+
+-- Settings other addons put in the sandbox spawn menu (Q -> Options/Utilities) with
+-- spawnmenu.AddToolMenuOption from a PopulateToolMenu hook. TTT has no spawn menu, so those settings could not
+-- be reached at all. Their hooks are run against a stand-in spawnmenu table that only records the options.
+local function CollectToolMenu()
+	local cats, order = {}, {}
+	local record = function(tab, category, class, name, cmd, config, cpanel)
+		if not isfunction(cpanel) then return end
+		local cat = tostring(category or tab or "Other")
+		if not cats[cat] then
+			cats[cat] = {name = cat, options = {}}
+			order[#order + 1] = cat
+		end
+		table.insert(cats[cat].options, {class = tostring(class or name or "?"), name = tostring(name or class or cat), fn = cpanel})
+	end
+	local noop = function() end
+	local shim = setmetatable({AddToolMenuOption = record}, {__index = function() return noop end})
+	local real = spawnmenu
+	spawnmenu = shim
+	CallEach("AddToolMenuTabs")
+	CallEach("AddToolMenuCategories")
+	CallEach("PopulateToolMenu")
+	spawnmenu = real
+	local list = {}
+	for _, cat in ipairs(order) do list[#list + 1] = cats[cat] end
+	table.sort(list, function(a, b) return string.lower(a.name) < string.lower(b.name) end)
+	return list
+end
+
+-- server settings in the spawn menu only work for a listen server's host; on a dedicated server they do nothing
+local function ServerOnly(opt)
+	local n = string.lower(opt.name .. " " .. opt.class)
+	return string.find(n, "admin", 1, true) or string.find(n, "server", 1, true)
+end
+local function CanUseServerSettings()
+	if game.SinglePlayer() then return true end
+	local lp = LocalPlayer()
+	return IsValid(lp) and lp.IsListenServerHost and lp:IsListenServerHost() or false
+end
+
+-- a DForm that also understands the sandbox ControlPanel calls (AddControl, ClearControls...)
+local function MakeControlPanel(parent, title)
+	local form = vgui.Create("DForm", parent)
+	form:SetName(title)
+	form.ClearControls = function(s) s:Clear() end
+	form.AddPanel = function(s, p) s:AddItem(p) end
+	form.FillViaFunction = function(s, fn) fn(s) end
+	form.ColorPicker = function(s, label, r, g, b, a)
+		if label and label ~= "" then s:Help(label) end
+		local mixer = vgui.Create("DColorMixer", s)
+		mixer:SetTall(S(180))
+		mixer:SetAlphaBar(a ~= nil and a ~= "")
+		if r then mixer:SetConVarR(r) end
+		if g then mixer:SetConVarG(g) end
+		if b then mixer:SetConVarB(b) end
+		if a and a ~= "" then mixer:SetConVarA(a) end
+		s:AddItem(mixer)
+		return mixer
+	end
+	form.KeyBinder = function(s, label1, cvar1, label2, cvar2)
+		for _, pair in ipairs({{label1, cvar1}, {label2, cvar2}}) do
+			if pair[2] and pair[2] ~= "" then
+				local b = vgui.Create("DBinder", s)
+				b:SetConVar(pair[2])
+				b:SetTall(S(30))
+				s:Help(tostring(pair[1] or pair[2]))
+				s:AddItem(b)
+			end
+		end
+	end
+	form.AddControl = function(s, ctype, data)
+		data = istable(data) and table.LowerKeyNames(data) or {}
+		local t = string.lower(tostring(ctype or ""))
+		local label = tostring(data.label or "")
+		if t == "header" then
+			if data.description then return s:Help(tostring(data.description)) end
+		elseif t == "label" then
+			return s:Help(tostring(data.text or label))
+		elseif t == "checkbox" or t == "toggle" then
+			local cb = s:CheckBox(label, data.command)
+			if data.help then s:ControlHelp(tostring(data.help)) end
+			return cb
+		elseif t == "slider" then
+			local dec = tonumber(data.decimals) or ((string.lower(tostring(data.type or "")) == "float") and 2 or 0)
+			return s:NumSlider(label, data.command, tonumber(data.min) or 0, tonumber(data.max) or 100, dec)
+		elseif t == "textbox" then
+			return s:TextEntry(label, data.command)
+		elseif t == "button" then
+			local b = s:Button(label)
+			b.DoClick = function()
+				local lp = LocalPlayer()
+				if IsValid(lp) and data.command then lp:ConCommand(tostring(data.command)) end
+			end
+			return b
+		elseif t == "color" then
+			return s:ColorPicker(label, data.red, data.green, data.blue, data.alpha)
+		elseif t == "numpad" then
+			return s:KeyBinder(data.label, data.command, data.label2, data.command2)
+		elseif t == "combobox" or t == "listbox" then
+			if not istable(data.options) then return end
+			local combo = s:ComboBox(label)
+			local names = table.GetKeys(data.options)
+			table.sort(names, function(a, b) return tostring(a) < tostring(b) end)
+			for _, name in ipairs(names) do
+				local cvars = data.options[name]
+				local current = istable(cvars) and next(cvars) ~= nil
+				for cv, val in pairs(istable(cvars) and cvars or {}) do
+					local c = GetConVar(cv)
+					if not c or c:GetString() ~= tostring(val) then current = false end
+				end
+				combo:AddChoice(tostring(name), cvars, current)
+			end
+			combo.OnSelect = function(_, _, _, cvars)
+				for cv, val in pairs(istable(cvars) and cvars or {}) do RunConsoleCommand(cv, tostring(val)) end
+			end
+			return combo
+		end
+		-- prop/material pickers and the like only make sense in sandbox
+	end
+	return form
+end
+
+-- one page per spawn menu category, one form per option; nil when nothing in it can be used here
+local function BuildToolPage(parent, cat)
+	local scroll = vgui.Create("RMHScroll", parent)
+	local canvas = scroll:GetCanvas()
+	canvas:DockPadding(0, 0, S(10), S(10))
+	scroll.Think = function(s)
+		if (s.nextmeasure or 0) > RealTime() then return end
+		s.nextmeasure = RealTime() + 0.5
+		s:GetCanvas():InvalidateLayout()
+	end
+	local any = false
+	for _, opt in ipairs(cat.options) do
+		if not ServerOnly(opt) or CanUseServerSettings() then
+			local form = MakeControlPanel(canvas, opt.name)
+			form:Dock(TOP)
+			form:DockMargin(0, 0, 0, S(8))
+			local ok, err = xpcall(opt.fn, debug.traceback, form)
+			if not ok then ErrorNoHalt("[RMH TTT] settings panel '" .. opt.class .. "' failed: " .. tostring(err) .. "\n") end
+			if istable(form.Items) and #form.Items > 0 then
+				any = true
+			else
+				form:Remove()
+			end
+		end
+	end
+	if not any then
+		scroll:Remove()
+		return nil
+	end
+	return scroll
+end
+
+---------------------------------------------------------------------------
 -- the window: a side menu (like the RMH settings) with every page in one place
 ---------------------------------------------------------------------------
 local function CanSee(page)
@@ -423,8 +606,27 @@ function H.Open(pageid, arg)
 	-- other addons' tabs (Randomat, ...) and their additions to the Settings tab
 	local before = {}
 	for _, item in ipairs(sheet:GetItems()) do before[item.Panel] = true end
-	local ok, err = xpcall(function() hook.Call("TTTSettingsTabs", GAMEMODE, sheet) end, debug.traceback)
-	if not ok then ErrorNoHalt("[RMH TTT] TTTSettingsTabs: " .. tostring(err) .. "\n") end
+	CallEach("TTTSettingsTabs", sheet)
+
+	-- settings other addons put in the sandbox spawn menu, which TTT doesn't have
+	local taken = {}
+	for _, item in ipairs(sheet:GetItems()) do taken[string.lower(tostring(item.Name))] = true end
+	local ok, cats = pcall(CollectToolMenu)
+	if not ok then
+		ErrorNoHalt("[RMH TTT] spawn menu settings: " .. tostring(cats) .. "\n")
+		cats = {}
+	end
+	for _, cat in ipairs(cats) do
+		if not taken[string.lower(cat.name)] then
+			local built, pnl = pcall(BuildToolPage, sheet, cat)
+			if not built then
+				ErrorNoHalt("[RMH TTT] settings page '" .. cat.name .. "' failed: " .. tostring(pnl) .. "\n")
+			elseif IsValid(pnl) then
+				AddPage("addon:" .. cat.name, cat.name, pnl, "icon16/plugin.png", cat.name .. " settings")
+			end
+		end
+	end
+
 	for _, item in ipairs(sheet:GetItems()) do
 		if not before[item.Panel] then C.Themify(item.Panel) end
 	end

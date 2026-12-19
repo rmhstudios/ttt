@@ -9,6 +9,11 @@ end
 
 -- RMH: move speed while the katana is out was a hardcoded 1.75x; now configurable (RMH balance default 1.3x)
 local cv_speed = CreateConVar("rmh_katana_speed", "1.3", {FCVAR_ARCHIVE, FCVAR_REPLICATED}, "Move speed multiplier while holding Genji's Katana", 1, 2)
+-- RMH: right-click dash (Swift Strike): a short burst forward that cuts the players it passes through
+local cv_dash_cd = CreateConVar("rmh_katana_dash_cooldown", "6", {FCVAR_ARCHIVE, FCVAR_REPLICATED}, "Seconds for Genji's Katana dash to recharge", 1, 60)
+local cv_dash_dist = CreateConVar("rmh_katana_dash_distance", "380", {FCVAR_ARCHIVE, FCVAR_REPLICATED}, "How far Genji's Katana dash goes (0 = no dash)", 0, 1000)
+local cv_dash_dmg = CreateConVar("rmh_katana_dash_damage", "25", {FCVAR_ARCHIVE, FCVAR_REPLICATED}, "Damage the katana dash does to each player it passes through", 0, 200)
+local DASH_SPEED = 1600
 
 SWEP.PrintName = "Genji's Katana"
 SWEP.Author = "Rising Darkness"
@@ -150,6 +155,11 @@ end
 
 function SWEP:Think()
     if self.BaseClass and self.BaseClass.Think then self.BaseClass.Think(self) end -- weapon_tttbase
+    if SERVER and self:GetDashing() and IsValid(self:GetOwner()) then
+        self:DashCut(self:GetOwner())
+    elseif self.DashFrom then
+        self.DashFrom = nil
+    end
     if SERVER and self.SlashAt and CurTime() >= self.SlashAt then
         self.SlashAt = nil
         self:Slash()
@@ -223,9 +233,85 @@ function SWEP:Slash()
         end
     end
 end
-function SWEP:SecondaryAttack() end
+---------------------------------------------------------------------------
+-- RMH: dash. Predicted on both realms: the weapon's networked vars say when the dash runs, the Move hook below
+-- pushes the player, and the server cuts everyone the dash passes through (once each).
+---------------------------------------------------------------------------
+function SWEP:SetupDataTables()
+    if self.BaseClass and self.BaseClass.SetupDataTables then self.BaseClass.SetupDataTables(self) end -- tttbase ironsights
+    self:NetworkVar("Bool", 0, "Dashing")
+    self:NetworkVar("Float", 0, "DashEnd")
+    self:NetworkVar("Float", 1, "DashReady")
+    self:NetworkVar("Vector", 0, "DashDir")
+end
+
+function SWEP:SecondaryAttack()
+    local owner = self:GetOwner()
+    if not IsValid(owner) or not owner:Alive() then return end
+    local dist = cv_dash_dist:GetFloat()
+    if dist <= 0 or CurTime() < self:GetDashReady() or self:GetDashing() then return end
+
+    local dir = owner:GetAimVector()
+    dir.z = math.Clamp(dir.z, -0.25, 0.35) -- along the ground or a little up, never a dive into fall damage
+    dir:Normalize()
+    self:SetDashDir(dir)
+    self:SetDashing(true)
+    self:SetDashEnd(CurTime() + dist / DASH_SPEED)
+    self:SetDashReady(CurTime() + cv_dash_cd:GetFloat())
+    self:SetNextSecondaryFire(CurTime() + 0.3)
+    self.DashHit = {}
+
+    self:SendWeaponAnim(ACT_VM_HITCENTER)
+    owner:SetAnimation(PLAYER_ATTACK1)
+    if IsFirstTimePredicted() then
+        self:EmitSound("weapons/katana/katana_swing_miss.wav", 75, 135)
+        if CLIENT then owner:ViewPunch(Angle(-2, 0, 0)) end
+    end
+end
+
+-- the dash cuts every player the body passes through, once per dash
+function SWEP:DashCut(owner)
+    local cut = cv_dash_dmg:GetFloat()
+    if cut <= 0 then return end
+    local hit = self.DashHit or {}
+    self.DashHit = hit
+    local pos = owner:GetPos()
+    local dir = self:GetDashDir()
+    local grow = Vector(10, 10, 0)
+    local found = {}
+    owner:LagCompensation(true)
+    util.TraceHull({
+        start = self.DashFrom or pos, endpos = pos + dir * 32,
+        mins = owner:OBBMins() - grow, maxs = owner:OBBMaxs() + grow,
+        mask = MASK_SHOT_HULL, ignoreworld = true,
+        filter = function(ent)
+            if ent ~= owner and (ent:IsPlayer() or ent:IsNPC()) and not hit[ent] then found[#found + 1] = ent end
+            return false -- look through everyone, not just the first
+        end,
+    })
+    owner:LagCompensation(false)
+    self.DashFrom = pos
+    for _, ent in ipairs(found) do
+        if IsValid(ent) and (not ent:IsPlayer() or ent:Alive()) then
+            hit[ent] = true
+            local dmg = DamageInfo()
+            dmg:SetDamage(cut)
+            dmg:SetDamageType(DMG_SLASH)
+            dmg:SetAttacker(owner)
+            dmg:SetInflictor(self)
+            dmg:SetDamagePosition(ent:WorldSpaceCenter())
+            dmg:SetDamageForce(dir * 8000)
+            ent:TakeDamageInfo(dmg)
+            ent:EmitSound("weapons/knife/knife_hit1.wav")
+            if ent:IsPlayer() then ent:ViewPunch(Angle(-8, 12, 0)) end
+        end
+    end
+end
+
+-- a dash can't be cut short by switching weapons (it would leave the player flying at dash speed)
 function SWEP:Reload() end
 function SWEP:Holster()
+    if self:GetDashing() and IsValid(self:GetOwner()) and self:GetOwner():Alive() then return false end
     if CLIENT and IsValid(self.Owner) then
         local vm = self.Owner:GetViewModel()
         if IsValid(vm) then
@@ -625,9 +711,64 @@ if CLIENT then
         return res
     end
 end
+local function DashingKatana(ply)
+    local wep = ply:GetActiveWeapon()
+    if IsValid(wep) and wep:GetClass() == "genji_melee" and wep.GetDashing and wep:GetDashing() then return wep end
+end
+
 hook.Add("TTTPlayerSpeedModifier", "genjikatanaspeed", function(ply)
     local wep = ply:GetActiveWeapon()
     if IsValid(wep) and wep:GetClass() == "genji_melee" and not ply.RandomatSuperSpeed then
         return cv_speed:GetFloat()
     end
 end)
+
+-- RMH: the dash itself, in the predicted movement (no rubber-banding): dash speed along the dash direction until
+-- it ends, then most of that speed is dropped so nobody keeps flying
+hook.Add("Move", "RMH_KatanaDash", function(ply, mv)
+    local wep = DashingKatana(ply)
+    if not wep then return end
+    if CurTime() < wep:GetDashEnd() and ply:Alive() then
+        mv:SetVelocity(wep:GetDashDir() * DASH_SPEED)
+        -- walking clamps speed to the max speed: raise it for the dash (TTT's GM:Move scales it after this hook)
+        mv:SetMaxSpeed(DASH_SPEED * 1.2)
+        mv:SetMaxClientSpeed(DASH_SPEED * 1.2)
+    else
+        wep:SetDashing(false)
+        local v = mv:GetVelocity()
+        mv:SetVelocity(Vector(v.x * 0.3, v.y * 0.3, math.min(v.z, 0) * 0.3))
+    end
+end)
+
+-- RMH: recharge bar under the crosshair: shown while the dash recharges, flashes when it is ready again
+if CLIENT then
+    local function Accent()
+        local T = RMHTTT and RMHTTT.Theme
+        local ok, c = pcall(function() return T and T.Accent and T.Accent() end)
+        return ok and c or Color(120, 200, 255)
+    end
+
+    function SWEP:DrawHUD()
+        if self.BaseClass and self.BaseClass.DrawHUD then self.BaseClass.DrawHUD(self) end -- tttbase crosshair
+        if cv_dash_dist:GetFloat() <= 0 then return end
+        local cd = math.max(cv_dash_cd:GetFloat(), 0.1)
+        local left = self:GetDashReady() - CurTime()
+        local frac = math.Clamp(1 - left / cd, 0, 1)
+        local alpha
+        if left > 0 then
+            alpha = 1
+        else
+            alpha = math.Clamp(1 - (-left - 0.5) / 0.4, 0, 1) -- stays 0.5 s once full, then fades out
+        end
+        if alpha <= 0 then return end
+
+        local scale = math.max(ScrH() / 1080, 0.6)
+        local w, h = math.floor(64 * scale), math.max(math.floor(5 * scale), 3)
+        local x, y = math.floor(ScrW() / 2 - w / 2), math.floor(ScrH() / 2 + 26 * scale)
+        surface.SetDrawColor(0, 0, 0, 170 * alpha)
+        surface.DrawRect(x - 1, y - 1, w + 2, h + 2)
+        local c = left > 0 and Color(200, 200, 200) or Accent()
+        surface.SetDrawColor(c.r, c.g, c.b, 235 * alpha)
+        surface.DrawRect(x, y, math.floor(w * frac), h)
+    end
+end

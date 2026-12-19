@@ -81,6 +81,10 @@ A.Sections = {
 	}},
 	{"Weapon tuning", {
 		{"rmh_gun_damage_scale", "Gun damage (1 = normal, 0.8 = about 25% longer to kill; AWP and one-shot guns excluded)", "f", 0.1, 1, 2},
+		{"rmh_katana_speed", "Genji's Katana: move speed multiplier", "f", 1, 2, 2},
+		{"rmh_katana_dash_cooldown", "Genji's Katana: dash recharge (seconds)", "i", 1, 60},
+		{"rmh_katana_dash_distance", "Genji's Katana: dash distance (0 = no dash)", "i", 0, 1000},
+		{"rmh_katana_dash_damage", "Genji's Katana: dash damage per player", "i", 0, 200},
 		{"rmh_rpg_spare_rockets", "RPG: spare rockets when bought", "i", 0, 10},
 		{"rmh_stungun_paralyze", "Stungun: paralysis (seconds)", "i", 1, 30},
 		{"rmh_stungun_mute", "Stungun: mute (seconds)", "i", 0, 60},

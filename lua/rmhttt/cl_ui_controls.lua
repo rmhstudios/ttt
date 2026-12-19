@@ -1149,7 +1149,9 @@ local function ThemeLabel(l, dim)
 	if col and (T.IsLight() or Luma(col) >= 110) then return end
 	l.m_colText = nil
 	l.UpdateColours = function(s)
-		return s:SetTextStyleColor((dim or s:GetWrap()) and T.Col("dim") or T.Col("text"))
+		-- not every label has GetWrap (Grenade Trajectories adds one without it)
+		local wrap = s.GetWrap and s:GetWrap()
+		return s:SetTextStyleColor((dim or wrap) and T.Col("dim") or T.Col("text"))
 	end
 	local font = l:GetFont()
 	if font == "DermaDefault" then
@@ -1212,6 +1214,60 @@ local function HeaderPaint(s, w, h)
 	return true
 end
 
+-- restyles one panel; returns true when its children must be left alone
+local function StylePanel(p, cls)
+	if cls == "DForm" or cls == "DCollapsibleCategory" then
+		p.Paint = FormPaint
+		if p.SetHeaderHeight then p:SetHeaderHeight(S(26)) end
+	elseif cls == "DCategoryHeader" then
+		p.Paint = HeaderPaint
+		p.m_colText = nil
+		p.UpdateColours = function(s) return s:SetTextStyleColor(T.Col("text")) end
+		p:SetFont(F(16, 700))
+		p:SetTextInset(S(10), 0)
+	elseif cls == "DCheckBox" then
+		p.Paint = CheckPaint
+	elseif cls == "DSlider" then
+		p.Paint = SliderPaint
+		if IsValid(p.Knob) then p.Knob.Paint = KnobPaint p.Knob.rmh_themed = true end
+	elseif cls == "DTextEntry" then
+		p.placeholder = p.placeholder or ""
+		p.Paint = TE.Paint
+	elseif cls == "DComboBox" then
+		p.Paint = CO.Paint
+		p.UpdateColours = CO.UpdateColours
+		p.OpenMenu = CO.OpenMenu
+		p.m_colText = nil
+		if p:GetFont() == "DermaDefault" then p:SetFont(F(14, 500)) end
+		if IsValid(p.DropButton) then
+			p.DropButton.rmh_themed = true
+			p.DropButton.Paint = function(s, w, h)
+				local c = T.Col("dim")
+				surface.SetDrawColor(c.r, c.g, c.b, 255)
+				local cx, cy, sz = w / 2, h / 2, S(4)
+				for i = 0, sz do surface.DrawLine(cx - sz + i, cy - sz / 2 + i, cx + sz - i, cy - sz / 2 + i) end
+			end
+		end
+		p:ApplySchemeSettings()
+		return true -- the drop button is the only child
+	elseif cls == "DButton" or cls == "DBinder" then
+		p.style = p.style or "normal"
+		p.Paint = BTN.Paint
+		p.BackgroundColor = BTN.BackgroundColor
+		p.UpdateColours = BTN.UpdateColours
+		p.m_colText = nil
+		if p:GetFont() == "DermaDefault" then p:SetFont(F(14, 600)) else p:ApplySchemeSettings() end
+	elseif cls == "DLabel" then
+		ThemeLabel(p)
+	elseif cls == "DPanelList" or cls == "DScrollPanel" or cls == "DCategoryList" then
+		p.Paint = function() end
+		if IsValid(p.VBar) then StyleVBar(p.VBar) end
+	elseif cls == "DPanel" then
+		-- only plain DPanels: one with its own Paint already has a look its addon picked
+		if not rawget(p:GetTable(), "Paint") then p.Paint = function() end end
+	end
+end
+
 local function Themify(p, depth)
 	depth = depth or 0
 	if depth > 24 or not IsValid(p) then return end
@@ -1221,55 +1277,12 @@ local function Themify(p, depth)
 
 	if not p.rmh_themed and string.sub(cls, 1, 3) ~= "RMH" then
 		p.rmh_themed = true
-		if cls == "DForm" or cls == "DCollapsibleCategory" then
-			p.Paint = FormPaint
-			if p.SetHeaderHeight then p:SetHeaderHeight(S(26)) end
-		elseif cls == "DCategoryHeader" then
-			p.Paint = HeaderPaint
-			p.m_colText = nil
-			p.UpdateColours = function(s) return s:SetTextStyleColor(T.Col("text")) end
-			p:SetFont(F(16, 700))
-			p:SetTextInset(S(10), 0)
-		elseif cls == "DCheckBox" then
-			p.Paint = CheckPaint
-		elseif cls == "DSlider" then
-			p.Paint = SliderPaint
-			if IsValid(p.Knob) then p.Knob.Paint = KnobPaint p.Knob.rmh_themed = true end
-		elseif cls == "DTextEntry" then
-			p.placeholder = p.placeholder or ""
-			p.Paint = TE.Paint
-		elseif cls == "DComboBox" then
-			p.Paint = CO.Paint
-			p.UpdateColours = CO.UpdateColours
-			p.OpenMenu = CO.OpenMenu
-			p.m_colText = nil
-			if p:GetFont() == "DermaDefault" then p:SetFont(F(14, 500)) end
-			if IsValid(p.DropButton) then
-				p.DropButton.rmh_themed = true
-				p.DropButton.Paint = function(s, w, h)
-					local c = T.Col("dim")
-					surface.SetDrawColor(c.r, c.g, c.b, 255)
-					local cx, cy, sz = w / 2, h / 2, S(4)
-					for i = 0, sz do surface.DrawLine(cx - sz + i, cy - sz / 2 + i, cx + sz - i, cy - sz / 2 + i) end
-				end
-			end
-			p:ApplySchemeSettings()
-			return -- the drop button is the only child
-		elseif cls == "DButton" or cls == "DBinder" then
-			p.style = p.style or "normal"
-			p.Paint = BTN.Paint
-			p.BackgroundColor = BTN.BackgroundColor
-			p.UpdateColours = BTN.UpdateColours
-			p.m_colText = nil
-			if p:GetFont() == "DermaDefault" then p:SetFont(F(14, 600)) else p:ApplySchemeSettings() end
-		elseif cls == "DLabel" then
-			ThemeLabel(p)
-		elseif cls == "DPanelList" or cls == "DScrollPanel" or cls == "DCategoryList" then
-			p.Paint = function() end
-			if IsValid(p.VBar) then StyleVBar(p.VBar) end
-		elseif cls == "DPanel" then
-			-- only plain DPanels: one with its own Paint already has a look its addon picked
-			if not rawget(p:GetTable(), "Paint") then p.Paint = function() end end
+		-- one odd panel from another addon must not stop the rest (or the whole F1 window) from opening
+		local ok, stop = pcall(StylePanel, p, cls)
+		if not ok then
+			ErrorNoHalt("[RMH TTT] could not restyle a " .. tostring(cls) .. ": " .. tostring(stop) .. "\n")
+		elseif stop then
+			return
 		end
 	end
 
