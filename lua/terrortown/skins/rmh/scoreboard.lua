@@ -11,6 +11,7 @@
 --     profile/copy/mute entries and ULX commands when ULX is installed and you have access
 --   * TTTScoreboardColorForPlayer (name colour) and TTTScoreboardRowColorForPlayer (row tint, ToT roles)
 --   * Town of Terror role chips for players whose role you legitimately know, and scrolling for 64+ players
+--   * footer buttons under the list: Help & Settings, Shop (when you can buy) and Show map vote (while a vote runs)
 
 if not CLIENT then return end
 if not (RMHTTT and RMHTTT.Theme and RMHTTT.Skin and RMHTTT.Controls) then return end
@@ -732,6 +733,27 @@ function PANEL:AddFakeColumn(label, _, width, sort_id, sort_func)
 	return ColumnLabelWork(self, self.sort_headers, label, width, sort_id, sort_func)
 end
 
+-- footer buttons: Help & Settings, Shop (when you can buy right now), Show map vote (while a vote runs)
+local FOOT_H = 34
+
+local function CanShop()
+	local ply = LocalPlayer()
+	if not IsValid(ply) or not ply.IsActiveSpecial or not ply:IsActiveSpecial() then return false end
+	if GetRoundState and GetRoundState() ~= ROUND_ACTIVE then return false end
+	local data = GetTOTRole and GetTOTRole(ply:GetRole())
+	if data then return data.has_shop and true or false end
+	return ply:GetTraitor() or ply:GetDetective()
+end
+
+local function VoteRunning()
+	return MapVote and IsValid(MapVote.Panel) and (MapVote.EndTime or 0) > CurTime() or false
+end
+
+-- the opened window should not sit under the scoreboard; Tab is usually still held, so hide it ourselves
+local function HideBoard()
+	if GAMEMODE and GAMEMODE.ScoreboardHide then pcall(GAMEMODE.ScoreboardHide, GAMEMODE) end
+end
+
 function PANEL:Init()
 	self.headbar = vgui.Create("Panel", self)
 	self.headbar.Paint = function() end
@@ -740,6 +762,38 @@ function PANEL:Init()
 	self.ply_frame.scroll = self.ply_frame.VBar -- vanilla API: groups/rows read ply_frame.scroll.Enabled
 	self.ply_frame.SetScroll = function() end
 	self.ply_groups = {}
+
+	self.footer = vgui.Create("Panel", self)
+	self.footer.Paint = function() end
+	local function FootButton(text, icon, style, click)
+		local b = vgui.Create("RMHButton", self.footer)
+		b:SetText(text)
+		b:SetIcon(icon)
+		b:SetStyle(style)
+		b:SetFontSize(14, 700)
+		b.DoClick = function()
+			HideBoard()
+			click()
+		end
+		return b
+	end
+	self.btn_help = FootButton("Help & Settings", "icon16/cog.png", "normal", function()
+		if R.Help and R.Help.Open then
+			local ok, err = pcall(R.Help.Open)
+			if ok then return end
+			ErrorNoHalt("[RMH Scoreboard] help: " .. tostring(err) .. "\n")
+		end
+		RunConsoleCommand("ttt_helpscreen")
+	end)
+	self.btn_shop = FootButton("Shop", "icon16/cart.png", "normal", function()
+		RunConsoleCommand("ttt_cl_traitorpopup")
+	end)
+	self.btn_vote = FootButton("Show map vote", "icon16/map.png", "primary", function()
+		RunConsoleCommand("mapvote_show")
+	end)
+	self.can_shop, self.vote_on = CanShop(), VoteRunning()
+	self.btn_shop:SetVisible(self.can_shop)
+	self.btn_vote:SetVisible(self.vote_on)
 
 	local canvas = self.ply_frame:GetCanvas()
 	local function Group(name, col, id)
@@ -820,10 +874,23 @@ function PANEL:Paint(w, h)
 	local l = T.Col("line")
 	surface.SetDrawColor(l.r, l.g, l.b, l.a)
 	surface.DrawOutlinedRect(0, 0, w, h, 1)
+	-- separator between the player list and the footer buttons
+	if IsValid(self.footer) then
+		local fy = self.footer:GetY() - S(5)
+		surface.DrawRect(S(14), fy, w - S(28), 1)
+	end
 	return true
 end
 
 function PANEL:Think()
+	local shop, vote = CanShop(), VoteRunning()
+	if shop ~= self.can_shop or vote ~= self.vote_on then
+		self.can_shop, self.vote_on = shop, vote
+		self.btn_shop:SetVisible(shop)
+		self.btn_vote:SetVisible(vote)
+		self:InvalidateLayout()
+	end
+
 	if (self.nexttext or 0) > RealTime() then return end
 	self.nexttext = RealTime() + 1
 	local rounds, time = UntilMapChange()
@@ -864,14 +931,32 @@ function PANEL:PerformLayout()
 	end
 
 	local top = S(HEADER_H) + S(COLHEAD_H) + S(8)
-	local h = math.Clamp(top + gy + pad, top + S(120), math.floor(sh * 0.92))
+	local foot = S(FOOT_H) + S(10)
+	local h = math.Clamp(top + gy + foot + pad, top + S(120) + foot, math.floor(sh * 0.92))
 	self:SetSize(w, h)
 	self:SetPos(math.floor((sw - w) / 2), math.max(S(10), math.min(math.floor(sh * 0.05), math.floor((sh - h) / 4))))
 
 	self.headbar:SetPos(pad, S(HEADER_H) + S(4))
 	self.headbar:SetSize(inner, S(COLHEAD_H))
 	self.ply_frame:SetPos(pad, top)
-	self.ply_frame:SetSize(inner, h - top - pad)
+	self.ply_frame:SetSize(inner, h - top - foot - pad)
+
+	-- footer under the player list: Help & Shop on the left, the map vote on the right
+	local fh = S(FOOT_H)
+	self.footer:SetPos(pad, h - pad - fh)
+	self.footer:SetSize(inner, fh)
+	local bx = 0
+	for _, b in ipairs({self.btn_help, self.can_shop and self.btn_shop or nil}) do
+		local bw = b:GetLabelWidth() + S(28)
+		b:SetSize(bw, fh)
+		b:SetPos(bx, 0)
+		bx = bx + bw + S(8)
+	end
+	if self.vote_on then
+		local bw = self.btn_vote:GetLabelWidth() + S(28)
+		self.btn_vote:SetSize(bw, fh)
+		self.btn_vote:SetPos(inner - bw, 0)
+	end
 
 	-- column headers aligned with the rows (rows are inner - VBAR_W wide)
 	local cx = inner - S(VBAR_W) - S(MUTE_W)

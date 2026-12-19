@@ -8,19 +8,37 @@ util.AddNetworkString("RMH_MapVoteThumbs")
 -- that map is played, so they usually lack the thumbnails of the other maps in the vote. Clients fetch
 -- the Workshop preview image instead. Maps installed by hand can be listed in mapvote/config.txt as
 -- "MapWorkshopIDs": {"ttt_mymap": "123456789"}.
-local map_wsid
+--
+-- RMH: also the set of maps that come from Workshop addons tagged "map" (map packs such as "TTT Map Pack 1"
+-- hold cs_, de_ and xmas_ maps that the "ttt_" prefix filter hid from the vote), and how many maps each
+-- addon holds (a pack's preview picture is the pack's, so its maps get no Workshop preview).
+local map_wsid, map_from_mapaddon, addon_mapcount
 local function MapWorkshopIDs()
     if map_wsid then return map_wsid end
-    map_wsid = {}
+    map_wsid, map_from_mapaddon, addon_mapcount = {}, {}, {}
     for _, a in ipairs(engine.GetAddons() or {}) do
         if a.mounted ~= false and a.wsid and a.title and a.title ~= "" then
+            local tags = "," .. string.lower(string.gsub(tostring(a.tags or ""), "%s", "")) .. ","
+            local ismap = string.find(tags, ",map,", 1, true) ~= nil
+            local id = tostring(a.wsid)
+            local n = 0
             for _, f in ipairs(file.Find("maps/*.bsp", a.title) or {}) do
                 local m = string.lower(string.StripExtension(f))
-                if not map_wsid[m] then map_wsid[m] = tostring(a.wsid) end
+                n = n + 1
+                if not map_wsid[m] then map_wsid[m] = id end
+                if ismap then map_from_mapaddon[m] = true end
             end
+            addon_mapcount[id] = (addon_mapcount[id] or 0) + n
         end
     end
     return map_wsid
+end
+
+-- true for a map that is in a mounted Workshop addon tagged "map" (the server's collection)
+local function FromMapAddon(mapname)
+    if MapVote.Config.IncludeWorkshopMaps == false then return false end
+    local ok = pcall(MapWorkshopIDs)
+    return ok and map_from_mapaddon and map_from_mapaddon[string.lower(mapname)] or false
 end
 
 MapVote.Continued = false
@@ -142,7 +160,12 @@ function MapVote.Start(length, current, limit, prefix, callback)
         if (not ((not current and game.GetMap():lower() .. ".bsp" == map) or
             (cooldown and table.HasValue(recentmaps, map)))) then
 
-            if is_expression then
+            if FromMapAddon(mapstr) then
+                -- RMH: maps from the server's Workshop map addons / map packs, whatever their prefix
+                vote_maps[#vote_maps + 1] = map:sub(1, -5)
+                play_counts[#play_counts + 1] = plays
+                amt = amt + 1
+            elseif is_expression then
                 if (string.find(map, prefix)) then -- This might work (from gamemode.txt)
                     vote_maps[#vote_maps + 1] = map:sub(1, -5)
                     play_counts[#play_counts + 1] = plays
@@ -181,7 +204,9 @@ function MapVote.Start(length, current, limit, prefix, callback)
     local send = {}
     for i = 1, #vote_maps do
         local m = string.lower(vote_maps[i])
-        local id = extra[vote_maps[i]] or extra[m] or ids[m]
+        local id = extra[vote_maps[i]] or extra[m]
+        -- a map pack's preview shows the pack, not the map: leave those maps to their local thumbnail
+        if not id and ids[m] and (addon_mapcount and addon_mapcount[ids[m]] or 0) <= 1 then id = ids[m] end
         if id and tonumber(id) then send[#send + 1] = {vote_maps[i], tostring(id)} end
     end
     net.Start("RMH_MapVoteThumbs")

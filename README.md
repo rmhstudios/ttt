@@ -351,8 +351,9 @@ RMH TTT contains these. Players still download their models and sounds automatic
 
 ## For players
 
-- **`!rmh`** in chat (or `rmh_menu` in console, or the **RMH** tab in the F1 menu) opens the settings menu.
-- **F1** opens the Help and Settings window in the same style as the shop and round report (press F1 again to close it). TTT's tutorial and client settings are there, plus the tabs other addons add (RMH, Admin, RMH Sprint, Randomat); plain Derma tabs from other addons are restyled to match. `rmh_ui_classic_help 1` brings back TTT's original window.
+- **F1** opens the RMH menu: one window, in the same style as the shop and round report, with a side menu (press F1 again to close it; it reopens at the page you had open). It holds TTT's tutorial and client settings, every RMH page (Interface, Shop, Sound, Sprint, Credits, and Admin and Skins for admins) and the tabs other addons add (Randomat...) under "Addons"; plain Derma tabs from other addons are restyled to match.
+- **`!rmh`** in chat (or `rmh_menu [page]` in console) opens the same window at the Interface page; **`!sprint`** opens it at the Sprint page.
+- A few seconds after you join, the menu fonts and every shop icon are loaded in the background (about 2 ms per frame), so the shop and other menus open without a hitch the first time. `rmh_ui_prewarm 0` turns this off.
   - **Interface** page: theme preset (midnight, slate, crimson, forest, paper), accent colour (follows your role colour by default), scale, opacity, corner radius, blur and font.
   - **Shop** page: card size, close after buying, double-click to buy, Simplified Shop Icons, sorting, and whether buying a weapon switches to it.
   - **Sprint** page: RMH Sprint key, HUD and theme options.
@@ -444,7 +445,17 @@ With 8 players that works out to about 3–4 special roles per round, and plain 
 
 **Admins** (superadmin, or the CAMI privilege `RMHTTT.Configure`) can change server convars from the `!rmh` menu and the Health Regen menu.
 
-The **Admin** tab in the F1 menu (also `!rmh` → Admin) has round actions (restart round, start a map vote, reload the map) and the main server settings with their current values: round times, karma, starting credits, role distribution, each role's on/off, chance and player minimum, gameplay switches, Randomat and weapon tuning. It is only shown to admins, and the server re-checks permission for every change.
+The **Admin** page of the F1 menu has round actions (restart round, start a map vote, reload the map) and the main server settings with their current values: round times, karma, starting credits, role distribution, each role's on/off, chance and player minimum, gameplay switches, Randomat and weapon tuning. It is only shown to admins, and the server re-checks permission for every change.
+
+**Scoreboard buttons:** under the player list are Help & Settings and Shop (shown only when you can buy right now), plus Show map vote on the right while a map vote is running. Click to use them while holding Tab, the same way you click players.
+
+**After the round ends** players can hurt and kill each other until the next round starts (`rmh_postround_dm`, on by default, also on the Admin page). Karma isn't affected.
+
+**Gun damage scale:** `rmh_gun_damage_scale` multiplies bullet damage to players. It is 1 (off) by default; 0.8 makes guns take about 25 % longer to kill. The AWP, which now kills with any hit, and other one-shot guns are never scaled. The H.U.G.E-249 does 10 damage per bullet (was 7).
+
+**Gun balance:** the floor guns from the gun packs (M9K, TTT Weapon Collection, Mini Uzi, R8, BAR, Tommy Gun) are balanced against vanilla TTT, whose guns are themselves Counter-Strike: Source guns scaled for TTT. Each gun uses the CS:S damage of its nearest CS:S counterpart, and a fire rate that keeps it in its class (pistols kill in 4 shots, assault rifles in 5 at 120–150 DPS, and so on). BALANCE.md lists every gun. Classic Weapons Remade (Lykrast's TTT pack) and the vanilla guns are unchanged. `rmh_balance_guns 0` turns this off.
+
+**Map packs in the map vote:** every map in a Workshop addon tagged "map" (the server's collection) can come up in the vote, whatever its prefix. "TTT Map Pack 1/2/3" hold `cs_`, `de_` and `xmas_` maps that the `ttt_` prefix filter used to hide. Set `"IncludeWorkshopMaps": false` in `data/mapvote/config.txt` to go back to prefixes only.
 
 **Map vote thumbnails:** players only download a map's Workshop addon when that map is played, so they usually lack the other maps' thumbnails. The map vote now shows the map's Workshop preview image instead. Maps installed by hand (not from the Workshop) can be given a Workshop id in `data/mapvote/config.txt`: `"MapWorkshopIDs": {"ttt_mymap": "123456789"}`. Only convars starting with `rmh_ ttt_ tot_ randomat_ ttt2_ healthregen_` can be changed this way.
 

@@ -1,6 +1,6 @@
 -- RMH Sprint : settings menu (client)
 --
--- Open with:  F1 (TTT settings) -> "RMH Sprint" tab
+-- Open with:  F1 (TTT settings) -> "Sprint" page (with RMH TTT) or "RMH Sprint" tab (standalone)
 --             chat: !sprint  or  /sprint
 --             console: rmh_sprint_menu
 
@@ -296,8 +296,14 @@ local function BuildHudTab(sheet)
 
 	local place = f:Button("Drag to place on screen...")
 	place.DoClick = function()
+		-- close the window holding this page (the RMH Sprint window or the F1 window)
 		local frame = SP.MenuFrame
-		if IsValid(frame) then frame:Remove() end
+		if not IsValid(frame) then
+			frame = place
+			local world = vgui.GetWorldPanel()
+			while IsValid(frame:GetParent()) and frame:GetParent() ~= world do frame = frame:GetParent() end
+		end
+		if IsValid(frame) and frame ~= vgui.GetWorldPanel() then frame:Remove() end
 		SP.OpenHUDEditor(function() SP.OpenMenu("HUD") end)
 	end
 
@@ -569,7 +575,7 @@ local function BuildAboutTab(sheet)
 	local f = Form(scroll, "RMH Sprint " .. SP.Version)
 	f:Help("Predicted, server-authoritative sprinting with stamina for Trouble in Terrorist Town and Town of Terror. "
 		.. "Replaces the old 'TTT Sprint' addon (workshop 933056549).")
-	f:Help("Open this menu: F1 -> RMH Sprint, type !sprint in chat, or run rmh_sprint_menu in the console.")
+	f:Help("Open this menu: F1 -> Sprint, type !sprint in chat, or run rmh_sprint_menu in the console.")
 
 	local c = Form(scroll, "Console commands")
 	c:Help("rmh_sprint_menu - open this menu\n"
@@ -628,6 +634,17 @@ end
 function SP.OpenMenu(startTab)
 	if IsValid(SP.MenuFrame) then
 		SP.MenuFrame:Remove()
+	end
+
+	-- RMH: with RMH TTT the sprint settings are a page of the F1 window, which opens at that page
+	local R = RMHTTT
+	if RMHAvailable() and R.Help and R.Help.Open and R.Settings and R.Settings.pages and R.Settings.pages.sprint then
+		local ok, frame = pcall(R.Help.Open, "sprint", startTab)
+		if ok and IsValid(frame) then
+			SP.MenuFrame = frame
+			return frame
+		end
+		ErrorNoHalt("[RMH Sprint] F1 window failed, using the sprint window: " .. tostring(frame) .. "\n")
 	end
 
 	if RMHAvailable() then
@@ -698,21 +715,18 @@ end, nil, "Print the RMH Sprint compatibility report.")
 -- TTT F1 settings integration
 ---------------------------------------------------------------------------
 hook.Add("TTTSettingsTabs", "RMHSprint_SettingsTab", function(dtabs)
+	-- RMH: with RMH TTT the F1 window is RMH's own, and it lists the Sprint page in its side menu. This tab is
+	-- only for RMH Sprint on its own, in TTT's original window.
+	if dtabs.rmh_unified or RMHAvailable() then return end
+	RMH = false
 	local holder = vgui.Create("DPanel", dtabs)
 	holder:StretchToParent(0, 0, dtabs:GetPadding() * 2, 0)
 	holder.Paint = function() end
 
-	RMH = RMHAvailable()
 	local top = Button(holder, "Open the full RMH Sprint window (or type !sprint in chat)")
 	top:Dock(TOP)
-	if RMH then
-		holder.rmh_native = true -- already themed: the RMH F1 window's restyle pass leaves it alone
-		top:SetStyle("primary")
-		top:DockMargin(0, 0, 0, S(6))
-	else
-		top:SetTall(24)
-		top:DockMargin(0, 0, 0, 4)
-	end
+	top:SetTall(24)
+	top:DockMargin(0, 0, 0, 4)
 	top.DoClick = function()
 		-- Close TTT's settings window (the top-level panel holding the tabs).
 		local p = dtabs
@@ -801,7 +815,7 @@ function SP.OpenHUDEditor(onDone)
 end
 
 ---------------------------------------------------------------------------
--- RMH: page in the RMH settings menu (!rmh) when RMH TTT is installed; standalone nothing changes
+-- RMH: page in the F1 window's side menu when RMH TTT is installed; standalone nothing changes
 ---------------------------------------------------------------------------
 hook.Add("Initialize", "RMHSprint_RMHSettingsPage", function()
 	local R = RMHTTT
@@ -810,8 +824,10 @@ hook.Add("Initialize", "RMHSprint_RMHSettingsPage", function()
 		title = "Sprint",
 		icon = "icon16/lightning.png",
 		order = 30,
-		build = function(parent)
-			return SP.BuildSettingsPanel(parent)
+		build = function(parent, startTab)
+			-- the window holding the page, so "Drag to place" and the reset buttons can close / reopen it
+			SP.MenuFrame = RMHTTT.Help and RMHTTT.Help.Frame or SP.MenuFrame
+			return SP.BuildSettingsPanel(parent, startTab or nil)
 		end,
 	})
 end)

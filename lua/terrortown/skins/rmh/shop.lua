@@ -186,6 +186,38 @@ function Shop.BuildItems(role)
 	return final
 end
 
+-- RMH: used by cl_prewarm.lua to load every shop icon in the background after joining, so the first time the
+-- shop opens it does not stall on reading (and decoding) dozens of pictures from disk
+function Shop.PrewarmList()
+	local roles, list, seen = {}, {}, {}
+	if ROLE_TRAITOR then roles[ROLE_TRAITOR] = true end
+	if ROLE_DETECTIVE then roles[ROLE_DETECTIVE] = true end
+	if istable(EquipmentItems) then for r in pairs(EquipmentItems) do roles[r] = true end end
+	for _, w in ipairs(weapons.GetList()) do
+		if istable(w.CanBuy) then
+			for _, r in pairs(w.CanBuy) do if isnumber(r) then roles[r] = true end end
+		end
+	end
+	for r in pairs(roles) do
+		local ok, items = pcall(Shop.BuildItems, r)
+		if ok and istable(items) then
+			for _, it in ipairs(items) do
+				local k = tostring(it.id)
+				if not seen[k] then
+					seen[k] = true
+					list[#list + 1] = it
+				end
+			end
+		end
+	end
+	return list
+end
+
+function Shop.PrewarmItem(it)
+	IconFor(it)
+	if isstring(it.model) and not isstring(it.material) then util.PrecacheModel(it.model) end
+end
+
 ---------------------------------------------------------------------------
 -- Purchase state of an item for the local player
 ---------------------------------------------------------------------------

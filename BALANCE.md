@@ -18,10 +18,10 @@ It is not part of the built addon (`addon.json` ignores `*.md`). README.md has t
 
 | Item (class) | Slot | Price / stock before → after | Numbers before → after | TTK / lethality | Verdict | Use | Reason |
 |---|---|---|---|---|---|---|---|
-| AWP (`weapon_ttt_awp`) | 7 | 1, one per round | 125 dmg, 2 shots, 2 s, HS ×6 | One body shot (two through armor) | fine | Long-range pick that can kill twice | Loud, 2 shots, slow; same as TTT2 |
+| AWP (`weapon_ttt_awp`) | 7 | 1, one per round | **125 dmg × 2 shots → 1000 dmg × 1 shot**, 2 s | **Any hit kills** (was: a chest hit on an unarmoured target; limbs did 69, armour 87) | weak (unreliable) | One certain long-range kill | An AWP should one-shot. 125 failed on limb hits, through body armour and at low karma, and the shop text already promised "1-shot-kill, 1 ammo". One guaranteed kill = 1 credit |
 | Silenced M4A1 (`weapon_ttt_silm4a1`) | 7 | 1, one per round | 18 dmg / 0.114 s, 30+60 | 0.57 s body, 0.23 s HS (158 DPS) | fine | Winning a gunfight without making noise | The traitor's "real gun"; floor MAC-10 out-DPSes it but is loud and inaccurate |
 | Peacekeeper (`weapon_ttt_peacekeeper`) | 7 | 2, one per round | +66 dmg/s on everyone in view (max 6), 7 s | 1.5 s of lock-on per target | fine | Wiping a room you can see into | Global "It's High Noon" warning and you're frozen; already 2 credits |
-| Slow-Mo Gun (`weapon_ttt_slowmogun`) | 7 | **2 → 1**, one per round | 1 shot, 1000 dmg, then 10 s slow motion for everyone | One shot, kills through armor | weak at 2 | A guaranteed single kill plus 10 s of chaos to escape in | At 2 credits it was strictly worse than the 1-credit AWP (two shots). One kill is worth 1 credit |
+| Slow-Mo Gun (`weapon_ttt_slowmogun`) | 7 | **2 → 1**, one per round | 1 shot, 1000 dmg, then 10 s slow motion for everyone | One shot, kills through armor | weak at 2 | A guaranteed single kill plus 10 s of chaos to escape in | At 2 credits it was strictly worse than the 1-credit AWP. One kill is worth 1 credit |
 | Kamehameha (`ttt_kamehameha_swep`) | 7 | 2, one per round | 3.4 s announced charge, then 50 × (30 dmg + 170/r200 blast) over 0.5 s | Anyone near the beam dies | fine | Room wipe | Long global warning and you're frozen |
 | Weeping Angel (`ttt_weeping_angel`) | 7 | 2, one per round | 2 angels, 500-dmg stab when the target looks away | Slow, but certain | fine | Two delayed kills | Victims can stall by watching it |
 | Blue Firework (`weapon_blue_firework`) | 7 | **1 → 2**, one per round | 2 hitscan shots; each launches the victim and explodes (magnitude 220) | Each hit is a certain kill, plus splash | **OP** | Two quick, flashy kills | Two guaranteed hitscan kills for 1 credit beat every other 1-credit item |
@@ -82,7 +82,7 @@ It is not part of the built addon (`addon.json` ignores `*.md`). README.md has t
 |---|---|---|---|---|
 | M16 (vanilla) | 23 / 0.19 s, HS ×2.7 | 0.76 s / 0.19 s | fine | All-round rifle |
 | MAC-10 (vanilla) | 12 / 0.065 s, cone 0.03 | 0.52 s / 0.20 s | fine | Close-range spray |
-| H.U.G.E-249 (vanilla) | 7 / 0.06 s, 150 rounds | 0.84 s / 0.36 s | fine | Suppression |
+| H.U.G.E-249 | **10** (was 7) / 0.06 s, 150 rounds, cone 0.09 | 0.54 s / 0.18 s | buffed: 7 damage made it the weakest floor gun | Close-range shredder, spray at range |
 | Shotgun (vanilla) | 8 × 11 / 0.8 s | 0.8 s (point blank) | fine | Close range |
 | Rifle (vanilla) | 50 / 1.5 s, HS ×4 | 1.5 s / 0 | fine | Long range |
 | Pistol (vanilla) | 25 / 0.38 s | 1.14 s / 0.38 s | fine | Sidearm |
@@ -93,6 +93,153 @@ It is not part of the built addon (`addon.json` ignores `*.md`). README.md has t
 | Deadtector, Clutterbomb, Lift Grenade, Seekgull, Zap Grenade, vanilla incendiary / smoke / discombobulator | utility grenades | none | fine | Utility |
 
 The floor MAC-10 out-DPSes the shop's Silenced M4A1, but it is loud and inaccurate past close range. That is vanilla TTT's own tradeoff, so it was left alone.
+
+## Gun damage scale: `rmh_gun_damage_scale` (off by default)
+
+Bullet damage to players can be multiplied by this setting. It is **1** (no change) by default. At **0.8** every gun takes about **25 % longer to kill** (1 / 1.25 = 0.8). Because shots come in whole numbers, a gun's real increase can be a bit more or less than that. Examples at 0.8:
+
+* The M16 goes from 5 to 6 body shots (0.76 → 0.95 s).
+* The pistol goes from 4 to 5 shots (1.14 → 1.52 s).
+* A Deagle headshot (148 → 118) still kills in one shot.
+
+**Not scaled:**
+
+* The **AWP**, which kills with any hit.
+* Guns built to kill in one shot: 100+ damage per bullet, such as the Slow-Mo Gun, the S&W 500 and the Sheriff's revolver.
+* Everything that isn't a bullet: melee, explosions, fire, and role and shop effects.
+
+The damage, TTK and headshot numbers in the tables on this page are **before** this multiplier. `rmh_gun_damage_scale 1` turns it off. Admins can also change it on the F1 → Admin page (Weapon tuning).
+
+## Gun packs (floor guns)
+
+The server collection adds about 130 guns from 12 gun packs. Their numbers were all over the place:
+
+* **TTT M9K Assault Rifles** sets no fire delay, so every gun in it fired at TTT's default 0.15 s. Its M4A1 did 40 damage per bullet: 3 shots and 0.3 s to kill.
+* **TTT M9K Weapons** and the other three M9K packs define the **same classes** (`m9k_m4a1`, `m9k_ak47`...) with **different numbers**. Which one you got depended on the order the addons were mounted.
+* The worst outliers: the Uzi and MP7 (300 DPS, a kill in 0.3 s), the Glock (200 DPS) and a 50-damage R8 that killed in two shots.
+
+**Method.** Vanilla TTT's guns are Counter-Strike: Source guns rescaled for TTT's slower fights: M16 ← M4A1, MAC-10, H.U.G.E-249 ← M249, shotgun ← M3, rifle ← Scout, Deagle, Five-seveN, Glock. Each pack gun is put in one of those classes, and its vanilla gun is the anchor:
+
+* **Damage** follows the CS:S damage of the nearest CS:S gun, on the same scale as the anchor. Rifles use ×0.7 (M4A1 33 → M16 23, AK-47 36 → 25, Famas 30 → 21). Guns CS:S doesn't have are scaled by calibre (.357 < .44 = Deagle < .454 < .500).
+* **Fire delay** then keeps the gun inside its class's band, so a gun that hits harder fires slower:
+
+| Class | Anchor (vanilla) | Band (100 HP, no armour, body shots) |
+|---|---|---|
+| Pistol | Five-seveN 25 / 0.38 s | 4 shots, about 1.1–1.2 s, headshot ×2.7 |
+| Machine pistol | Glock 12 / 0.10 s, HS ×1.75 | 120 DPS |
+| Magnum | Deagle 37 / 0.6 s, HS ×4 | 3–4 shots, one-shot headshot |
+| SMG | MAC-10 12 / 0.065 s | 135–185 DPS, about 0.55–0.65 s, HS ×2 |
+| Assault rifle | M16 23 / 0.19 s | 120–150 DPS, 5 shots in about 0.6–0.75 s, 2 headshots |
+| Battle rifle | M16, heavier round | 4 shots in about 0.6 s, more recoil |
+| DMR (semi) | between the M16 and the rifle | 3 shots, headshot ×2.5–3 |
+| Sniper, semi | rifle | 3 shots, one-shot headshot |
+| Sniper, bolt | rifle 50 / 1.5 s, HS ×4 | 2 shots, one-shot headshot |
+| Shotgun | shotgun 8 × 11 / 0.8 s | about 100–130 DPS point blank; auto shotguns trade pellet damage for speed |
+| LMG | H.U.G.E 10 / 0.06 s | about 160 DPS, 150 rounds, wide cone |
+
+**Shop guns** from the packs that out-damaged every floor gun (HK 416, AS VAL, Honey Badger, MP5SD, the Collection's AK-47 and Silent Fox, the detective P90) are brought down to the RMH Silenced M4A1's level, about 160–185 DPS. Shop items should still be about one kill per credit.
+
+**Left alone:**
+
+* **Classic Weapons Remade** (`weapon_ap_*`, `weapon_sp_*`, `weapon_pp_*`, `weapon_hp_*`, `weapon_rp_*`). It is a remake of Lykrast's TTT weapon pack, which was built and balanced for TTT, so like the vanilla guns it serves as a reference. Its own `ttt_*_dmg` convars still work.
+* **H&K XM8** (27 / 0.23 s, 117 DPS) and the **A-3000** already fit their classes.
+* The shop snipers, LMG and auto shotguns (`m9k_aw50`, `m9k_barret_m82`, `m9k_intervention`, `m9k_minigun`, `m9k_ares_shrike`, `m9k_jackhammer`, `m9k_usas`), the Winchester 1887, the Contender and the detective's S&W 500 are not stronger than one kill per credit.
+* The vanilla guns.
+
+The **TTK** columns assume every bullet hits the body; shotguns assume every pellet hits (point blank). "HS" is the headshot multiplier (TTT's default is ×2.7), followed by the number of headshots needed to kill. `rmh_balance_guns 0` turns this whole section off (map change). Single values can still be changed with `data/rmhttt/balance.json` or TTT Weapon Stats Changer's `<class>_damage` etc.
+
+| Class | Weapon | Pack | Before (per pack) | After | HS | Reference |
+|---|---|---|---|---|---|---|
+| Pistol | `m9k_m92beretta` | M9K Small Arms, M9K Weapons | M9K Small Arms: 14 / 0.15 s (no delay set: TTT default) (93 DPS, 8 shots, 1.05 s)<br>M9K Weapons: 22 / 0.25 s (88 DPS, 5 shots, 1.00 s) | 25 / 0.36 s (69 DPS, 4 shots, 1.08 s) | ×2.7 (2 to kill) | CS:S Elites (9mm) |
+| Pistol | `m9k_luger` | M9K Small Arms, M9K Weapons | M9K Small Arms: 23 / 0.15 s (no delay set: TTT default) (153 DPS, 5 shots, 0.60 s)<br>M9K Weapons: 23 / 0.25 s (92 DPS, 5 shots, 1.00 s) | 25 / 0.36 s (69 DPS, 4 shots, 1.08 s) | ×2.7 (2 to kill) | CS:S Glock semi (9mm) |
+| Pistol | `m9k_sig_p229r` | M9K Small Arms, M9K Weapons | M9K Small Arms: 20 / 0.15 s (no delay set: TTT default) (133 DPS, 5 shots, 0.60 s)<br>M9K Weapons: 20 / 0.2 s (100 DPS, 5 shots, 0.80 s) | 26 / 0.38 s (68 DPS, 4 shots, 1.14 s) | ×2.7 (2 to kill) | CS:S P228 40 (.357 SIG) |
+| Pistol | `weapon_ttt_pistol` | TTT Weapon Collection | 12 / 0.15 s (80 DPS, 9 shots, 1.20 s) | 27 / 0.4 s (68 DPS, 4 shots, 1.20 s) | ×2.7 (2 to kill) | CS:S USP 34 (.45) |
+| Pistol | `m9k_usp` | M9K Small Arms, M9K Weapons | M9K Small Arms: 16 / 0.15 s (no delay set: TTT default) (107 DPS, 7 shots, 0.90 s)<br>M9K Weapons: 20 / 0.2 s (100 DPS, 5 shots, 0.80 s) | 27 / 0.4 s (68 DPS, 4 shots, 1.20 s) | ×2.7 (2 to kill) | CS:S USP 34 (.45) |
+| Pistol | `m9k_colt1911` | M9K Small Arms, M9K Weapons | M9K Small Arms: 20 / 0.15 s (no delay set: TTT default) (133 DPS, 5 shots, 0.60 s)<br>M9K Weapons: 20 / 0.25 s (80 DPS, 5 shots, 1.00 s) | 27 / 0.4 s (68 DPS, 4 shots, 1.20 s) | ×2.7 (2 to kill) | CS:S USP 34 (.45) |
+| Pistol | `m9k_hk45` | M9K Small Arms, M9K Weapons | M9K Small Arms: 25 / 0.15 s (no delay set: TTT default) (167 DPS, 4 shots, 0.45 s)<br>M9K Weapons: 25 / 0.18 s (139 DPS, 4 shots, 0.54 s) | 27 / 0.4 s (68 DPS, 4 shots, 1.20 s) | ×2.7 (2 to kill) | CS:S USP 34 (.45) |
+| Pistol | `weapon_ttt_p228` | TTT Weapon Collection | 15 / 0.25 s (60 DPS, 7 shots, 1.50 s) | 26 / 0.38 s (68 DPS, 4 shots, 1.14 s) | ×2.7 (2 to kill) | CS:S P228 40 (.357 SIG) |
+| Machine pistol | `m9k_glock` | M9K Small Arms, M9K Weapons | 20 / 0.1 s (200 DPS, 5 shots, 0.40 s) | 12 / 0.1 s (120 DPS, 9 shots, 0.80 s) | ×1.75 (5 to kill) | vanilla Glock (CS:S Glock 25) |
+| Machine pistol | `m9k_tec9` | M9K Small Arms, M9K Weapons | M9K Small Arms: 17 / 0.15 s (no delay set: TTT default) (113 DPS, 6 shots, 0.75 s)<br>M9K Weapons: 17 / 0.13 s (131 DPS, 6 shots, 0.65 s) | 12 / 0.1 s (120 DPS, 9 shots, 0.80 s) | ×1.75 (5 to kill) | vanilla Glock |
+| Magnum | `m9k_deagle` | M9K Small Arms, M9K Weapons | M9K Small Arms: 30 / 0.15 s (no delay set: TTT default) (200 DPS, 4 shots, 0.45 s)<br>M9K Weapons: 30 / 0.6 s (50 DPS, 4 shots, 1.80 s) | 37 / 0.6 s (62 DPS, 3 shots, 1.20 s) | ×4 (1 to kill) | vanilla Deagle = CS:S Deagle 54 |
+| Magnum | `m9k_coltpython` | M9K Small Arms, M9K Weapons | M9K Small Arms: 29 / 0.4 s (72 DPS, 4 shots, 1.20 s)<br>M9K Weapons: 29 / 0.37 s (78 DPS, 4 shots, 1.11 s) | 31 / 0.5 s (62 DPS, 4 shots, 1.50 s) | ×3.5 (1 to kill) | .357: 0.57 x CS:S Deagle |
+| Magnum | `m9k_model627` | M9K Small Arms, M9K Weapons | M9K Small Arms: 20 / 0.6 s (33 DPS, 5 shots, 2.40 s)<br>M9K Weapons: 30 / 0.37 s (81 DPS, 4 shots, 1.11 s) | 31 / 0.5 s (62 DPS, 4 shots, 1.50 s) | ×3.5 (1 to kill) | .357: 0.57 x CS:S Deagle |
+| Magnum | `m9k_model3russian` | M9K Small Arms, M9K Weapons | M9K Small Arms: 30 / 0.7 s (43 DPS, 4 shots, 2.10 s)<br>M9K Weapons: 31 / 0.4 s (78 DPS, 4 shots, 1.20 s) | 35 / 0.7 s (50 DPS, 3 shots, 1.40 s) | ×4 (1 to kill) | .44 Russian ~ Deagle |
+| Magnum | `m9k_remington1858` | M9K Small Arms, M9K Weapons | 34 / 0.7 s (49 DPS, 3 shots, 1.40 s) | 35 / 0.7 s (50 DPS, 3 shots, 1.40 s) | ×4 (1 to kill) | .44 cap and ball ~ Deagle |
+| Magnum | `m9k_m29satan` | M9K Small Arms, M9K Weapons | M9K Small Arms: 32 / 0.6 s (53 DPS, 4 shots, 1.80 s)<br>M9K Weapons: 30 / 0.37 s (81 DPS, 4 shots, 1.11 s) | 37 / 0.65 s (57 DPS, 3 shots, 1.30 s) | ×4 (1 to kill) | .44 Magnum = Deagle |
+| Magnum | `m9k_ragingbull` | M9K Small Arms, M9K Weapons | M9K Small Arms: 31 / 0.6 s (52 DPS, 4 shots, 1.80 s)<br>M9K Weapons: 31 / 0.37 s (84 DPS, 4 shots, 1.11 s) | 45 / 0.85 s (53 DPS, 3 shots, 1.70 s) | ×3.5 (1 to kill) | .454 Casull, heavier than Deagle |
+| Magnum | `m9k_scoped_taurus` | M9K Small Arms, M9K Weapons | M9K Small Arms: 31 / 0.7 s (44 DPS, 4 shots, 2.10 s)<br>M9K Weapons: 31 / 0.37 s (84 DPS, 4 shots, 1.11 s) | 45 / 0.85 s (53 DPS, 3 shots, 1.70 s) | ×3.5 (1 to kill) | .454 Casull, heavier than Deagle |
+| Magnum | `m9k_model500` | M9K Small Arms | 40 / 0.6 s (67 DPS, 3 shots, 1.20 s) | 48 / 0.95 s (51 DPS, 3 shots, 1.90 s) | ×3.5 (1 to kill) | .500 S&W, heavier than Deagle |
+| Magnum | `weapon_ttt_csgo_r8revolver` | R8 Revolver | 50 / 0.5 s (100 DPS, 2 shots, 0.50 s) | 40 / 0.5 s (80 DPS, 3 shots, 1.00 s) | ×3.5 (1 to kill) | CS:GO R8 (Deagle class; 0.2 s hammer before each shot) |
+| SMG | `weapon_ttt_mp5` | TTT Weapon Collection | 18 / 0.08 s (225 DPS, 6 shots, 0.40 s) | 12 / 0.075 s (160 DPS, 9 shots, 0.60 s) | ×2 (5 to kill) | CS:S MP5 26 / 0.08 |
+| SMG | `m9k_mp5` | M9K Small Arms, M9K Weapons | M9K Small Arms: 22 / 0.15 s (no delay set: TTT default) (147 DPS, 5 shots, 0.60 s)<br>M9K Weapons: 23 / 0.13 s (177 DPS, 5 shots, 0.52 s) | 12 / 0.075 s (160 DPS, 9 shots, 0.60 s) | ×2 (5 to kill) | CS:S MP5 26 / 0.08 |
+| SMG | `weapon_ttt_smg` | TTT Weapon Collection | 15 / 0.07 s (214 DPS, 7 shots, 0.42 s) | 11 / 0.065 s (169 DPS, 10 shots, 0.58 s) | ×2 (5 to kill) | HL2 MP7 ~ CS:S TMP 26 / 0.07 |
+| SMG | `m9k_mp7` | M9K Weapons | 24 / 0.08 s (300 DPS, 5 shots, 0.32 s) | 11 / 0.065 s (169 DPS, 10 shots, 0.58 s) | ×2 (5 to kill) | CS:S TMP 26 / 0.07 |
+| SMG | `m9k_smgp90` | M9K Small Arms, M9K Weapons | M9K Small Arms: 18 / 0.15 s (no delay set: TTT default) (120 DPS, 6 shots, 0.75 s)<br>M9K Weapons: 18 / 0.08 s (225 DPS, 6 shots, 0.40 s) | 11 / 0.065 s (169 DPS, 10 shots, 0.58 s) | ×2 (5 to kill) | CS:S P90 26 / 0.07 |
+| SMG | `m9k_uzi` | M9K Small Arms, M9K Weapons | M9K Small Arms: 20 / 0.15 s (no delay set: TTT default) (133 DPS, 5 shots, 0.60 s)<br>M9K Weapons: 16 / 0.065 s (246 DPS, 7 shots, 0.39 s) | 12 / 0.07 s (171 DPS, 9 shots, 0.56 s) | ×2 (5 to kill) | CS:S MAC-10 29 / 0.075 |
+| SMG | `ttt_miniuzi` | Mini Uzi | 14 / 0.1 s (140 DPS, 8 shots, 0.70 s) | 11 / 0.065 s (169 DPS, 10 shots, 0.58 s) | ×2 (5 to kill) | CS:S MAC-10 29 / 0.075 |
+| SMG | `m9k_vector` | M9K Small Arms, M9K Weapons | M9K Small Arms: 18 / 0.15 s (no delay set: TTT default) (120 DPS, 6 shots, 0.75 s)<br>M9K Weapons: 18 / 0.1 s (180 DPS, 6 shots, 0.50 s) | 11 / 0.06 s (183 DPS, 10 shots, 0.54 s) | ×2 (5 to kill) | CS:S MAC-10 (.45, fastest) |
+| SMG | `m9k_ump45` | M9K Small Arms, M9K Weapons | M9K Small Arms: 25 / 0.15 s (no delay set: TTT default) (167 DPS, 4 shots, 0.45 s)<br>M9K Weapons: 24 / 0.14 s (171 DPS, 5 shots, 0.56 s) | 15 / 0.1 s (150 DPS, 7 shots, 0.60 s) | ×2 (4 to kill) | CS:S UMP45 30 / 0.105 |
+| SMG | `m9k_usc` | M9K Small Arms, M9K Weapons | M9K Small Arms: 23 / 0.15 s (no delay set: TTT default) (153 DPS, 5 shots, 0.60 s)<br>M9K Weapons: 23 / 0.13 s (177 DPS, 5 shots, 0.52 s) | 15 / 0.11 s (136 DPS, 7 shots, 0.66 s) | ×2 (4 to kill) | CS:S UMP45 30 / 0.105 |
+| SMG | `m9k_bizonp19` | M9K Small Arms, M9K Weapons | M9K Small Arms: 19 / 0.15 s (no delay set: TTT default) (127 DPS, 6 shots, 0.75 s)<br>M9K Weapons: 15 / 0.1 s (150 DPS, 7 shots, 0.60 s) | 11 / 0.07 s (157 DPS, 10 shots, 0.63 s) | ×2 (5 to kill) | CS:S MP5 26 / 0.08 |
+| SMG | `m9k_sten` | M9K Small Arms, M9K Weapons | M9K Small Arms: 20 / 0.15 s (no delay set: TTT default) (133 DPS, 5 shots, 0.60 s)<br>M9K Weapons: 22 / 0.13 s (169 DPS, 5 shots, 0.52 s) | 13 / 0.08 s (162 DPS, 8 shots, 0.56 s) | ×2 (4 to kill) | CS:S MAC-10 29 / 0.075 |
+| SMG | `m9k_mp40` | M9K Weapons | 25 / 0.15 s (167 DPS, 4 shots, 0.45 s) | 14 / 0.09 s (156 DPS, 8 shots, 0.63 s) | ×2 (4 to kill) | CS:S UMP45 (slow 9mm) |
+| SMG | `m9k_thompson` | M9K Small Arms, M9K Weapons | M9K Small Arms: 10 / 0.15 s (no delay set: TTT default) (67 DPS, 10 shots, 1.35 s)<br>M9K Weapons: 10 / 0.06 s (167 DPS, 10 shots, 0.54 s) | 15 / 0.085 s (176 DPS, 7 shots, 0.51 s) | ×2 (4 to kill) | CS:S UMP45 30 / 0.105 (.45) |
+| SMG | `weapon_ttt_sraeg_tommy` | Tommy Gun | 18 / 0.085 s (212 DPS, 6 shots, 0.43 s) | 15 / 0.085 s (176 DPS, 7 shots, 0.51 s) | ×2 (4 to kill) | CS:S UMP45 30 / 0.105 (.45) |
+| SMG | `m9k_magpulpdr` | M9K Small Arms, M9K Weapons | M9K Small Arms: 30 / 0.15 s (no delay set: TTT default) (200 DPS, 4 shots, 0.45 s)<br>M9K Weapons: 24 / 0.13 s (185 DPS, 5 shots, 0.52 s) | 14 / 0.08 s (175 DPS, 8 shots, 0.56 s) | ×2 (4 to kill) | CS:S P90 (5.56 PDW) |
+| Assault rifle | `m9k_m4a1` | M9K Assault Rifles, M9K Weapons | M9K Assault Rifles: 40 / 0.15 s (no delay set: TTT default) (267 DPS, 3 shots, 0.30 s)<br>M9K Weapons: 23 / 0.14 s (164 DPS, 5 shots, 0.56 s) | 23 / 0.17 s (135 DPS, 5 shots, 0.68 s) | ×2.7 (2 to kill) | CS:S M4A1 33 -> 23 |
+| Assault rifle | `m9k_m16a4_acog` | M9K Assault Rifles, M9K Weapons | M9K Assault Rifles: 30 / 0.15 s (no delay set: TTT default) (200 DPS, 4 shots, 0.45 s)<br>M9K Weapons: 24 / 0.15 s (160 DPS, 5 shots, 0.60 s) | 23 / 0.19 s (121 DPS, 5 shots, 0.76 s) | ×2.7 (2 to kill) | CS:S M4A1 33 -> 23 (= vanilla M16) |
+| Assault rifle | `weapon_ttt_famas` | TTT Weapon Collection | 17 / 0.08 s (212 DPS, 6 shots, 0.40 s) | 21 / 0.15 s (140 DPS, 5 shots, 0.60 s) | ×2.7 (2 to kill) | CS:S Famas 30 -> 21 |
+| Assault rifle | `m9k_famas` | M9K Assault Rifles, M9K Weapons | M9K Assault Rifles: 29 / 0.15 s (no delay set: TTT default) (193 DPS, 4 shots, 0.45 s)<br>M9K Weapons: 21 / 0.1 s (210 DPS, 5 shots, 0.40 s) | 21 / 0.15 s (140 DPS, 5 shots, 0.60 s) | ×2.7 (2 to kill) | CS:S Famas 30 -> 21 |
+| Assault rifle | `weapon_ttt_galil` | TTT Weapon Collection | 18 / 0.095 s (189 DPS, 6 shots, 0.47 s) | 21 / 0.16 s (131 DPS, 5 shots, 0.64 s) | ×2.7 (2 to kill) | CS:S Galil 30 -> 21 |
+| Assault rifle | `weapon_ttt_aug` | TTT Weapon Collection | 17 / 0.09 s (189 DPS, 6 shots, 0.45 s) | 22 / 0.16 s (138 DPS, 5 shots, 0.64 s) | ×2.7 (2 to kill) | CS:S AUG 32 -> 22 |
+| Assault rifle | `m9k_auga3` | M9K Assault Rifles, M9K Weapons | M9K Assault Rifles: 20 / 0.15 s (no delay set: TTT default) (133 DPS, 5 shots, 0.60 s)<br>M9K Weapons: 22 / 0.13 s (169 DPS, 5 shots, 0.52 s) | 22 / 0.16 s (138 DPS, 5 shots, 0.64 s) | ×2.7 (2 to kill) | CS:S AUG 32 -> 22 |
+| Assault rifle | `weapon_ttt_sg552` | TTT Weapon Collection | 18 / 0.11 s (164 DPS, 6 shots, 0.55 s) | 23 / 0.17 s (135 DPS, 5 shots, 0.68 s) | ×2.7 (2 to kill) | CS:S SG552 33 -> 23 |
+| Assault rifle | `m9k_ak47` | M9K Assault Rifles, M9K Small Arms, M9K Weapons | M9K Assault Rifles, M9K Small Arms: 20 / 0.15 s (no delay set: TTT default) (133 DPS, 5 shots, 0.60 s)<br>M9K Weapons: 24 / 0.15 s (160 DPS, 5 shots, 0.60 s) | 25 / 0.19 s (132 DPS, 4 shots, 0.57 s) | ×2.7 (2 to kill) | CS:S AK-47 36 -> 25 |
+| Assault rifle | `m9k_amd65` | M9K Assault Rifles, M9K Weapons | M9K Assault Rifles: 20 / 0.15 s (no delay set: TTT default) (133 DPS, 5 shots, 0.60 s)<br>M9K Weapons: 23 / 0.14 s (164 DPS, 5 shots, 0.56 s) | 25 / 0.19 s (132 DPS, 4 shots, 0.57 s) | ×2.7 (2 to kill) | CS:S AK-47 36 -> 25 |
+| Assault rifle | `m9k_ak74` | M9K Assault Rifles, M9K Weapons | M9K Assault Rifles: 20 / 0.15 s (no delay set: TTT default) (133 DPS, 5 shots, 0.60 s)<br>M9K Weapons: 24 / 0.15 s (160 DPS, 5 shots, 0.60 s) | 22 / 0.16 s (138 DPS, 5 shots, 0.64 s) | ×2.7 (2 to kill) | CS:S Galil (5.45) -> 22 |
+| Assault rifle | `m9k_an94` | M9K Weapons | 26 / 0.14 s (186 DPS, 4 shots, 0.42 s) | 22 / 0.15 s (147 DPS, 5 shots, 0.60 s) | ×2.7 (2 to kill) | CS:S Galil (5.45) -> 22 |
+| Assault rifle | `m9k_acr` | M9K Assault Rifles, M9K Weapons | M9K Assault Rifles: 20 / 0.15 s (no delay set: TTT default) (133 DPS, 5 shots, 0.60 s)<br>M9K Weapons: 23 / 0.13 s (177 DPS, 5 shots, 0.52 s) | 22 / 0.16 s (138 DPS, 5 shots, 0.64 s) | ×2.7 (2 to kill) | CS:S M4A1 (5.56) -> 22 |
+| Assault rifle | `m9k_f2000` | M9K Assault Rifles, M9K Weapons | M9K Assault Rifles: 23 / 0.15 s (no delay set: TTT default) (153 DPS, 5 shots, 0.60 s)<br>M9K Weapons: 21 / 0.1 s (210 DPS, 5 shots, 0.40 s) | 22 / 0.15 s (147 DPS, 5 shots, 0.60 s) | ×2.7 (2 to kill) | CS:S Famas (5.56) -> 22 |
+| Assault rifle | `m9k_tar21` | M9K Assault Rifles, M9K Weapons | M9K Assault Rifles: 30 / 0.15 s (no delay set: TTT default) (200 DPS, 4 shots, 0.45 s)<br>M9K Weapons: 23 / 0.13 s (177 DPS, 5 shots, 0.52 s) | 22 / 0.16 s (138 DPS, 5 shots, 0.64 s) | ×2.7 (2 to kill) | CS:S Famas (5.56) -> 22 |
+| Assault rifle | `m9k_l85` | M9K Assault Rifles, M9K Weapons | M9K Assault Rifles: 29 / 0.15 s (no delay set: TTT default) (193 DPS, 4 shots, 0.45 s)<br>M9K Weapons: 22 / 0.13 s (169 DPS, 5 shots, 0.52 s) | 22 / 0.17 s (129 DPS, 5 shots, 0.68 s) | ×2.7 (2 to kill) | CS:S AUG (5.56) -> 22 |
+| Assault rifle | `m9k_g36` | M9K Assault Rifles | 28 / 0.15 s (no delay set: TTT default) (187 DPS, 4 shots, 0.45 s) | 22 / 0.16 s (138 DPS, 5 shots, 0.64 s) | ×2.7 (2 to kill) | CS:S SG552 (5.56) -> 22 |
+| Assault rifle | `m9k_g36c` | M9K Weapons | 23 / 0.13 s (177 DPS, 5 shots, 0.52 s) | 21 / 0.15 s (140 DPS, 5 shots, 0.60 s) | ×2.7 (2 to kill) | CS:S SG552 (5.56) -> 21 |
+| Assault rifle | `m9k_vikhr` | M9K Assault Rifles, M9K Weapons | M9K Assault Rifles: 29 / 0.15 s (no delay set: TTT default) (193 DPS, 4 shots, 0.45 s)<br>M9K Weapons: 15 / 0.1 s (150 DPS, 7 shots, 0.60 s) | 19 / 0.13 s (146 DPS, 6 shots, 0.65 s) | ×2.7 (2 to kill) | CS:S AK (9x39, short range) |
+| Battle rifle | `m9k_scar` | M9K Assault Rifles, M9K Weapons | M9K Assault Rifles: 30 / 0.15 s (no delay set: TTT default) (200 DPS, 4 shots, 0.45 s)<br>M9K Weapons: 30 / 0.16 s (188 DPS, 4 shots, 0.48 s) | 28 / 0.21 s (133 DPS, 4 shots, 0.63 s) | ×2.7 (2 to kill) | CS:S AK-47 36 + heavier round |
+| Battle rifle | `m9k_g3a3` | M9K Assault Rifles, M9K Weapons | M9K Assault Rifles: 33 / 0.15 s (no delay set: TTT default) (220 DPS, 4 shots, 0.45 s)<br>M9K Weapons: 24 / 0.14 s (171 DPS, 5 shots, 0.56 s) | 28 / 0.21 s (133 DPS, 4 shots, 0.63 s) | ×2.7 (2 to kill) | CS:S AK-47 36 + heavier round |
+| Battle rifle | `m9k_fg42` | M9K Heavy Weapons, M9K Weapons | M9K Heavy Weapons: 20 / 0.15 s (no delay set: TTT default) (133 DPS, 5 shots, 0.60 s)<br>M9K Weapons: 26 / 0.16 s (162 DPS, 4 shots, 0.48 s) | 26 / 0.19 s (137 DPS, 4 shots, 0.57 s) | ×2.7 (2 to kill) | CS:S AK-47 36 + heavier round |
+| Battle rifle | `m9k_m1918bar` | M9K Heavy Weapons, M9K Weapons | M9K Heavy Weapons: 25 / 0.15 s (no delay set: TTT default) (167 DPS, 4 shots, 0.45 s)<br>M9K Weapons: 24 / 0.15 s (160 DPS, 5 shots, 0.60 s) | 27 / 0.2 s (135 DPS, 4 shots, 0.60 s) | ×2.7 (2 to kill) | .30-06 BAR, CS:S AK-47 + heavier round |
+| Battle rifle | `weapon_ttt_sraeg_bar` | BAR 1918 | 19 / 0.12 s (158 DPS, 6 shots, 0.60 s) | 27 / 0.2 s (135 DPS, 4 shots, 0.60 s) | ×2.7 (2 to kill) | .30-06 BAR, CS:S AK-47 + heavier round |
+| DMR | `m9k_m14sp` | M9K Assault Rifles, M9K Weapons | M9K Assault Rifles: 32 / 0.15 s (no delay set: TTT default) (213 DPS, 4 shots, 0.45 s)<br>M9K Weapons: 30 / 0.19 s (158 DPS, 4 shots, 0.57 s) | 34 / 0.35 s (97 DPS, 3 shots, 0.70 s) | ×2.5 (2 to kill) | CS:S SG550 70 / 0.25, halved |
+| DMR | `m9k_fal` | M9K Assault Rifles, M9K Weapons | M9K Assault Rifles: 30 / 0.15 s (no delay set: TTT default) (200 DPS, 4 shots, 0.45 s)<br>M9K Weapons: 30 / 0.5 s (60 DPS, 4 shots, 1.50 s) | 34 / 0.35 s (97 DPS, 3 shots, 0.70 s) | ×2.5 (2 to kill) | CS:S SG550 70 / 0.25, halved |
+| DMR | `m9k_sl8` | M9K Heavy Weapons, M9K Weapons | M9K Heavy Weapons: 20 / 0.15 s (no delay set: TTT default) (133 DPS, 5 shots, 0.60 s)<br>M9K Weapons: 22 / 0.13 s (169 DPS, 5 shots, 0.52 s) | 30 / 0.3 s (100 DPS, 4 shots, 0.90 s) | ×2.5 (2 to kill) | CS:S SG550 (5.56) |
+| DMR | `m9k_svt40` | M9K Heavy Weapons, M9K Weapons | M9K Heavy Weapons: 35 / 0.15 s (no delay set: TTT default) (233 DPS, 3 shots, 0.30 s)<br>M9K Weapons: 35 / 0.7 s (50 DPS, 3 shots, 1.40 s) | 36 / 0.4 s (90 DPS, 3 shots, 0.80 s) | ×3 (1 to kill) | CS:S SG550 (7.62x54R) |
+| DMR | `weapon_ttt_sg550` | TTT Weapon Collection | 42 / 0.6 s (70 DPS, 3 shots, 1.20 s) | 40 / 0.55 s (73 DPS, 3 shots, 1.10 s) | ×3 (1 to kill) | CS:S SG550 70 / 0.25 |
+| DMR | `weapon_ttt_g3sg1` | TTT Weapon Collection | 36 / 0.3 s (120 DPS, 3 shots, 0.60 s) | 40 / 0.55 s (73 DPS, 3 shots, 1.10 s) | ×3 (1 to kill) | CS:S G3SG1 80 / 0.25 |
+| Sniper (semi) | `m9k_dragunov` | M9K Heavy Weapons, M9K Weapons | M9K Heavy Weapons: 50 / 0.8 s (62 DPS, 2 shots, 0.80 s)<br>M9K Weapons: 50 / 1.5 s (33 DPS, 2 shots, 1.50 s) | 45 / 0.8 s (56 DPS, 3 shots, 1.60 s) | ×3 (1 to kill) | CS:S G3SG1 80 -> 45, slower |
+| Sniper (semi) | `m9k_psg1` | M9K Heavy Weapons, M9K Weapons | M9K Heavy Weapons: 50 / 0.15 s (no delay set: TTT default) (333 DPS, 2 shots, 0.15 s)<br>M9K Weapons: 50 / 1.5 s (33 DPS, 2 shots, 1.50 s) | 45 / 0.8 s (56 DPS, 3 shots, 1.60 s) | ×3 (1 to kill) | CS:S G3SG1 80 -> 45, slower |
+| Sniper (semi) | `m9k_svu` | M9K Weapons | 50 / 1.5 s (33 DPS, 2 shots, 1.50 s) | 45 / 0.8 s (56 DPS, 3 shots, 1.60 s) | ×3 (1 to kill) | CS:S G3SG1 80 -> 45, slower |
+| Sniper (bolt) | `m9k_m24` | M9K Heavy Weapons, M9K Weapons | 50 / 1.5 s (33 DPS, 2 shots, 1.50 s) | 50 / 1.5 s (33 DPS, 2 shots, 1.50 s) | ×4 (1 to kill) | vanilla Rifle = CS:S Scout 75 -> 50 |
+| Sniper (bolt) | `m9k_m98b` | M9K Weapons | 50 / 1.4 s (36 DPS, 2 shots, 1.40 s) | 55 / 1.6 s (34 DPS, 2 shots, 1.60 s) | ×4 (1 to kill) | .338: CS:S Scout -> 55 |
+| Shotgun (pump) | `m9k_m3` | M9K Heavy Weapons, M9K Weapons | M9K Heavy Weapons: 8 x 11 / 0.9 s (98 DPS, 2 shots, 0.90 s)<br>M9K Weapons: 8 x 11 / 0.7 s (126 DPS, 2 shots, 0.70 s) | 8 x 11 / 0.85 s (104 DPS, 2 shots, 0.85 s) | ×2.7 (1 to kill) | CS:S M3 = vanilla shotgun |
+| Shotgun (pump) | `m9k_remington870` | M9K Heavy Weapons, M9K Weapons | 8 x 11 / 0.9 s (98 DPS, 2 shots, 0.90 s) | 8 x 11 / 0.85 s (104 DPS, 2 shots, 0.85 s) | ×2.7 (1 to kill) | CS:S M3 = vanilla shotgun |
+| Shotgun (pump) | `m9k_mossberg590` | M9K Heavy Weapons, M9K Weapons | 8 x 11 / 1.3 s (68 DPS, 2 shots, 1.30 s) | 8 x 11 / 0.85 s (104 DPS, 2 shots, 0.85 s) | ×2.7 (1 to kill) | CS:S M3 = vanilla shotgun |
+| Shotgun (pump) | `weapon_ttt_pump` | TTT Weapon Collection | 8 x 14 / 1.2 s (93 DPS, 1 shots, 0.00 s) | 8 x 11 / 0.85 s (104 DPS, 2 shots, 0.85 s) | ×2.7 (1 to kill) | CS:S M3 = vanilla shotgun |
+| Shotgun (pump) | `m9k_ithacam37` | M9K Weapons | 8 x 11 / 1.1 s (80 DPS, 2 shots, 1.10 s) | 8 x 11 / 0.8 s (110 DPS, 2 shots, 0.80 s) | ×2.7 (1 to kill) | CS:S M3 (slam-fire: a bit faster) |
+| Shotgun (pump) | `m9k_1897winchester` | M9K Heavy Weapons, M9K Weapons | M9K Heavy Weapons: 5 x 9 / 0.8 s (56 DPS, 3 shots, 1.60 s)<br>M9K Weapons: 9 x 9 / 0.8 s (101 DPS, 2 shots, 0.80 s) | 8 x 11 / 0.8 s (110 DPS, 2 shots, 0.80 s) | ×2.7 (1 to kill) | CS:S M3 (slam-fire: a bit faster) |
+| Shotgun (auto) | `m9k_spas12` | M9K Heavy Weapons, M9K Weapons | 8 x 11 / 0.5 s (176 DPS, 2 shots, 0.50 s) | 8 x 8 / 0.5 s (128 DPS, 2 shots, 0.50 s) | ×2.7 (1 to kill) | CS:S XM1014 6 x 22 / 0.25 |
+| Shotgun (auto) | `m9k_browningauto5` | M9K Heavy Weapons, M9K Weapons | 8 x 11 / 0.5 s (176 DPS, 2 shots, 0.50 s) | 8 x 8 / 0.5 s (128 DPS, 2 shots, 0.50 s) | ×2.7 (1 to kill) | CS:S XM1014 6 x 22 / 0.25 |
+| Shotgun (auto) | `m9k_striker12` | M9K Heavy Weapons, M9K Weapons | M9K Heavy Weapons: 8 x 11 / 0.5 s (176 DPS, 2 shots, 0.50 s)<br>M9K Weapons: 8 x 12 / 0.5 s (192 DPS, 2 shots, 0.50 s) | 8 x 7 / 0.45 s (124 DPS, 2 shots, 0.45 s) | ×2.7 (1 to kill) | CS:S XM1014 6 x 22 / 0.25 |
+| LMG | `m9k_m249lmg` | M9K Heavy Weapons, M9K Weapons | 10 / 0.06 s (167 DPS, 10 shots, 0.54 s) | 10 / 0.06 s (167 DPS, 10 shots, 0.54 s) | ×2.2 (5 to kill) | CS:S M249 = H.U.G.E |
+| LMG | `m9k_m60` | M9K Weapons | 10 / 0.06 s (167 DPS, 10 shots, 0.54 s) | 11 / 0.07 s (157 DPS, 10 shots, 0.63 s) | ×2.2 (5 to kill) | CS:S M249 (7.62: slower, harder) |
+| LMG | `m9k_pkm` | M9K Weapons | 13 / 0.1 s (130 DPS, 8 shots, 0.70 s) | 11 / 0.07 s (157 DPS, 10 shots, 0.63 s) | ×2.2 (5 to kill) | CS:S M249 (7.62: slower, harder) |
+| Shop (traitor) | `m9k_m416` | M9K Assault Rifles, M9K Weapons | M9K Assault Rifles: 30 / 0.15 s (no delay set: TTT default) (200 DPS, 4 shots, 0.45 s)<br>M9K Weapons: 24 / 0.13 s (185 DPS, 5 shots, 0.52 s) | 20 / 0.12 s (167 DPS, 5 shots, 0.48 s) | ×2.7 (2 to kill) | CS:S M4A1, shop: +10% over floor |
+| Shop (traitor) | `m9k_val` | M9K Assault Rifles, M9K Weapons | M9K Assault Rifles: 27 / 0.15 s (no delay set: TTT default) (180 DPS, 4 shots, 0.45 s)<br>M9K Weapons: 23 / 0.13 s (177 DPS, 5 shots, 0.52 s) | 20 / 0.12 s (167 DPS, 5 shots, 0.48 s) | ×2.7 (2 to kill) | CS:S M4A1, silenced 9x39 |
+| Shop (traitor) | `m9k_honeybadger` | M9K Small Arms, M9K Weapons | M9K Small Arms: 24 / 0.15 s (no delay set: TTT default) (160 DPS, 5 shots, 0.60 s)<br>M9K Weapons: 23 / 0.13 s (177 DPS, 5 shots, 0.52 s) | 20 / 0.12 s (167 DPS, 5 shots, 0.48 s) | ×2.7 (2 to kill) | CS:S M4A1, silenced .300 |
+| Shop (traitor) | `m9k_mp5sd` | M9K Small Arms, M9K Weapons | M9K Small Arms: 30 / 0.15 s (no delay set: TTT default) (200 DPS, 4 shots, 0.45 s)<br>M9K Weapons: 23 / 0.13 s (177 DPS, 5 shots, 0.52 s) | 15 / 0.085 s (176 DPS, 7 shots, 0.51 s) | ×2 (4 to kill) | CS:S MP5, silenced |
+| Shop (traitor) | `weapon_ttt_ak47` | TTT Weapon Collection | 24 / 0.1 s (240 DPS, 5 shots, 0.40 s) | 22 / 0.13 s (169 DPS, 5 shots, 0.52 s) | ×2.7 (2 to kill) | CS:S AK-47 36 -> 25 |
+| Shop (traitor) | `weapon_ttt_tmp_s` | TTT Weapon Collection | 16 / 0.07 s (229 DPS, 7 shots, 0.42 s) | 13 / 0.075 s (173 DPS, 8 shots, 0.53 s) | ×2 (4 to kill) | CS:S TMP 26 / 0.07, silenced |
+| Shop (detective) | `weapon_ttt_p90` | TTT Weapon Collection | 14 / 0.065 s (215 DPS, 8 shots, 0.46 s) | 12 / 0.065 s (185 DPS, 9 shots, 0.52 s) | ×2 (5 to kill) | CS:S P90 26 / 0.07 |
 
 ## Role weapons (left alone)
 
@@ -111,7 +258,7 @@ Randomat event weapons (`weapon_ttt_randomat*` knives, club, magnum, murder hand
 
 ## How to tune
 
-* **Turn the whole table off:** `rmh_balance 0` (takes effect on the next map change). The `rmh_*` convars below keep working; set them back to the "original" values to undo those changes.
+* **Turn the whole table off:** `rmh_balance 0` (takes effect on the next map change). `rmh_balance_guns 0` turns off only the gun pack section. The `rmh_*` convars below keep working; set them back to the "original" values to undo those changes.
 * **Override any SWEP field** without editing Lua: create `garrysmod/data/rmhttt/balance.json`. It is merged over the built-in table and sent to clients:
 
   ```json

@@ -21,7 +21,8 @@ A.Sections = {
 		{"ttt_round_limit", "Rounds per map", "i", 1, 30},
 		{"ttt_time_limit_minutes", "Minutes per map", "i", 5, 300},
 		{"ttt_minimum_players", "Players needed to start a round", "i", 1, 32},
-		{"ttt_postround_dm", "Free-for-all after the round ends", "b"},
+		{"rmh_postround_dm", "Damage and kills after the round ends", "b"},
+		{"ttt_postround_dm", "TTT: free-for-all after the round ends (only used when the RMH setting above is off)", "b"},
 	}},
 	{"Karma", {
 		{"ttt_karma", "Karma enabled", "b"},
@@ -79,6 +80,7 @@ A.Sections = {
 		{"ttt_randomat_auto_chance", "Chance of that event", "f", 0, 1, 2},
 	}},
 	{"Weapon tuning", {
+		{"rmh_gun_damage_scale", "Gun damage (1 = normal, 0.8 = about 25% longer to kill; AWP and one-shot guns excluded)", "f", 0.1, 1, 2},
 		{"rmh_rpg_spare_rockets", "RPG: spare rockets when bought", "i", 0, 10},
 		{"rmh_stungun_paralyze", "Stungun: paralysis (seconds)", "i", 1, 30},
 		{"rmh_stungun_mute", "Stungun: mute (seconds)", "i", 0, 60},

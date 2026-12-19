@@ -337,10 +337,16 @@ vgui.Register("RMHFrame", FRAME, "EditablePanel")
 -- RMHButton
 ---------------------------------------------------------------------------
 local BTN = {}
+local invisible = Color(0, 0, 0, 0)
 
+-- RMH: RMHButton draws its own icon and label (DButton:SetImage placed the icon by its own rules and the
+-- label could end up under it). Plain DButtons that Themify restyles keep GMod's text drawing: the
+-- self-drawing parts only run when self.rmh_selfdraw is set (RMHButton:Init).
 function BTN:Init()
+	self.rmh_selfdraw = true
 	self.style = "normal"
 	self.selected = false
+	self.align = 5
 	self:SetTall(S(32))
 	self:SetCursor("hand")
 	ThemeHook(self)
@@ -361,10 +367,30 @@ function BTN:SetStyle(s) self.style = s or "normal" end
 function BTN:SetSelected(b) self.selected = b and true or false end
 function BTN:GetSelected() return self.selected end
 function BTN:SetIcon(path)
-	if path then
-		self:SetImage(path)
-		if IsValid(self.m_Image) then self.m_Image:SetMouseInputEnabled(false) end
-	end
+	self.iconmat = path and Material(path, "smooth") or nil
+	if self.iconmat and self.iconmat:IsError() then self.iconmat = nil end
+	if IsValid(self.m_Image) then self.m_Image:Remove() self.m_Image = nil end
+end
+-- DButton:SetImage still works and ends up as our own icon
+function BTN:SetImage(path) self:SetIcon(path) end
+function BTN:SetContentAlignment(a) self.align = a or 5 end
+function BTN:SetTextInset(x) self.inset = x end
+function BTN:SetTextColor(col) self.rmh_textcol = col end
+-- text (and icon) width, for callers sizing buttons to fit
+function BTN:GetLabelWidth()
+	surface.SetFont(self:GetFont() or "DermaDefault")
+	local tw = surface.GetTextSize(self:GetLabelText())
+	if self.iconmat then tw = tw + S(16) + S(8) end
+	return tw
+end
+function BTN:GetLabelText()
+	local t = self:GetText() or ""
+	if string.sub(t, 1, 1) == "#" then t = language.GetPhrase(string.sub(t, 2)) end
+	return t
+end
+-- no DButton:PerformLayout: it positions the old DImage icon and overwrites the text inset
+function BTN:PerformLayout(w, h)
+	self:ApplySchemeSettings()
 end
 
 function BTN:BackgroundColor()
@@ -376,7 +402,7 @@ function BTN:BackgroundColor()
 	return T.Col("panel")
 end
 
-function BTN:UpdateColours()
+local function ButtonTextColour(self)
 	local bg = self:BackgroundColor()
 	local col
 	if self.style == "ghost" then
@@ -388,10 +414,16 @@ function BTN:UpdateColours()
 		if self.style == "normal" then col = T.Col("text") end
 	end
 	if not self:IsEnabled() then col = T.Col("dim") end
-	return self:SetTextStyleColor(col)
+	return col
 end
 
-function BTN:Paint(w, h)
+function BTN:UpdateColours()
+	-- RMHButton: GMod's own label stays invisible, Paint draws the text next to the icon
+	if self.rmh_selfdraw then return self:SetTextStyleColor(invisible) end
+	return self:SetTextStyleColor(ButtonTextColour(self))
+end
+
+local function PaintButtonBG(self, w, h)
 	local hv = Anim(self, "hv", (self:IsHovered() and self:IsEnabled()) and 1 or 0)
 	local dn = self:IsDown() and 1 or 0
 	local r = math.min(T.Radius(), math.floor(h / 2))
@@ -421,6 +453,43 @@ function BTN:Paint(w, h)
 		Box(0, 0, w, h, Mix(bg, target, 0.14 * hv - 0.0 * dn, 255), r)
 		if dn > 0 then Box(0, 0, w, h, WithAlpha(color_black, 40), r) end
 	end
+end
+
+-- icon + label, laid out together: left aligned (4/7/1), centred (5/8/2) or right aligned (6/9/3)
+local function PaintButtonLabel(self, w, h)
+	local text = self:GetLabelText()
+	local font = self:GetFont() or "DermaDefault"
+	local icon = self.iconmat
+	local is, gap = S(16), S(8)
+	surface.SetFont(font)
+	local tw = text ~= "" and surface.GetTextSize(text) or 0
+	local iconw = icon and (is + (tw > 0 and gap or 0)) or 0
+	local a = self.align or 5
+	local pad = S(10)
+	local x
+	if a == 4 or a == 7 or a == 1 then
+		x = pad
+	elseif a == 6 or a == 9 or a == 3 then
+		x = w - pad - iconw - tw
+	else
+		x = math.floor((w - iconw - tw) / 2)
+	end
+	if icon then
+		surface.SetMaterial(icon)
+		surface.SetDrawColor(255, 255, 255, self:IsEnabled() and 255 or 110)
+		surface.DrawTexturedRect(x, math.floor((h - is) / 2), is, is)
+	end
+	local tx = x + iconw
+	-- a caller's inset still moves left-aligned text (never back under the icon)
+	if self.inset and (a == 4 or a == 7 or a == 1) then tx = math.max(tx, self.inset) end
+	if tw > 0 then
+		draw.SimpleText(text, font, tx, math.floor(h / 2), self.rmh_textcol or ButtonTextColour(self), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+	end
+end
+
+function BTN:Paint(w, h)
+	PaintButtonBG(self, w, h)
+	if self.rmh_selfdraw then PaintButtonLabel(self, w, h) end
 end
 
 vgui.Register("RMHButton", BTN, "DButton")
@@ -958,9 +1027,17 @@ function SH:Init()
 end
 
 function SH:ApplyTheme()
-	self:SetPadding(S(8))
+	self:SetPadding(self.tabshidden and 0 or S(8))
 	self.tabScroller:SetOverlap(-S(6))
 	self:InvalidateLayout()
+end
+
+-- RMH: hide the tab strip (a side navigation picks the page instead, see the F1 window). Still a full
+-- DPropertySheet for code that adds tabs to it; :OnSheetAdded(sheet) is called for every new tab.
+function SH:SetTabsHidden(b)
+	self.tabshidden = b and true or false
+	self.tabScroller:SetVisible(not self.tabshidden)
+	self:ApplyTheme()
 end
 
 function SH:AddSheet(label, panel, material, nsx, nsy, tip)
@@ -968,7 +1045,12 @@ function SH:AddSheet(label, panel, material, nsx, nsy, tip)
 	local sheet = base.AddSheet(self, label, panel, material, nsx, nsy, tip)
 	if sheet and IsValid(sheet.Tab) then
 		StyleTab(sheet.Tab)
-		if IsValid(sheet.Panel) then sheet.Panel:SetPos(0, S(32) + S(8)) end
+		sheet.Icon, sheet.Tip = material, tip
+		if IsValid(sheet.Panel) then sheet.Panel:SetPos(0, self.tabshidden and 0 or (S(32) + S(8))) end
+		if self.OnSheetAdded then
+			local ok, err = pcall(self.OnSheetAdded, self, sheet)
+			if not ok then ErrorNoHalt("[RMH TTT] sheet: " .. tostring(err) .. "\n") end
+		end
 	end
 	return sheet
 end
@@ -981,7 +1063,7 @@ function SH:PerformLayout(w, h)
 	local pnl = tab:GetPanel()
 	if not IsValid(pnl) then return end
 	-- RMH: DPropertySheet hard-codes the page at y=20+padding; our tabs are taller, so place pages below them
-	local top = self.tabScroller:GetTall() + S(8)
+	local top = self.tabshidden and 0 or (self.tabScroller:GetTall() + S(8))
 	if not pnl.NoStretchX then pnl:SetPos(0, top) pnl:SetWide(self:GetWide()) else pnl:CenterHorizontal() end
 	if not pnl.NoStretchY then
 		pnl:SetPos(pnl.x, top)
