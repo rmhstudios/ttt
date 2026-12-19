@@ -3,6 +3,9 @@
 -- (registered in lua/terrortown/roles/rmh_t_hypnotist.lua); this SWEP only starts it.
 AddCSLuaFile()
 
+-- RMH TTT runs only in Trouble in Terrorist Town: in any other gamemode RMHTTT and weapon_tttbase do not exist
+if not RMHTTT then return end
+
 SWEP.HoldType = "slam"
 
 if CLIENT then
