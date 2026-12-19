@@ -593,10 +593,12 @@ if CLIENT then
 
     local PT = LANG.GetParamTranslation
     local key_params = {primaryfire = Key("+attack2", "RIGHT MOUSE")}
+    local cv_ragpin -- RMH perf: ConVar object cached instead of looked up by name every DrawHUD frame
     function SWEP:DrawHUD()
         self.BaseClass.DrawHUD(self)
 
-        if GetConVar("ttt_ragdoll_pinning"):GetBool() and IsValid(self.dt.carried_rag) then
+        cv_ragpin = cv_ragpin or GetConVar("ttt_ragdoll_pinning")
+        if cv_ragpin:GetBool() and IsValid(self.dt.carried_rag) then
             local client = LocalPlayer()
 
             if not client:IsSpec() then

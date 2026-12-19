@@ -142,6 +142,17 @@ if CLIENT then
 	end
 end
 
+-- RMH perf: HUD icon materials and constant colours, previously rebuilt via Material()/Color() every HUDPaint frame
+local hudMatCache = {}
+local function HUDMat(path)
+	local m = hudMatCache[path]
+	if not m then m = Material(path) hudMatCache[path] = m end
+	return m
+end
+local HUD_COL_SEL = Color(88, 88, 110, 170)
+local HUD_COL_BG = Color(0, 0, 0, 100)
+local HUD_COL_WHITE = Color(255, 255, 255, 255)
+
 local function GetCurrentModel(mode, material)
 	if material == FORTNITE_WOOD then
 		if mode == FORTNITE_STAIRS then
@@ -467,26 +478,26 @@ function SWEP:Initialize()
 		if hideHudWhenOnOtherWeapon:GetBool() && (!IsValid(LocalPlayer():GetActiveWeapon()) || LocalPlayer():GetActiveWeapon():GetClass() !="weapon_ttt_fortnite_building") then return end
 		
 		if(self.Material == FORTNITE_WOOD) then
-			draw.RoundedBox(2, ScrW() - 300, ScrH() / 2 - ScrH() / 16 - 10, 70, 130, Color(88, 88, 110, 170) )
+			draw.RoundedBox(2, ScrW() - 300, ScrH() / 2 - ScrH() / 16 - 10, 70, 130, HUD_COL_SEL )
 		elseif(self.Material == FORTNITE_STONE) then
-			draw.RoundedBox(2, ScrW() - 200, ScrH() / 2 - ScrH() / 16 - 10, 70, 130, Color(88, 88, 110, 170) )
+			draw.RoundedBox(2, ScrW() - 200, ScrH() / 2 - ScrH() / 16 - 10, 70, 130, HUD_COL_SEL )
 		else
-			draw.RoundedBox(2, ScrW() - 100, ScrH() / 2 - ScrH() / 16 - 10, 70, 130, Color(88, 88, 110, 170) )
+			draw.RoundedBox(2, ScrW() - 100, ScrH() / 2 - ScrH() / 16 - 10, 70, 130, HUD_COL_SEL )
 		end
 		
 		--draw material colors
-		draw.RoundedBox(2, ScrW() - 300, ScrH() / 2 - ScrH() / 16 - 10, 70, 130, Color(0, 0, 0, 100) ) 
-		surface.SetMaterial(Material("HUD/wood_logo.png"))
+		draw.RoundedBox(2, ScrW() - 300, ScrH() / 2 - ScrH() / 16 - 10, 70, 130, HUD_COL_BG ) 
+		surface.SetMaterial(HUDMat("HUD/wood_logo.png"))
 		surface.SetDrawColor(255,255,255,255)
 		surface.DrawTexturedRect(ScrW() - 300, ScrH() / 2 - ScrH() / 16, 70, 70 )
 		
-		draw.RoundedBox(2, ScrW() - 200, ScrH() / 2 - ScrH() / 16 - 10, 70, 130, Color(0, 0, 0, 100) ) 
-		surface.SetMaterial(Material("HUD/brick_logo.png"))
+		draw.RoundedBox(2, ScrW() - 200, ScrH() / 2 - ScrH() / 16 - 10, 70, 130, HUD_COL_BG ) 
+		surface.SetMaterial(HUDMat("HUD/brick_logo.png"))
 		surface.SetDrawColor(255,255,255,255)
 		surface.DrawTexturedRect(ScrW() - 200, ScrH() / 2 - ScrH() / 16, 70, 70 )
 		
-		draw.RoundedBox(2, ScrW() - 100, ScrH() / 2 - ScrH() / 16 - 10, 70, 130, Color(0, 0, 0, 100) ) 
-		surface.SetMaterial(Material("HUD/metal_logo.png"))
+		draw.RoundedBox(2, ScrW() - 100, ScrH() / 2 - ScrH() / 16 - 10, 70, 130, HUD_COL_BG ) 
+		surface.SetMaterial(HUDMat("HUD/metal_logo.png"))
 		surface.SetDrawColor(255,255,255,255)
 		surface.DrawTexturedRect(ScrW() - 100, ScrH() / 2 - ScrH() / 16, 70, 70 )
 		
@@ -495,92 +506,92 @@ function SWEP:Initialize()
 			surface.SetDrawColor(255,255,255,255)
 			surface.SetFont( "Fortnite_HUD_Font" )
 			local width, height = surface.GetTextSize( "∞" )
-			draw.DrawText("∞", "Fortnite_HUD_Font", ScrW() - 300 + 35 - width / 2, ScrH() / 2 - ScrH() / 16 + 85, Color(255,255,255,255))
+			draw.DrawText("∞", "Fortnite_HUD_Font", ScrW() - 300 + 35 - width / 2, ScrH() / 2 - ScrH() / 16 + 85, HUD_COL_WHITE)
 			
 			surface.SetDrawColor(255,255,255,255)
 			surface.SetFont( "Fortnite_HUD_Font" )
 			--local width, height = surface.GetTextSize( tostring(self.Bricks) )
-			draw.DrawText("∞", "Fortnite_HUD_Font", ScrW() - 200 + 35 - width / 2, ScrH() / 2 - ScrH() / 16 + 85, Color(255,255,255,255))
+			draw.DrawText("∞", "Fortnite_HUD_Font", ScrW() - 200 + 35 - width / 2, ScrH() / 2 - ScrH() / 16 + 85, HUD_COL_WHITE)
 			
 			surface.SetDrawColor(255,255,255,255)
 			surface.SetFont( "Fortnite_HUD_Font" )
 			--local width, height = surface.GetTextSize( tostring(self.Metal) )
-			draw.DrawText("∞", "Fortnite_HUD_Font", ScrW() - 100 + 35 - width / 2, ScrH() / 2 - ScrH() / 16 + 85, Color(255,255,255,255))
+			draw.DrawText("∞", "Fortnite_HUD_Font", ScrW() - 100 + 35 - width / 2, ScrH() / 2 - ScrH() / 16 + 85, HUD_COL_WHITE)
 		else
 			--draw text
 			surface.SetDrawColor(255,255,255,255)
 			surface.SetFont( "Fortnite_HUD_Font" )
 			local width, height = surface.GetTextSize( tostring(self.Wood) )
-			draw.DrawText(tostring(self.Wood), "Fortnite_HUD_Font", ScrW() - 300 + 35 - width / 2, ScrH() / 2 - ScrH() / 16 + 85, Color(255,255,255,255))
+			draw.DrawText(tostring(self.Wood), "Fortnite_HUD_Font", ScrW() - 300 + 35 - width / 2, ScrH() / 2 - ScrH() / 16 + 85, HUD_COL_WHITE)
 			
 			surface.SetDrawColor(255,255,255,255)
 			surface.SetFont( "Fortnite_HUD_Font" )
 			local width, height = surface.GetTextSize( tostring(self.Bricks) )
-			draw.DrawText(tostring(self.Bricks), "Fortnite_HUD_Font", ScrW() - 200 + 35 - width / 2, ScrH() / 2 - ScrH() / 16 + 85, Color(255,255,255,255))
+			draw.DrawText(tostring(self.Bricks), "Fortnite_HUD_Font", ScrW() - 200 + 35 - width / 2, ScrH() / 2 - ScrH() / 16 + 85, HUD_COL_WHITE)
 			
 			surface.SetDrawColor(255,255,255,255)
 			surface.SetFont( "Fortnite_HUD_Font" )
 			local width, height = surface.GetTextSize( tostring(self.Metal) )
-			draw.DrawText(tostring(self.Metal), "Fortnite_HUD_Font", ScrW() - 100 + 35 - width / 2, ScrH() / 2 - ScrH() / 16 + 85, Color(255,255,255,255))
+			draw.DrawText(tostring(self.Metal), "Fortnite_HUD_Font", ScrW() - 100 + 35 - width / 2, ScrH() / 2 - ScrH() / 16 + 85, HUD_COL_WHITE)
 		end
 		
 		if(!self.SelectModels) then
 			--draw building types
 			
-			surface.SetMaterial(Material("HUD/wall_logo.png"))
+			surface.SetMaterial(HUDMat("HUD/wall_logo.png"))
 			surface.SetDrawColor(255,255,255, 255)
 			surface.DrawTexturedRect(ScrW() - 258, ScrH() / 2 - ScrH() / 16 + 159, 54, 54 )
 			
-			surface.SetMaterial(Material("HUD/floor_logo.png"))
+			surface.SetMaterial(HUDMat("HUD/floor_logo.png"))
 			surface.SetDrawColor(255,255,255,255)
 			surface.DrawTexturedRect(ScrW() - 200, ScrH() / 2 - ScrH() / 16 + 159, 54, 54 )
 			
-			surface.SetMaterial(Material("HUD/stairs_logo.png"))
+			surface.SetMaterial(HUDMat("HUD/stairs_logo.png"))
 			surface.SetDrawColor(255,255,255,255)
 			surface.DrawTexturedRect(ScrW() - 142, ScrH() / 2 - ScrH() / 16 + 159, 54, 54 )
 			
-			surface.SetMaterial(Material("HUD/roof_logo.png"))
+			surface.SetMaterial(HUDMat("HUD/roof_logo.png"))
 			surface.SetDrawColor(255,255,255,255)
 			surface.DrawTexturedRect(ScrW() - 84, ScrH() / 2 - ScrH() / 16 + 159, 54, 54 )
 		
 			--draw building type selection
 			if(self.Mode == FORTNITE_WALL) then
-				draw.OutlinedBoxCopy(ScrW() - 258, ScrH() / 2 - ScrH() / 16 + 159, 54, 54, 2, Color(255, 255, 255, 255))
+				draw.OutlinedBoxCopy(ScrW() - 258, ScrH() / 2 - ScrH() / 16 + 159, 54, 54, 2, HUD_COL_WHITE)
 			elseif(self.Mode == FORTNITE_FLOOR) then
-				draw.OutlinedBoxCopy(ScrW() - 200, ScrH() / 2 - ScrH() / 16 + 159, 54, 54, 2, Color(255, 255, 255, 255))
+				draw.OutlinedBoxCopy(ScrW() - 200, ScrH() / 2 - ScrH() / 16 + 159, 54, 54, 2, HUD_COL_WHITE)
 			elseif(self.Mode == FORTNITE_STAIRS) then
-				draw.OutlinedBoxCopy(ScrW() - 142, ScrH() / 2 - ScrH() / 16 + 159, 54, 54, 2, Color(255, 255, 255, 255))
+				draw.OutlinedBoxCopy(ScrW() - 142, ScrH() / 2 - ScrH() / 16 + 159, 54, 54, 2, HUD_COL_WHITE)
 			else
-				draw.OutlinedBoxCopy(ScrW() - 84, ScrH() / 2 - ScrH() / 16 + 159, 54, 54, 2, Color(255, 255, 255, 255))
+				draw.OutlinedBoxCopy(ScrW() - 84, ScrH() / 2 - ScrH() / 16 + 159, 54, 54, 2, HUD_COL_WHITE)
 			end
 		else
 			--draw building types
 		
-			surface.SetMaterial(Material("HUD/wall_logo.png"))
+			surface.SetMaterial(HUDMat("HUD/wall_logo.png"))
 			surface.SetDrawColor(255,255,255, 255)
 			surface.DrawTexturedRect(ScrW() - 346, ScrH() / 2 - ScrH() / 16 + 170, 76, 76 )
 			
-			surface.SetMaterial(Material("HUD/floor_logo.png"))
+			surface.SetMaterial(HUDMat("HUD/floor_logo.png"))
 			surface.SetDrawColor(255,255,255,255)
 			surface.DrawTexturedRect(ScrW() - 266, ScrH() / 2 - ScrH() / 16 + 170, 76, 76 )
 			
-			surface.SetMaterial(Material("HUD/stairs_logo.png"))
+			surface.SetMaterial(HUDMat("HUD/stairs_logo.png"))
 			surface.SetDrawColor(255,255,255,255)
 			surface.DrawTexturedRect(ScrW() - 186, ScrH() / 2 - ScrH() / 16 + 170, 76, 76 )
 			
-			surface.SetMaterial(Material("HUD/roof_logo.png"))
+			surface.SetMaterial(HUDMat("HUD/roof_logo.png"))
 			surface.SetDrawColor(255,255,255,255)
 			surface.DrawTexturedRect(ScrW() - 106, ScrH() / 2 - ScrH() / 16 + 170, 76, 76 )
 			
 			--draw building type selection
 			if(self.Mode == FORTNITE_WALL) then
-				draw.OutlinedBoxCopy(ScrW() - 346, ScrH() / 2 - ScrH() / 16 + 170, 76, 76, 2, Color(255, 255, 255, 255))
+				draw.OutlinedBoxCopy(ScrW() - 346, ScrH() / 2 - ScrH() / 16 + 170, 76, 76, 2, HUD_COL_WHITE)
 			elseif(self.Mode == FORTNITE_FLOOR) then
-				draw.OutlinedBoxCopy(ScrW() - 266, ScrH() / 2 - ScrH() / 16 + 170, 76, 76, 2, Color(255, 255, 255, 255))
+				draw.OutlinedBoxCopy(ScrW() - 266, ScrH() / 2 - ScrH() / 16 + 170, 76, 76, 2, HUD_COL_WHITE)
 			elseif(self.Mode == FORTNITE_STAIRS) then
-				draw.OutlinedBoxCopy(ScrW() - 186, ScrH() / 2 - ScrH() / 16 + 170, 76, 76, 2, Color(255, 255, 255, 255))
+				draw.OutlinedBoxCopy(ScrW() - 186, ScrH() / 2 - ScrH() / 16 + 170, 76, 76, 2, HUD_COL_WHITE)
 			else
-				draw.OutlinedBoxCopy(ScrW() - 106, ScrH() / 2 - ScrH() / 16 + 170, 76, 76, 2, Color(255, 255, 255, 255))
+				draw.OutlinedBoxCopy(ScrW() - 106, ScrH() / 2 - ScrH() / 16 + 170, 76, 76, 2, HUD_COL_WHITE)
 			end
 		end
 		

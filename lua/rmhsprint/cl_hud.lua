@@ -27,6 +27,7 @@ SP.HudTheme = Theme
 -- Fonts (created per scale on demand)
 ---------------------------------------------------------------------------
 local fonts = {}
+local cv_uifont -- RMH perf: ConVar object cached (Font runs several times per frame); lazy because RMH TTT may create it later
 local function Font(kind, scale)
 	local size
 	if kind == "value" then size = 22
@@ -36,7 +37,8 @@ local function Font(kind, scale)
 	size = math.max(8, math.Round(size * scale))
 	local face = "Roboto"
 	if Theme() then
-		local cv = GetConVar("rmh_ui_font")
+		cv_uifont = cv_uifont or GetConVar("rmh_ui_font")
+		local cv = cv_uifont
 		face = cv and cv:GetString() or face
 	end
 	local key = kind .. size .. face

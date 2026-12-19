@@ -129,9 +129,13 @@ local col1 = Color(0,150,0,255)
 local col2 = Color(150,0,0,255)
 local w,h = ScrW(), ScrH()
 local w2,h2 = w/2,h/2
+local cv_disable_crosshair -- RMH perf: ConVar object cached (was looked up by name every frame)
 function SWEP:DrawHUD()
 	if LocalPlayer() != self.Owner then return end // Not sure why this would happen but you never know.
-	if STUNGUN.IsTTT and GetConVar("ttt_disable_crosshair"):GetBool() then return end // If a TTT player wants it disabled, so be it.
+	if STUNGUN.IsTTT then
+		cv_disable_crosshair = cv_disable_crosshair or GetConVar("ttt_disable_crosshair")
+		if cv_disable_crosshair:GetBool() then return end // If a TTT player wants it disabled, so be it.
+	end
 	
 	//Small delay so we don't spam the shit out of the player.
 	if not self.trres or self.nexttr < CurTime() then
@@ -203,12 +207,16 @@ local function GrabPlyInfo(ply)
 	end
 end
 
+-- RMH perf: constant text colours cached instead of allocated every frame (read-only in draw.*Text)
+local COL_TAZE_SHADOW = Color(0,0,0,255)
+local COL_TAZE_HINT = Color(200,200,200,255)
+local COL_TAZE_TEXT = Color(255,255,255,200)
 hook.Add("HUDPaint", "Tazer", function()
 	//Draws info about crouch able to switch between third and firstperson
 	if STUNGUN.Thirdperson and STUNGUN.AllowSwitchFromToThirdperson and IsValid(LocalPlayer():GetNWEntity("tazerviewrag")) then
 		local txt = string.format("Press %s to switch between third and firstperson view.", input.LookupBinding("+duck"))
-		draw.SimpleText(txt, "TargetID", ScrW()/2 + 1, 10 + 1, Color(0,0,0,255), 1)
-		draw.SimpleText(txt, "TargetID", ScrW()/2, 10, Color(200,200,200,255), 1)
+		draw.SimpleText(txt, "TargetID", ScrW()/2 + 1, 10 + 1, COL_TAZE_SHADOW, 1)
+		draw.SimpleText(txt, "TargetID", ScrW()/2, 10, COL_TAZE_HINT, 1)
 	end
 	
 	//Draws custom targetids on rags
@@ -222,14 +230,14 @@ hook.Add("HUDPaint", "Tazer", function()
 			local nick,nickclr,font = GrabPlyInfo(ply)
 			if not nick then return end // Someone doesn't want us to draw his info.
 			
-			draw.DrawText(nick, font, pos.x-1, pos.y - 51, Color(0,0,0), 1)
+			draw.DrawText(nick, font, pos.x-1, pos.y - 51, COL_TAZE_SHADOW, 1)
 			draw.DrawText(nick, font, pos.x, pos.y - 50, nickclr, 1)
 			
 			local hp = (ply.newhp and ply.newhp or ply:Health())
 			if STUNGUN.IsTTT then
 				local txt,clr = util.HealthToString(hp) // Grab TTT Data
 				txt = LANG.GetUnsafeLanguageTable()[txt] // Convert to whatever language
-				draw.DrawText(txt, "TargetIDSmall2", pos.x-1, pos.y - 31, Color(0,0,0), 1)
+				draw.DrawText(txt, "TargetIDSmall2", pos.x-1, pos.y - 31, COL_TAZE_SHADOW, 1)
 				draw.DrawText(txt, "TargetIDSmall2", pos.x, pos.y - 30, clr, 1)
 			elseif STUNGUN.IsDarkRP then
 				local txt
@@ -239,13 +247,13 @@ hook.Add("HUDPaint", "Tazer", function()
 					txt = LANGUAGE.health..hp
 				end
 				
-				draw.DrawText(txt, "DarkRPHUD2", pos.x-1, pos.y - 31, Color(0,0,0), 1)
-				draw.DrawText(txt, "DarkRPHUD2", pos.x, pos.y - 30, Color(255,255,255,200), 1)
+				draw.DrawText(txt, "DarkRPHUD2", pos.x-1, pos.y - 31, COL_TAZE_SHADOW, 1)
+				draw.DrawText(txt, "DarkRPHUD2", pos.x, pos.y - 30, COL_TAZE_TEXT, 1)
 			else
 				local txt = hp.."%"
 				
-				draw.DrawText(txt, "TargetID", pos.x-1, pos.y - 31, Color(0,0,0), 1)
-				draw.DrawText(txt, "TargetID", pos.x, pos.y - 30, Color(255,255,255,200), 1)
+				draw.DrawText(txt, "TargetID", pos.x-1, pos.y - 31, COL_TAZE_SHADOW, 1)
+				draw.DrawText(txt, "TargetID", pos.x, pos.y - 30, COL_TAZE_TEXT, 1)
 			end
 		end
 	end
@@ -327,7 +335,7 @@ function SWEP:DrawScreen(x, y, w, h)
 	/*
 	Bolt fill
 	*/
-	surface.SetDrawColor(Color(255,255,255,255))
+	surface.SetDrawColor(255,255,255,255) -- RMH perf: plain numbers instead of a new Color table every frame
 	surface.SetMaterial(bolt1)
 	
 	poly[1].y = by + (fracinv * 64)
@@ -352,14 +360,14 @@ function SWEP:DrawScreen(x, y, w, h)
 	for k,v in pairs(boltpositions) do
 		a = math.Clamp((frac * (254 * boltcount)) - (254*(k-1)), 0, 254)
 		
-		surface.SetDrawColor(Color(0,0,255,a + 1))
+		surface.SetDrawColor(0,0,255,a + 1) -- RMH perf: no Color table per bolt per frame
 		surface.DrawTexturedRectRotated(v.pos.x + (x + w/2), v.pos.y, 16, 32, -(v.ang.y))
 	end
 	
 	/*
 	Bolt glow
 	*/
-	surface.SetDrawColor(Color(255,255,255,math.cos(glowtimer/40 + math.pi) * 50 + 50))
+	surface.SetDrawColor(255,255,255,math.cos(glowtimer/40 + math.pi) * 50 + 50) -- RMH perf: no Color table per frame
 	surface.SetMaterial(bolt1_g)
 	surface.DrawTexturedRect(bx-16, by-32, 64, 128)
 end

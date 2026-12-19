@@ -748,6 +748,8 @@ if CLIENT then
         return ok and c or Color(120, 200, 255)
     end
 
+    local COL_RECHARGE = Color(200, 200, 200)
+
     function SWEP:DrawHUD()
         if self.BaseClass and self.BaseClass.DrawHUD then self.BaseClass.DrawHUD(self) end -- tttbase crosshair
         if cv_dash_dist:GetFloat() <= 0 then return end
@@ -767,7 +769,7 @@ if CLIENT then
         local x, y = math.floor(ScrW() / 2 - w / 2), math.floor(ScrH() / 2 + 26 * scale)
         surface.SetDrawColor(0, 0, 0, 170 * alpha)
         surface.DrawRect(x - 1, y - 1, w + 2, h + 2)
-        local c = left > 0 and Color(200, 200, 200) or Accent()
+        local c = left > 0 and COL_RECHARGE or Accent() -- RMH perf: cached colour (read-only here)
         surface.SetDrawColor(c.r, c.g, c.b, 235 * alpha)
         surface.DrawRect(x, y, math.floor(w * frac), h)
     end

@@ -443,6 +443,8 @@ if CLIENT then
 
 	-- RMH: created lazily (ClientsideModel at file load can fail / be cleaned up, then every draw errored)
 	local WorldModel
+	-- RMH perf: constant hand offsets (were a new Vector/Angle on every draw); LocalToWorld does not modify them
+	local WM_OFFSET_VEC, WM_OFFSET_ANG = Vector( 2, -4, 2 ), Angle( -90, 0, 0 )
 
 	function SWEP:DrawWorldModel()
 	
@@ -468,8 +470,8 @@ if CLIENT then
 			local matrix = boneid and own:GetBoneMatrix( boneid )
 			if !matrix then self:DrawModel() return end
 
-			local offsetVec = Vector( 2, -4, 2 )
-			local offsetAng = Angle( -90, 0, 0 )
+			local offsetVec = WM_OFFSET_VEC
+			local offsetAng = WM_OFFSET_ANG
 
 			local newPos, newAng = LocalToWorld( offsetVec, offsetAng, matrix:GetTranslation(), matrix:GetAngles() )
 

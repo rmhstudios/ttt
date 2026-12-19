@@ -195,7 +195,8 @@ function SWEP:Think()
 		local maxRange = 1024
         -- RMH: owner guard; FindByClass instead of scanning ents.GetAll() every frame
         if not IsValid(self.Owner) then return end
-        local anoms = ents.FindByClass("prop_ragdoll")
+        -- RMH perf: tracked ragdoll list instead of a full entity scan every frame while held
+        local anoms = RMH_EntsByClass and RMH_EntsByClass("prop_ragdoll") or ents.FindByClass("prop_ragdoll")
         local dist = maxRange + 1
         local ent = nil
         for k, v in pairs(anoms) do
@@ -372,6 +373,10 @@ if CLIENT then
         draw.SimpleText(msg or "", "TabLarge", x, y - h, COLOR_WHITE, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
     end
 
+    -- RMH perf: cached bar colours (the error one is updated in place) instead of a new Color every frame
+    local COLOR_PROGRESS = Color(0, 255, 0, 155)
+    local COLOR_ERROR = Color(200, 0, 0, 155)
+
     function SWEP:DrawHUD()
         local state = self:GetState()
         self.BaseClass.DrawHUD(self)
@@ -391,9 +396,10 @@ if CLIENT then
         if state == DEADTECTOR_BUSY then
             if time < 0 then return end
             local progress = math.min(1, 1 - ((time - CurTime()) / charge))
-            PaintBar(x, y, w, Color(0, 255, 0, 155), self:GetMessage(), progress)
+            PaintBar(x, y, w, COLOR_PROGRESS, self:GetMessage(), progress)
         elseif state == DEADTECTOR_ERROR then
-            PaintBar(x, y, w, Color(200 + math.sin(CurTime() * 32) * 50, 0, 0, 155), self:GetMessage(), 1)
+            COLOR_ERROR.r = 200 + math.sin(CurTime() * 32) * 50
+            PaintBar(x, y, w, COLOR_ERROR, self:GetMessage(), 1)
         end
     end
 

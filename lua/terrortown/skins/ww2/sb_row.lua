@@ -89,17 +89,26 @@ local function ColorForPlayer(ply)
 	return namecolor.default
 end
 
+-- RMH perf: this runs for every row on every frame while the scoreboard is open; it allocated a new Color
+-- each time. Constants are cached and the role tint reuses one scratch Color (only caller is PANEL:Paint,
+-- which hands it straight to surface.SetDrawColor).
+local ROW_COL_NONE = Color(0, 0, 0, 0)
+local ROW_COL_TRAITOR = Color(255, 0, 0, 30)
+local ROW_COL_DETECTIVE = Color(0, 0, 255, 30)
+local row_col_role = Color(0, 0, 0, 30)
+
 local function RowColorForPlayer(ply)
-	if not IsValid(ply) then return Color(0, 0, 0, 0) end
+	if not IsValid(ply) then return ROW_COL_NONE end
 
 	local role_data = GetTOTRole(ply:GetRole())
 	if role_data then
-		return Color(role_data.color.r, role_data.color.g, role_data.color.b, 30)
+		row_col_role.r, row_col_role.g, row_col_role.b, row_col_role.a = role_data.color.r, role_data.color.g, role_data.color.b, 30
+		return row_col_role
 	end
 
-	if ply:IsTraitor() then return Color(255, 0, 0, 30) end
-	if ply:IsDetective() then return Color(0, 0, 255, 30) end
-	return Color(0, 0, 0, 0)
+	if ply:IsTraitor() then return ROW_COL_TRAITOR end
+	if ply:IsDetective() then return ROW_COL_DETECTIVE end
+	return ROW_COL_NONE
 end
 
 function PANEL:Paint(width, height)

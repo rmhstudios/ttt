@@ -832,10 +832,9 @@ hook.Add("PreRegisterSWEP", "StigTTTWeaponFixes", function(SWEP, class)
 
             hook.Add("SetupPlayerVisibility", "PORTALGUN_PORTAL_SETUPVIS", function()
                 -- Also, this was originally being called with "pairs(ents.GetAll())" (very slow for something called so often...)
-                for _, ent in ents.Iterator() do
-                    if ent:GetClass() == "portalgun_portal" then
-                        AddOriginToPVS(ent:GetPos())
-                    end
+                -- RMH perf: engine-side class lookup instead of a Lua GetClass() over every entity (runs per player per tick)
+                for _, ent in ipairs(ents.FindByClass("portalgun_portal")) do
+                    AddOriginToPVS(ent:GetPos())
                 end
             end)
 

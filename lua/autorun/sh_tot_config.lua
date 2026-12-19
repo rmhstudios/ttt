@@ -226,9 +226,11 @@ if CLIENT then
 		self:SetSize(400, (lines + 1) * line_height + 20)
 	end
 
+	-- RMH perf: constant colours hoisted out of Paint (were rebuilt every frame / every wrapped line)
+	local tip_border, tip_bg, tip_text = Color(10, 10, 10, 250), Color(50, 50, 50, 255), Color(255, 255, 255)
 	function PANEL:Paint(w, h)
-		draw.RoundedBox(4, 0, 0, w, h, Color(10, 10, 10, 250))
-		draw.RoundedBox(4, 1, 1, w - 2, h - 2, Color(50, 50, 50, 255))
+		draw.RoundedBox(4, 0, 0, w, h, tip_border)
+		draw.RoundedBox(4, 1, 1, w - 2, h - 2, tip_bg)
 
 		local x, y = 10, 10
 		local line = ""
@@ -238,14 +240,14 @@ if CLIENT then
 			local test = line .. word .. " "
 			local lw, lh = surface.GetTextSize(test)
 			if lw > 380 then
-				draw.SimpleText(line, "DermaDefaultBold", x, y, Color(255, 255, 255))
+				draw.SimpleText(line, "DermaDefaultBold", x, y, tip_text)
 				y = y + lh
 				line = word .. " "
 			else
 				line = test
 			end
 		end
-		draw.SimpleText(line, "DermaDefaultBold", x, y, Color(255, 255, 255))
+		draw.SimpleText(line, "DermaDefaultBold", x, y, tip_text)
 	end
 
 	vgui.Register("TOTConfigTooltip", PANEL, "EditablePanel")

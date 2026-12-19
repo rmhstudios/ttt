@@ -266,6 +266,15 @@ local VOrangeLight = Material("sprites/orangelight")
 local VOrangeLightB = Material("sprites/orangelightB")
 local VNoLight = Material("sprites/blanklight")
 
+-- RMH perf: portal_beta_borders was looked up by name (GetConVarNumber) several times per frame in the
+-- viewmodel / worldmodel / HUD draw code. Cache the ConVar object (lazily: it may be created later);
+-- returns 0 while it doesn't exist, like GetConVarNumber.
+local cvBetaBorders
+local function BetaBorders()
+	cvBetaBorders = cvBetaBorders or GetConVar("portal_beta_borders")
+	return cvBetaBorders and cvBetaBorders:GetFloat() or 0
+end
+
 function SWEP:ViewModelDrawn(vm)
 
 	--Draw the lights
@@ -320,11 +329,11 @@ function SWEP:ViewModelDrawn(vm)
 		local _sin = math.abs( math.sin( CurTime( ) * 1 ) ) * .3; --math.sinwave( 25, 3, true )
 		col.a = math.sin(CurTime()*math.pi)*((128-96)/2)+112
 
-		if last == TYPE_BLUE and GetConVarNumber("portal_beta_borders") >= 1 then
+		if last == TYPE_BLUE and BetaBorders() >= 1 then
 		render.SetMaterial(VBlueLightB)
 		elseif last == TYPE_BLUE then
 		render.SetMaterial(VBlueLight)
-		elseif last == TYPE_ORANGE and GetConVarNumber("portal_beta_borders") >= 1 then
+		elseif last == TYPE_ORANGE and BetaBorders() >= 1 then
 		render.SetMaterial(VOrangeLightB)
 		elseif last == TYPE_ORANGE then
 		render.SetMaterial(VOrangeLight)
@@ -356,11 +365,11 @@ function SWEP:ViewModelDrawn(vm)
 		if (v.type == "Sprite" and sprite) then
 			local last =  self:GetNetworkedInt("LastPortal",0)
 			local col = Color(255,255,255)
-			if last == TYPE_BLUE and GetConVarNumber("portal_beta_borders") >= 1 then
+			if last == TYPE_BLUE and BetaBorders() >= 1 then
 			col = Color(64,235,255,255)
 			elseif last == TYPE_BLUE then
 			col = Color(64,160,255,255)
-			elseif last == TYPE_ORANGE and GetConVarNumber("portal_beta_borders") >= 1 then
+			elseif last == TYPE_ORANGE and BetaBorders() >= 1 then
 			col = Color(218,64,120,255)
 			elseif last == TYPE_ORANGE then
 			col = Color(255,160,32,255)
@@ -476,11 +485,11 @@ function SWEP:DrawWorldModel()
 			local drawpos = pos + ang:Forward() * v.pos.x + ang:Right() * v.pos.y + ang:Up() * v.pos.z
 			local last =  self:GetNetworkedInt("LastPortal",0)
 			local col = Color(255,255,255)
-			if last == TYPE_BLUE and GetConVarNumber("portal_beta_borders") >= 1 then
+			if last == TYPE_BLUE and BetaBorders() >= 1 then
 			col = Color(64,235,255,255)
 			elseif last == TYPE_BLUE then
 			col = Color(64,160,255,255)
-			elseif last == TYPE_ORANGE and GetConVarNumber("portal_beta_borders") >= 1 then
+			elseif last == TYPE_ORANGE and BetaBorders() >= 1 then
 			col = Color(218,64,120,255)
 			elseif last == TYPE_ORANGE then
 			col = Color(255,160,32,255)
@@ -771,7 +780,7 @@ function SWEP:DrawHUD()
 		end
 	end
 
-	if GetConVarNumber("portal_beta_borders") >=1 then
+	if BetaBorders() >=1 then
 	local bBrack = (validMat && validBlu) and "[" or "{"
 	local rBrack = (validMat && validRed) and "]" or "}"
 	draw.SimpleText(bBrack,"xhair",cXF-24,cYF,cBlu,2,1)

@@ -81,6 +81,10 @@ local function IsInFront( posA, posB, normal )
 
 end
 
+-- RMH perf: constant glow / render colours (were new Color objects every frame per portal; only read, never mutated)
+local GLOW_BLUE, GLOW_ORANGE = Color( 64, 144, 255, 255 ), Color( 255, 160, 32, 255 )
+local PORTAL_RENDER_COLOR = Color(255,255,255,0)
+
 function ENT:Think()
 
         if self:GetNWBool("Potal:Activated",false) == false then return end
@@ -91,10 +95,10 @@ function ENT:Think()
        
         local portaltype = self:GetNWInt("Potal:PortalType",TYPE_BLUE)
 
-        local glowcolor = Color( 64, 144, 255, 255 )
+        local glowcolor = GLOW_BLUE
        
         if portaltype == TYPE_ORANGE then
-                glowcolor = Color( 255, 160, 32, 255 )
+                glowcolor = GLOW_ORANGE
         end
        
         --[[if lightteleport:GetBool() then
@@ -233,7 +237,7 @@ end
 function ENT:Draw()
 	self:SetModelScale( self.openpercent,0 )
 	self:DrawModel()
-	self:SetColor(Color(255,255,255,0))
+	self:SetColor(PORTAL_RENDER_COLOR)
 end
 -- RMH: cached overlay materials for DrawPortal
 local BlueNoDrawMat = Material("sprites/blueNoDraw.png", "unlitgeneric")

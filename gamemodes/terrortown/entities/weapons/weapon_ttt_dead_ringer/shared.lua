@@ -56,6 +56,7 @@ if ( CLIENT ) then
 
   -- RMH: local + cached texture (was a global calling GetTextureID twice per frame)
   local drbackground
+  local drBarColor, drTextColor = Color(255,222,255,255), Color(255,255,255,255) -- RMH perf: were rebuilt every frame
   local function DrawDRHUD()
     --here goes the new HUD
     local client = LocalPlayer()
@@ -71,10 +72,10 @@ if ( CLIENT ) then
       surface.DrawTexturedRect(13, ScrH() - h - 240, w * 5, h * 5 )
 
       local energy = math.max(client:GetNWInt("DRCharge"), 0)
-      draw.RoundedBox(2,44, ScrH() - h - 208, (energy / 8) * 77, 15, Color(255,222,255,255))
+      draw.RoundedBox(2,44, ScrH() - h - 208, (energy / 8) * 77, 15, drBarColor)
       surface.SetDrawColor(255,255,255,255)
       surface.DrawOutlinedRect(44, ScrH() - h - 208, 77, 15)
-      draw.DrawText("CLOAK", "DebugFixed",65, ScrH() - h - 190, Color(255,255,255,255))
+      draw.DrawText("CLOAK", "DebugFixed",65, ScrH() - h - 190, drTextColor)
     end
   end
   hook.Add("HUDPaint", "drawdrhud", DrawDRHUD)

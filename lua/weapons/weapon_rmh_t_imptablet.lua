@@ -76,10 +76,12 @@ end
 
 if CLIENT then
 	local hint = {text = "", color = Color(235, 60, 45)}
+	local cvSabMode -- RMH perf: cached lazily (was a GetConVar lookup every DrawHUD frame)
 
 	function SWEP:DrawHUD()
 		if TOT_DrawRoleFX then
-			local cv = GetConVar("ttt_impostor_sabotage_mode")
+			cvSabMode = cvSabMode or GetConVar("ttt_impostor_sabotage_mode")
+			local cv = cvSabMode
 			if cv and cv:GetInt() == 3 then
 				hint.text = "LMB place vent   RMB sabotage   R switch"
 			else

@@ -352,6 +352,10 @@ end
 			
 		end
 		
+		-- RMH perf: constant colours cached instead of allocated every frame (read-only below)
+		local COL_CHIP_GREY = Color( 128, 128, 128 )
+		local COL_CHIP_ERROR = Color( 255, 128, 128 )
+
 		function SWEP:ViewModelDrawn()
 			
 			local chip = self.viewModelChip
@@ -397,16 +401,16 @@ end
 				while( surface.GetTextSize( name ) > width - 16 ) do name = string.sub( name, 0, #name - 1 ) end
 				
 				draw.SimpleText( "Target:", "TraitorChip", 8, 8, color_white )
-				draw.SimpleText( name, "TraitorChip", 8, 8 + 32, Color( 128, 128, 128 ) )
+				draw.SimpleText( name, "TraitorChip", 8, 8 + 32, COL_CHIP_GREY )
 				
 				if self:GetError() != "" then
 					
 					draw.SimpleText( "Error:", "TraitorChip", 8, height - 80, color_white )
-					draw.SimpleText( self:GetError(), "TraitorChip", width - 8, height - 80, Color( 255, 128, 128 ), TEXT_ALIGN_RIGHT )
+					draw.SimpleText( self:GetError(), "TraitorChip", width - 8, height - 80, COL_CHIP_ERROR, TEXT_ALIGN_RIGHT )
 					
 				end
 				
-				surface.SetDrawColor( Color( 128, 128, 128 ) )
+				surface.SetDrawColor( COL_CHIP_GREY )
 				surface.DrawLine( 4, height - 42, width - 4, height - 42 )
 			
 				draw.SimpleText( "Charges left:", "TraitorChip", 8, height - 38, color_white )
