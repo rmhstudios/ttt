@@ -21,7 +21,8 @@ A.Sections = {
 		{"ttt_round_limit", "Rounds per map", "i", 1, 30},
 		{"ttt_time_limit_minutes", "Minutes per map", "i", 5, 300},
 		{"ttt_minimum_players", "Players needed to start a round", "i", 1, 32},
-		{"ttt_postround_dm", "Free-for-all after the round ends", "b"},
+		{"rmh_postround_dm", "Damage and kills after the round ends", "b"},
+		{"ttt_postround_dm", "TTT: free-for-all after the round ends (only used when the RMH setting above is off)", "b"},
 	}},
 	{"Karma", {
 		{"ttt_karma", "Karma enabled", "b"},

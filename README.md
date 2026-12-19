@@ -447,6 +447,10 @@ With 8 players that works out to about 3–4 special roles per round, and plain 
 
 The **Admin** page of the F1 menu has round actions (restart round, start a map vote, reload the map) and the main server settings with their current values: round times, karma, starting credits, role distribution, each role's on/off, chance and player minimum, gameplay switches, Randomat and weapon tuning. It is only shown to admins, and the server re-checks permission for every change.
 
+**After the round ends** players can hurt and kill each other until the next round starts (`rmh_postround_dm`, on by default, also on the Admin page). Karma isn't affected.
+
+**Slower gunfights:** bullet damage to players is ×0.6 (`rmh_gun_damage_scale`), so guns take about 65 % longer to kill. The AWP, which now kills with any hit, and other one-shot guns are excluded.
+
 **Gun balance:** the floor guns from the gun packs (M9K, TTT Weapon Collection, Mini Uzi, R8, BAR, Tommy Gun) are balanced against vanilla TTT, whose guns are themselves Counter-Strike: Source guns scaled for TTT. Each gun uses the CS:S damage of its nearest CS:S counterpart, and a fire rate that keeps it in its class (pistols kill in 4 shots, assault rifles in 5 at 120–150 DPS, and so on). BALANCE.md lists every gun. Classic Weapons Remade (Lykrast's TTT pack) and the vanilla guns are unchanged. `rmh_balance_guns 0` turns this off.
 
 **Map packs in the map vote:** every map in a Workshop addon tagged "map" (the server's collection) can come up in the vote, whatever its prefix. "TTT Map Pack 1/2/3" hold `cs_`, `de_` and `xmas_` maps that the `ttt_` prefix filter used to hide. Set `"IncludeWorkshopMaps": false` in `data/mapvote/config.txt` to go back to prefixes only.
