@@ -459,7 +459,23 @@ The **Admin** page of the F1 menu has round actions (restart round, start a map 
 
 **Map vote thumbnails:** players only download a map's Workshop addon when that map is played, so they usually lack the other maps' thumbnails. The map vote now shows the map's Workshop preview image instead. Maps installed by hand (not from the Workshop) can be given a Workshop id in `data/mapvote/config.txt`: `"MapWorkshopIDs": {"ttt_mymap": "123456789"}`. Only convars starting with `rmh_ ttt_ tot_ randomat_ ttt2_ healthregen_` can be changed this way.
 
-**Performance:** the lag when a round resets (end of round → preparing) is smaller. Floor weapons and prep-phase respawn loadouts are handed out over a few ticks, Randomat only ends the events that ran, and several addons no longer do work every frame that changes nothing. On a test server (24 bots) the reset hitch fell from about 208 ms to 162 ms. Settings:
+**Performance:** the lag when a round resets (end of round → preparing) is smaller. Floor weapons and prep-phase respawn loadouts are handed out over a few ticks, Randomat only ends the events that ran, and several addons no longer do work every frame that changes nothing. On a test server (24 bots) the reset hitch fell from about 208 ms to 162 ms.
+
+- **Players' FPS: multicore rendering.** Garry's Mod draws on one CPU core unless a few engine settings are on, and most players never find them. RMH TTT turns them on when you join (`gmod_mcore_test`, `mat_queue_mode`, threaded bones, particles and ropes). Each player's own values are saved first and restored when they untick F1 → Performance → Multicore rendering (`rmh_perf_multicore 0`).
+- **Network:** the engine's minimum client bandwidth (`sv_minrate 3500`) is from the dial-up days. When a lot changes at once, which in TTT is the round reset and round start, players with a low `rate` lose updates and others stutter. RMH TTT raises it to 100000, but only if `server.cfg` left it at the default.
+- **Per-frame work removed (client):**
+  - The dynamic lights of the zap, clutter and lift grenades and the seekgull no longer scan every entity every frame.
+  - The HUD blur no longer rebuilds its material three times per box per frame.
+  - Blood pools stop reading their corpse's bones once the pool is placed.
+  - Floor grenades set their material once instead of on every draw.
+  - The SLAM beam, echolocation and traitor-chip drawing skip the skybox and depth passes.
+  - Weapons built with the SWEP Construction Kit (katana, taser, riot shield, cigarettes, harpoon...) no longer leak their attachment models.
+- **Per-tick work removed (server):**
+  - The sprint speed hook caches each role's team.
+  - Some Randomat events (Can't Stop, Stealth Build, Real Gun Game, corpse highlight) no longer resend the same thing to every player every tick.
+  - The Dead Ringer no longer re-networks every weapon's next-fire time every tick.
+  - Fortnite building pieces no longer re-parent their glow every think.
+  - Doors and stamina aren't written twice at the reset.
 
 | Convar | Default | What it does |
 |---|---|---|
@@ -467,6 +483,8 @@ The **Admin** page of the F1 menu has round actions (restart round, start a map 
 | `rmh_perf_loadouts_per_tick` | 4 | Prep-phase loadouts given per tick (0 = all at once) |
 | `rmh_randomat_end_all_events` | 0 | 1 = end every registered Randomat event at each prep (old way) |
 | `rmh_perf_widgets` | 1 | Turns off GMod's sandbox widgets system, which TTT doesn't use; it turns back on by itself if a widget is ever created (0 = leave it on) |
+| `rmh_perf_netrate` | 1 | Raise `sv_minrate` from the engine default 3500 to 100000 when `server.cfg` doesn't set it (0 = leave it) |
+| `rmh_perf_multicore` (client) | 1 | Multicore rendering settings while playing (0 = restore the player's own values) |
 
 **Your own balance overrides:** create `garrysmod/data/rmhttt/balance.json`, for example:
 ```json

@@ -109,3 +109,21 @@ if SERVER then
 		end
 	end)
 end
+
+-- Network rate floor. The engine's default sv_minrate is 3500 bytes/s, a dial-up era value: a client whose own
+-- "rate" is low gets "choke" (dropped snapshots: other players and props stutter or rubber-band) whenever a lot
+-- changes at once, which in TTT is exactly the round reset and round start. A floor of 100 KB/s per player is far
+-- below any modern connection. Applied after server.cfg, and only while sv_minrate is still the engine default,
+-- so a value the server owner set is never touched. rmh_perf_netrate 0 leaves it alone.
+if SERVER then
+	local cv_net = CreateConVar("rmh_perf_netrate", "1", {FCVAR_ARCHIVE},
+		"Raise sv_minrate from the engine default 3500 to 100000 (players' minimum bandwidth); 0 = leave it", 0, 1)
+	hook.Add("InitPostEntity", "RMH_PerfNetRate", function()
+		if not cv_net:GetBool() then return end
+		local minrate = GetConVar("sv_minrate")
+		if minrate and minrate:GetInt() == 3500 then
+			RunConsoleCommand("sv_minrate", "100000")
+			if RMHTTT and RMHTTT.Log then RMHTTT.Log("sv_minrate raised from 3500 to 100000 (rmh_perf_netrate 0 to keep the engine default)") end
+		end
+	end)
+end

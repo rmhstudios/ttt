@@ -85,7 +85,11 @@ function SWEP:ViewModelDrawn(vm)
 end
 
 function SWEP:DrawWorldModel(flags)
-    self:SetSubMaterial(0, self.WorldMaterial)
+    -- RMH (performance): the override only needs setting once, not on every draw of every floor grenade
+    if self.RMH_WorldMatSet ~= self.WorldMaterial then
+        self:SetSubMaterial(0, self.WorldMaterial)
+        self.RMH_WorldMatSet = self.WorldMaterial
+    end
     self:DrawModel(flags)
 end
 

@@ -58,7 +58,8 @@ function EVENT:Begin()
         })
     end)
 
-    self:AddHook("PostDrawTranslucentRenderables", function()
+    self:AddHook("PostDrawTranslucentRenderables", function(bDepth, bSkybox)
+        if bDepth or bSkybox then return end -- RMH (performance): main pass only
         if not client then client = LocalPlayer() end
 
         local camPos = client:EyePos()

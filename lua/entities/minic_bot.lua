@@ -285,7 +285,8 @@ end
 function ENT:Think()
 
 mymodelmodel = table.Random(modeltable)
-if gmod.GetGamemode().Name == "Trouble in Terrorist Town" then
+-- RMH (performance): the loop body is client-only, so the server no longer walks every player on every think
+if CLIENT and gmod.GetGamemode().Name == "Trouble in Terrorist Town" then
 		for k, v in pairs( player.GetAll() ) do
 			if CLIENT then
 			if v:GetRole() == ROLE_TRAITOR and !self:GetModel() == "models/mossman.mdl" then

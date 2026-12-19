@@ -2053,16 +2053,23 @@ end
 -- Entities
 
 function randomat_meta:AddEntityCullingBypass(ply_pred, tgt_pred, class)
+    -- RMH (performance): this hook runs for every player every tick; the entity list is now gathered once per
+    -- tick and shared by all players instead of once per player
+    local cachedTick, cachedList = -1, nil
     self:AddHook("SetupPlayerVisibility", function(ply)
         if ply.ShouldBypassCulling and not ply:ShouldBypassCulling() then return end
         if ply_pred and not ply_pred(ply) then return end
 
-        local ent_table
-        if class then
-            ent_table = EntsFindByClass(class)
-        else
-            ent_table = GetAllEnts()
+        local tick = engine.TickCount()
+        if tick ~= cachedTick then
+            cachedTick = tick
+            if class then
+                cachedList = EntsFindByClass(class)
+            else
+                cachedList = GetAllEnts()
+            end
         end
+        local ent_table = cachedList
 
         for _, v in ipairs(ent_table) do
             if tgt_pred and not tgt_pred(ply, v) then continue end

@@ -45,16 +45,25 @@ function EVENT:Begin()
     end
 	
    
+    -- RMH (performance): the visibility setters (colour, material, render mode, NW bool, no-draw) and the centre
+    -- message (a net message) used to run for every player on every tick. Now they run when the state changes,
+    -- and are repeated twice a second so the message stays on screen and nothing can drift out of sync.
     self:AddHook("Think", function() ---system for checking how many weapons a player is carrying
+        local now = CurTime()
         for i, ply in ipairs(self:GetAlivePlayers()) do
 			ply.activeWeapon = ply:GetActiveWeapon().ClassName
 
-			if ply.activeWeapon == "weapon_ttt_unarmed" then -- if holstered
-				SetPlayerInvisible(ply)
-				 ply:PrintMessage(HUD_PRINTCENTER, "You are currently INVISIBLE.")
-			else	
-				SetPlayerVisible(ply)--otherwise, go vis
-				ply:PrintMessage(HUD_PRINTCENTER, "You are currently VISIBLE.")
+			local invisible = ply.activeWeapon == "weapon_ttt_unarmed" -- if holstered
+			if ply.RMH_StealthInvis ~= invisible or now >= (ply.RMH_StealthNext or 0) then
+				ply.RMH_StealthInvis = invisible
+				ply.RMH_StealthNext = now + 0.5
+				if invisible then
+					SetPlayerInvisible(ply)
+					 ply:PrintMessage(HUD_PRINTCENTER, "You are currently INVISIBLE.")
+				else	
+					SetPlayerVisible(ply)--otherwise, go vis
+					ply:PrintMessage(HUD_PRINTCENTER, "You are currently VISIBLE.")
+				end
 			end
 		end
 	end)

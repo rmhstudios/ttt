@@ -13,7 +13,14 @@ function EVENT:Begin()
         plys[k] = v
     end
 
+    -- RMH (performance): each ConCommand is a net message to that player; it was sent every tick (66 a second per
+    -- player). Ten times a second keeps everyone moving just the same.
+    local cvDisableBack = GetConVar("randomat_cantstop_disableback")
+    local nextSend = 0
     self:AddHook("Think", function()
+        local now = CurTime()
+        if now < nextSend then return end
+        nextSend = now + 0.1
         local backwards = Randomat:IsEventActive("opposite")
         for _, v in pairs(plys) do
             if v:Alive() and not v:IsSpec() then
@@ -22,7 +29,7 @@ function EVENT:Begin()
                 else
                     v:ConCommand("+forward")
                 end
-                if GetConVar("randomat_cantstop_disableback"):GetBool() then
+                if cvDisableBack:GetBool() then
                     if backwards then
                         v:ConCommand("-forward")
                     else

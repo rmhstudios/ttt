@@ -143,9 +143,12 @@ if SERVER then
         end
       elseif ply:IsValid() and ply:IsFakeDead() and ply:GetNWInt("DRStatus") == 3 then
 		ply:DrawWorldModel(false)
+        -- RMH (performance): next-fire times are networked; pushing them forward on every tick re-sent them every
+        -- tick. They are now pushed only when they are about to run out, which blocks firing all the same.
+        local block = CurTime() + 0.1
         for k,v in pairs(ply:GetWeapons()) do
-					v:SetNextPrimaryFire(CurTime() + 0.2)
-					v:SetNextSecondaryFire(CurTime() + 0.2)
+					if v:GetNextPrimaryFire() < block then v:SetNextPrimaryFire(CurTime() + 0.2) end
+					if v:GetNextSecondaryFire() < block then v:SetNextSecondaryFire(CurTime() + 0.2) end
 		end
         if ply:GetNWInt("DRCharge") <= 8 and ply:GetNWInt("DRCharge") > 0 then
           ply.cltimer = ply.cltimer or CurTime() + 2
@@ -193,9 +196,10 @@ if SERVER then
         net.WriteBool(false)
         net.Send(v)
       end
-      v:SetNWInt("DRStatus",0)
-      v:SetNWBool("DRDead",false)
-      v:SetNWInt("DRCharge", 8 )
+      -- RMH (performance): only write values that differ (this runs for every player at the round reset)
+      if v:GetNWInt("DRStatus") ~= 0 then v:SetNWInt("DRStatus",0) end
+      if v:GetNWBool("DRDead") then v:SetNWBool("DRDead",false) end
+      if v:GetNWInt("DRCharge") ~= 8 then v:SetNWInt("DRCharge", 8 ) end
     end
   end
 
@@ -207,9 +211,9 @@ if SERVER then
         ply:DrawShadow(true)
         ply:AllowFlashlight(true)
       end
-      ply:SetNWInt("DRStatus",0)
-      ply:SetNWBool("DRDead",false)
-      ply:SetNWInt("DRCharge", 8 )
+      if ply:GetNWInt("DRStatus") ~= 0 then ply:SetNWInt("DRStatus",0) end
+      if ply:GetNWBool("DRDead") then ply:SetNWBool("DRDead",false) end
+      if ply:GetNWInt("DRCharge") ~= 8 then ply:SetNWInt("DRCharge", 8 ) end
   end
 
   local function DRUncloakKey( ply, key ) -- RMH: was global

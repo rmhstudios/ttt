@@ -127,7 +127,8 @@
 	end
 	hook.Add( "PostPlayerDraw", "traitorchip_draw", DrawChips )
 	
-	local function DrawChipsRagdoll()
+	local function DrawChipsRagdoll(bDepth, bSkybox)
+		if bDepth or bSkybox then return end -- RMH (performance): main pass only
 		
 		for ragdoll in pairs( chippedRagdolls ) do
 			

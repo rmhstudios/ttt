@@ -460,7 +460,8 @@ function EVENT:Begin()
     -- Disable shops by removing credits
     timer.Create("RealGunGameNoCreditsTimer", 0, 0, function()
         for _, ply in player.Iterator() do
-            ply:SetCredits(0)
+            -- RMH (performance): SetCredits sends a net message; it used to go to every player on every tick
+            if ply:GetCredits() ~= 0 then ply:SetCredits(0) end
         end
     end)
 end
