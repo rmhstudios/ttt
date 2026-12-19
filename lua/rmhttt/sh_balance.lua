@@ -41,7 +41,10 @@ R.Balance = {
 	-- rocket 175 dmg / r200 at point blank, growing with flight time; 1 loaded + rmh_rpg_spare_rockets (1)
 	ttt_weapon_rpg = {Primary = {ClipSize = 1, DefaultClip = 1, ClipMax = 2}},
 	-- katana: slash = Damage x random(6-10); was 60-100 per 0.6 s swing at 1.75x move speed (speed is now rmh_katana_speed, 1.3)
-	genji_melee = {LimitedStock = true, Primary = {Damage = 7}},
+	-- right-click dash: ~380 units in 0.24 s, cuts each player it passes through for 25, recharges in 6 s
+	-- (rmh_katana_dash_distance / _damage / _cooldown)
+	genji_melee = {LimitedStock = true, Primary = {Damage = 7},
+		EquipMenuData = {desc = "Genji's katana. Fast slashes and you move faster while holding it.\n\nRight-click: dash forward, cutting everyone\nyou pass through. Recharges in a few seconds\n(bar under the crosshair)."}},
 	-- taser: 3 charges; paralysis is now rmh_stungun_paralyze (6 s, was 10)
 	stungun = {LimitedStock = true},
 	-- banana: 15 sub-bombs x 90 blast damage (r230) - a room wipe

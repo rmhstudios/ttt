@@ -431,6 +431,9 @@ With 8 players that works out to about 3–4 special roles per round, and plain 
 | `rmh_balance` | 1 | Applies the balance table below (0 = original values) |
 | `rmh_spartankick_uses` | 3 | Kicks per Spartan Kick (0 = unlimited) |
 | `rmh_katana_speed` | 1.3 | Move speed with Genji's katana (was 1.75) |
+| `rmh_katana_dash_cooldown` | 6 | Seconds for the katana's right-click dash to recharge (a bar under the crosshair shows it) |
+| `rmh_katana_dash_distance` | 380 | How far the dash goes; 0 turns the dash off |
+| `rmh_katana_dash_damage` | 25 | Damage the dash does to each player it passes through |
 | `rmh_rpg_spare_rockets` | 1 | Spare rockets with a bought RPG, on top of the loaded one (was 2) |
 | `rmh_stungun_paralyze` / `rmh_stungun_mute` | 6 / 8 | Taser paralysis / mute seconds (was 10 / 12) |
 | `rmh_superdiscomb_force` | 650 | Super Discombobulator push (was 3000) |

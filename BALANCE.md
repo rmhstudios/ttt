@@ -289,5 +289,8 @@ Randomat event weapons (`weapon_ttt_randomat*` knives, club, magnum, murder hand
 | `ttt_prop_disguiser_time` / `ttt_prop_disguiser_cooldown` | 20 / 20 | 10 / 30 | Prop Disguiser (the addon's own convars, new defaults) |
 | `rmh_spartankick_uses` | 3 | unlimited | Spartan Kick |
 | `rmh_katana_speed` | 1.3 | 1.75 | Genji's Katana |
+| `rmh_katana_dash_cooldown` | 6 | new | Genji's Katana right-click dash recharge (s) |
+| `rmh_katana_dash_distance` | 380 | new | Dash distance (0 = no dash) |
+| `rmh_katana_dash_damage` | 25 | new | Dash damage to each player passed through |
 
   Other addons' own convars still work too: `ttt_golden_deagle_bullets`, `ttt_slam_bought`, `beecount`, `ttt_minty_blink_*`, `ttt_satm_*`, `ttt_painkillers_*`. So do TTT Weapon Stats Changer's `<class>_damage`, `<class>_firedelay`, `<class>_spread`, `<class>_recoil`, `<class>_ammosize`, `<class>_startingammo` and `<class>_enabled`; a changed value (set in `server.cfg`) wins over the balance table. Stats Changer applies its values once per map, when the first round starts.
