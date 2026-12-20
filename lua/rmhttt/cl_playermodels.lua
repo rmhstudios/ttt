@@ -14,6 +14,19 @@ end
 PM.Mine = PM.Mine or ""      -- the saved choice ("" = TTT's default)
 PM.Waits = PM.Waits or false -- changed while alive in a round: it goes on at the next spawn
 
+-- the server's list of models (sh_playermodels.lua's PM.List returns it once it's here)
+net.Receive("RMH_PM_List", function()
+	local len = net.ReadUInt(32)
+	local rows = util.JSONToTable(util.Decompress(net.ReadData(len)) or "")
+	if not istable(rows) then return end
+	local list = {}
+	for _, r in ipairs(rows) do
+		if isstring(r[1]) and isstring(r[3]) then list[#list + 1] = {name = r[1], label = r[2] or r[1], model = r[3]} end
+	end
+	PM.ServerList = list
+	hook.Run("RMH_PlayerModelList")
+end)
+
 net.Receive("RMH_PM_Mine", function()
 	PM.Mine = PM.Norm(net.ReadString())
 	PM.Waits = net.ReadBool()
@@ -110,7 +123,7 @@ local function BuildPage(parent)
 	local function ShowPreview()
 		local model, name = DefaultModel(), ""
 		for _, e in ipairs(PM.List()) do
-			if e.model == PM.Mine then model, name = e.model, e.name break end
+			if e.model == PM.Mine then model, name = e.model, e.label break end
 		end
 		caption.name = name
 		preview:SetModel(model)
@@ -127,9 +140,15 @@ local function BuildPage(parent)
 		ShowPreview()
 		return root
 	end
-	C.Help(canvas, "Click a model to wear it. " .. (PM.cv_midround:GetBool() and ""
+	C.Help(canvas, "Click a model to wear it: these are all the player models on this server. " .. (PM.cv_midround:GetBool() and ""
 		or "Changed during a round while you're alive, it goes on at your next spawn. ")
 		.. "Detectives always wear the detective uniform. Type !model in chat to open this page.")
+
+	local search = vgui.Create("RMHTextEntry", canvas)
+	search:Dock(TOP)
+	search:DockMargin(0, S(4), 0, S(8))
+	search:SetTall(S(30))
+	if search.SetPlaceholder then search:SetPlaceholder("Search models") end
 
 	local grid = vgui.Create("DIconLayout", canvas)
 	grid:Dock(TOP)
@@ -150,6 +169,7 @@ local function BuildPage(parent)
 				R.Skin.ROutline(0, 0, w, h, T.Col("line"), T.Radius(), 1)
 			end
 			local label = model == "" and "Default" or PM.Pretty(name)
+			if self.missing then label = "! " .. label end
 			draw.SimpleText(R.Skin.Fit(label, F(11, 600), w - S(6)), F(11, 600), w / 2, h - S(9), T.Col("text"),
 				TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 		end
@@ -174,16 +194,38 @@ local function BuildPage(parent)
 			icon:SetPos(S(3), S(3))
 			icon:SetSize(S(TILE) - S(6), S(TILE) - S(6))
 			icon:SetModel(model)
-			icon:SetTooltip(PM.Pretty(name))
+			-- on the server but not on this PC: the server owner hasn't made players download it
+			t.missing = not util.IsValidModel(model)
+			icon:SetTooltip(PM.Pretty(name) .. "\n" .. model
+				.. (t.missing and "\nNot downloaded on your PC: others may see it, you see an error model" or ""))
 			icon.DoClick = Choose
 			icon.PaintOver = function() end -- no spawnmenu selection box
 			t.icon = icon
 		end
+		t.find = string.lower(PM.Pretty(name) .. " " .. name .. " " .. model)
 		grid.tiles[#grid.tiles + 1] = t
 	end
 
-	Tile("", "default")
-	for _, e in ipairs(PM.List()) do Tile(e.model, e.name) end
+	-- search: hide the tiles that don't match (the grid lays out visible tiles only)
+	local function Filter()
+		local q = string.lower(string.Trim(search:GetText() or ""))
+		for _, t in ipairs(grid.tiles) do
+			t:SetVisible(q == "" or t.model == "" or string.find(t.find, q, 1, true) ~= nil)
+		end
+		grid:InvalidateLayout()
+	end
+	search.OnChange = Filter
+
+	local function Fill()
+		grid:Clear()
+		grid.tiles = {}
+		Tile("", "default")
+		for _, e in ipairs(PM.List()) do Tile(e.model, e.label or e.name) end
+		Filter()
+	end
+	Fill()
+	-- the server's list arrived (or changed) while the page is open
+	hook.Add("RMH_PlayerModelList", root, function() Fill() ShowPreview() end)
 
 	-- DIconLayout sets its own height when it lays out: have the scroll canvas follow it
 	local base = vgui.GetControlTable("DIconLayout")

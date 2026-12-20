@@ -16,6 +16,7 @@ local PM = R.PlayerModels
 
 util.AddNetworkString("RMH_PM_Set")   -- client -> server: string model ("" = TTT's default)
 util.AddNetworkString("RMH_PM_Mine")  -- server -> client: string model, bool waits for next spawn
+util.AddNetworkString("RMH_PM_List")  -- server -> client: the models players may pick (compressed JSON)
 
 if sql.Query([[CREATE TABLE IF NOT EXISTS rmh_playermodels (
 	sid TEXT NOT NULL PRIMARY KEY,
@@ -88,9 +89,34 @@ local function SendMine(ply, waits)
 	net.Send(ply)
 end
 
+-- the server's list goes to every player, so the picker shows exactly the models the server has and accepts
+local list_data, list_key
+local function SendList(target)
+	local key = PM.ListKey()
+	if list_key ~= key then
+		local rows = {}
+		for i, e in ipairs(PM.List()) do rows[i] = {e.name, e.label, e.model} end
+		list_data, list_key = util.Compress(util.TableToJSON(rows)), key
+	end
+	if not list_data then return end
+	net.Start("RMH_PM_List")
+	net.WriteUInt(#list_data, 32)
+	net.WriteData(list_data, #list_data)
+	if target then net.Send(target) else net.Broadcast() end
+end
+
 hook.Add("PlayerInitialSpawn", "RMH_PlayerModels", function(ply)
 	ply.rmh_pm_model = Load(ply)
-	timer.Simple(3, function() if IsValid(ply) then SendMine(ply) end end)
+	timer.Simple(3, function()
+		if not IsValid(ply) then return end
+		SendList(ply)
+		SendMine(ply)
+	end)
+end)
+
+-- a setting changed, or an addon registered models after start-up: send everyone the new list
+timer.Create("RMH_PlayerModelList", 5, 0, function()
+	if list_key and list_key ~= PM.ListKey() then SendList() end
 end)
 
 -- TTT calls PlayerSetModel on every spawn; returning true skips its default (which only sets the round's model)
