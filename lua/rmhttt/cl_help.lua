@@ -165,6 +165,8 @@ local TUT = {
 
 local function KeyName(bind, fallback)
 	local k = input.LookupBinding(bind, true)
+	-- the ping key is a setting (F1 > Pings), not a bind
+	if not k and bind == "rmh_ping" and RMHTTT.Ping and RMHTTT.Ping.KeyName then return RMHTTT.Ping.KeyName() end
 	return string.upper(k or fallback or "?")
 end
 

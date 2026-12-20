@@ -344,6 +344,8 @@ if CLIENT then
 		end
 	end)
 
+	local COL_OK, COL_NO = Color(80, 220, 120, 220), Color(230, 80, 70, 160)
+
 	function SWEP:DrawHUD()
 		BaseClass.DrawHUD(self)
 		if self:GetHooked() then return end
@@ -351,7 +353,7 @@ if CLIENT then
 		if not IsValid(owner) then return end
 		local ok = Hookable(self:AimTrace())
 		local x, y = ScrW() / 2, ScrH() / 2
-		local col = ok and Color(80, 220, 120, 220) or Color(230, 80, 70, 160)
+		local col = ok and COL_OK or COL_NO
 		surface.DrawCircle(x, y, 14, col.r, col.g, col.b, col.a)
 		if not ok then
 			surface.SetDrawColor(col.r, col.g, col.b, col.a)

@@ -25,6 +25,9 @@ function DL.Request(force)
 	if not force and RealTime() < next_request then return end
 	next_request = RealTime() + 1.1
 	net.Start("RMH_DmgLog_Req")
+	-- the version we already hold: the server answers only when it has something newer
+	local d = DL.Data
+	net.WriteString((d and not d.stale and isstring(d.sig)) and d.sig or "")
 	net.SendToServer()
 end
 

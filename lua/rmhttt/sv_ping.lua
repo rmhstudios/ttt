@@ -105,14 +105,15 @@ net.Receive("RMH_Ping", function(_, ply)
 	local team, danger = net.ReadBool(), net.ReadBool()
 	if not P.cv_enabled:GetBool() or not IsValid(ply) then return end
 
-	-- rate limit: a few in a burst, never two in the same instant
+	-- rate limit: a few in a burst, never two in the same instant. The danger version of a ping right after it
+	-- (the client's double press, which can come within MIN_GAP) replaces it, once, and doesn't count again.
 	local now = CurTime()
-	if now - (ply.rmh_ping_last or 0) < MIN_GAP then return end
+	local since = now - (ply.rmh_ping_last or 0)
+	local upgrade = danger and ply.rmh_ping_id ~= nil and not ply.rmh_ping_upgraded and since < 0.6
+	if not upgrade and since < MIN_GAP then return end
 	local hist = ply.rmh_ping_hist or {}
 	ply.rmh_ping_hist = hist
 	while hist[1] and now - hist[1] > BURST_TIME do table.remove(hist, 1) end
-	-- the danger version of a ping right after it replaces it and doesn't count again
-	local upgrade = danger and ply.rmh_ping_id and now - (ply.rmh_ping_last or 0) < 0.6
 	if not upgrade and #hist >= BURST then return end
 
 	local kind, pos, label, cls = Resolve(ply)
@@ -123,6 +124,7 @@ net.Receive("RMH_Ping", function(_, ply)
 		ply.rmh_ping_id = next_id
 	end
 	ply.rmh_ping_last = now
+	ply.rmh_ping_upgraded = upgrade
 
 	local rf, team_only = Recipients(ply, team)
 	net.Start("RMH_PingShow")

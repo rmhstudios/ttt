@@ -122,6 +122,8 @@ local KIND_COLOR = {
 	[3] = Color(90, 210, 255),  -- item
 }
 local DANGER = Color(235, 70, 60)
+local SHADOW = Color(0, 0, 0, 180)
+local SUB = Color(230, 230, 230)
 local KIND_TEXT = {[0] = "Look here", [1] = "Player", [2] = "Body", [3] = "Item"}
 
 local function Title(p)
@@ -215,9 +217,9 @@ hook.Add("HUDPaint", "RMH_Pings", function()
 				if p.team then sub = "TEAM  " .. sub end
 				if p.dead then sub = "DEAD  " .. sub end
 				local ty = ey - r - S(4)
-				draw.SimpleTextOutlined(title, F(15, 700), ex, ty - S(14), col, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM, 1, Color(0, 0, 0, 180))
-				local subcol = p.team and R.RoleColor(ROLE_TRAITOR or 1) or Color(230, 230, 230)
-				draw.SimpleTextOutlined(sub, F(12, 600), ex, ty, subcol, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM, 1, Color(0, 0, 0, 180))
+				draw.SimpleTextOutlined(title, F(15, 700), ex, ty - S(14), col, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM, 1, SHADOW)
+				local subcol = p.team and R.RoleColor(ROLE_TRAITOR or 1) or SUB
+				draw.SimpleTextOutlined(sub, F(12, 600), ex, ty, subcol, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM, 1, SHADOW)
 			end
 			surface.SetAlphaMultiplier(1)
 		end

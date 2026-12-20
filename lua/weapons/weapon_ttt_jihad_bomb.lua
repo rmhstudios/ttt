@@ -15,7 +15,8 @@
 --     searched every ragdoll on the map for one with the same model (it could burn somebody else's body), used one
 --     global timer name for every bomb, and removed the body, so nobody could ever identify the bomber. The body
 --     now stays, charred, and can be searched.
---   * In the "role" slot like the original (slot 9), so it never blocks buying another equipment item.
+--   * In its own slot (key 9, like the original), so it never blocks buying another equipment item. The original
+--     used WEAPON_ROLE, which the detective's DNA scanner also uses: a detective turned traitor couldn't buy it.
 --
 -- Convars: rmh_jihad_fuse (2 s), rmh_jihad_damage (250), rmh_jihad_radius (400),
 --          rmh_jihad_sound (empty: a sound file to play when armed, e.g. one you add to the server yourself),
@@ -73,8 +74,8 @@ SWEP.Secondary.DefaultClip = -1
 SWEP.Secondary.Automatic = false
 SWEP.Secondary.Ammo = "none"
 
--- the "role" slot (9), like the original: traitors carry no role tool there, so it never blocks another item
-SWEP.Kind = WEAPON_ROLE
+-- a slot kind of its own (RMHTTT.UniqueKind, like the RMH role tools): never blocks another item or the DNA scanner
+SWEP.Kind = (RMHTTT and RMHTTT.UniqueKind) and RMHTTT.UniqueKind("weapon_ttt_jihad_bomb") or WEAPON_ROLE
 SWEP.CanBuy = {ROLE_TRAITOR}
 SWEP.LimitedStock = true
 SWEP.AllowDrop = true
@@ -240,6 +241,8 @@ function SWEP:Explode()
 end
 
 if CLIENT then
+	local COL_RED, COL_AMBER, COL_SHADOW = Color(255, 60, 50), Color(255, 200, 60), Color(0, 0, 0, 200)
+
 	function SWEP:DrawHUD()
 		if not self:IsArmed() then
 			return BaseClass.DrawHUD and BaseClass.DrawHUD(self)
@@ -247,9 +250,9 @@ if CLIENT then
 		local left = math.max(0, cv_fuse:GetFloat() - (CurTime() - self:GetArmedAt()))
 		local x, y = ScrW() / 2, ScrH() / 2 + 60
 		local blink = math.floor(CurTime() * 8) % 2 == 0
-		draw.SimpleTextOutlined("ARMED", "DermaLarge", x, y, blink and Color(255, 60, 50) or Color(255, 200, 60),
-			TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 2, Color(0, 0, 0, 200))
+		draw.SimpleTextOutlined("ARMED", "DermaLarge", x, y, blink and COL_RED or COL_AMBER,
+			TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 2, COL_SHADOW)
 		draw.SimpleTextOutlined(string.format("%.1f", left), "DermaDefaultBold", x, y + 28, color_white,
-			TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, Color(0, 0, 0, 200))
+			TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, COL_SHADOW)
 	end
 end

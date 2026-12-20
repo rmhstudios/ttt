@@ -335,18 +335,24 @@ end
 net.Receive("RMH_RoleCards_Seen", function()
 	local n = net.ReadUInt(8)
 	local changed = false
+	local on_server = {}
 	for _ = 1, n do
 		local k = net.ReadString()
-		if RC.ValidKey(k) and not seen[k] then
-			seen[k] = true
-			changed = true
+		if RC.ValidKey(k) then
+			on_server[k] = true
+			if not seen[k] then
+				seen[k] = true
+				changed = true
+			end
 		end
 	end
 	-- roles only this PC knows about go to the server too, so a new PC won't show them again either
 	for k in pairs(seen) do
-		net.Start("RMH_RoleCards_Mark")
-		net.WriteString(k)
-		net.SendToServer()
+		if not on_server[k] then
+			net.Start("RMH_RoleCards_Mark")
+			net.WriteString(k)
+			net.SendToServer()
+		end
 	end
 	if changed then SaveLocal() end
 	server_ready = true
@@ -409,7 +415,12 @@ hook.Add("HUDPaint", "RMH_RoleCards", function()
 	if t > showing.duration then showing = nil return end
 	local fade = math.min(1, t / 0.25, (showing.duration - t) / 0.6)
 	local w = math.min(S(440), ScrW() * 0.4)
-	local h = RC.Layout(showing.key, w, false, 0, 0, {footer = "Read it again any time: F1 > Roles"})
+	-- measured once per card and width (the theme's scale or the screen size can change while it shows)
+	if showing.w ~= w then
+		showing.w = w
+		showing.h = RC.Layout(showing.key, w, false, 0, 0, {footer = "Read it again any time: F1 > Roles"})
+	end
+	local h = showing.h
 	local x = S(24) - (1 - fade) * S(40)
 	local y = math.floor((ScrH() - h) / 2 - S(30))
 

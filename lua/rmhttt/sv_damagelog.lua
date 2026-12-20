@@ -31,6 +31,8 @@ local function NewLog()
 		start = CurTime(),
 		final = false,
 		round = log and (log.round + 1) or 0, -- 0 until the first round starts
+		rev = 0,            -- bumped on every change; with the round and the roles shown, names a version of the log
+		cache = nil,        -- {sig, blob} of the last version sent with every role shown (the same for everyone)
 	}
 end
 NewLog()
@@ -116,6 +118,7 @@ hook.Add("PostEntityTakeDamage", "RMH_DamageLog", function(victim, dmginfo, took
 		last.d = last.d + dmg
 		last.h = last.h + 1
 		last.last = now
+		log.rev = log.rev + 1
 		victim.rmh_dl_last = last
 		return
 	end
@@ -125,6 +128,7 @@ hook.Add("PostEntityTakeDamage", "RMH_DamageLog", function(victim, dmginfo, took
 		ar = IsValid(att) and att:GetRole() or nil, vr = victim:GetRole(),
 	}
 	log.entries[#log.entries + 1] = e
+	log.rev = log.rev + 1
 	log.merge[key] = e
 	victim.rmh_dl_last = e
 end)
@@ -157,6 +161,7 @@ hook.Add("PlayerDeath", "RMH_DamageLog", function(victim, inflictor, attacker)
 		k = DL.KIND_KILL, t = now, last = now, a = a, v = PlayerIndex(victim), d = 0, h = 0, w = wep, ty = ty,
 		ar = ar, vr = victim:GetRole(),
 	}
+	log.rev = log.rev + 1
 end)
 
 hook.Add("TTTBeginRound", "RMH_DamageLog", function()
@@ -178,8 +183,18 @@ local function RoleFilter(reader)
 	return known
 end
 
-local function Payload(reader)
-	local known = RoleFilter(reader)
+-- names the version of the log a reader gets: the round, its changes, and which roles they may see
+local function Signature(known)
+	local sig = log.round .. ":" .. log.rev .. ":" .. (log.final and "f" or "l")
+	if not known then return sig .. ":all" end
+	local ids = {}
+	for i = 1, #log.players do
+		if known[i] then ids[#ids + 1] = i end
+	end
+	return sig .. ":" .. table.concat(ids, ",")
+end
+
+local function Payload(known, sig)
 	local out = {}
 	for i, e in ipairs(log.entries) do
 		local ar, vr = e.ar, e.vr
@@ -190,16 +205,15 @@ local function Payload(reader)
 		out[i] = {e.k, math.Round(e.t, 1), e.a, e.v, e.d, e.h, e.w, e.ty, ar or DL.ROLE_HIDDEN, vr or DL.ROLE_HIDDEN}
 	end
 	return {
-		v = 1, round = log.round, final = log.final, hidden = known ~= nil,
+		v = 1, sig = sig, round = log.round, final = log.final, hidden = known ~= nil,
 		live = GetRoundState() == ROUND_ACTIVE and not log.final,
 		players = log.players, entries = out,
 	}
 end
 
-local function Send(ply)
-	local data = Payload(ply)
-	local json = util.TableToJSON(data)
-	local blob = util.Compress(json)
+local function Build(known, sig)
+	local data = Payload(known, sig)
+	local blob = util.Compress(util.TableToJSON(data))
 	-- one net message holds 64 KB; keep the newest entries if a huge round doesn't fit
 	while blob and #blob > 60000 and #data.entries > 50 do
 		local keep = math.floor(#data.entries * 0.75)
@@ -209,6 +223,22 @@ local function Send(ply)
 		data.truncated = true
 		blob = util.Compress(util.TableToJSON(data))
 	end
+	return blob
+end
+
+-- sends the log unless the reader already has this version (have = the version they told us they hold).
+-- The version with every role shown is the same for everyone, so it is built and compressed once.
+local function Send(ply, have)
+	local known = RoleFilter(ply)
+	local sig = Signature(known)
+	if have == sig then return end
+	local blob
+	if known then
+		blob = Build(known, sig)
+	else
+		if not (log.cache and log.cache.sig == sig) then log.cache = {sig = sig, blob = Build(nil, sig)} end
+		blob = log.cache.blob
+	end
 	if not blob then return end
 	net.Start("RMH_DmgLog")
 	net.WriteUInt(#blob, 32)
@@ -217,19 +247,30 @@ local function Send(ply)
 end
 
 net.Receive("RMH_DmgLog_Req", function(_, ply)
+	local have = net.ReadString()
 	if (ply.rmh_dl_cd or 0) > CurTime() then return end
 	ply.rmh_dl_cd = CurTime() + 1
 	if not DL.CanRead(ply) then return end
-	Send(ply)
+	Send(ply, string.sub(have or "", 1, 600))
 end)
 
--- the round is over: everyone gets the full log, so the round report's tab is ready when it opens
+-- the round is over: everyone gets the full log, so the round report's tab is ready when it opens. A few players
+-- per tick, so a big server doesn't get every copy in the same instant.
 hook.Add("TTTEndRound", "RMH_DamageLog", function()
 	log.final = true
+	log.rev = log.rev + 1
 	if not DL.cv_enabled:GetBool() then return end
-	timer.Simple(0.2, function()
-		for _, p in player.Iterator() do
-			if DL.CanRead(p) then Send(p) end
+	local queue = {}
+	for _, p in player.Iterator() do queue[#queue + 1] = p end
+	local round = log.round
+	local i = 0
+	timer.Create("RMH_DamageLogSend", 0.1, math.ceil(#queue / 4) + 1, function()
+		if log.round ~= round then timer.Remove("RMH_DamageLogSend") return end
+		for _ = 1, 4 do
+			i = i + 1
+			local p = queue[i]
+			if not p then return end
+			if IsValid(p) and DL.CanRead(p) then Send(p) end
 		end
 	end)
 end)
