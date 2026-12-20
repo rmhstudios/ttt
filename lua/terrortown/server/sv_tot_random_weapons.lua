@@ -4,20 +4,66 @@ if not SERVER then return end
 
 local SAVE_DIR = "totmapconfig"
 
--- finds the saved group whose maps list contains the current map - only runs once per map
-local function FindClaimingGroup()
-	local mapname = game.GetMap()
+-- RMH: the bundled M9K guns that spawn on the floor (the traitor-shop ones are equipment, so they're left out).
+-- Read when the first group is loaded, after sh_m9k.lua has moved the shop guns out of the floor pool.
+local function M9KFloorClasses()
+	local out = {}
+	for _, w in ipairs(weapons.GetList()) do
+		local cls = WEPS.GetClass(w)
+		if cls and string.StartWith(cls, "m9k_") and w.AutoSpawnable and not WEPS.IsEquipment(w) then
+			table.insert(out, cls)
+		end
+	end
+	table.sort(out)
+	return out
+end
 
-	for _, fname in ipairs(file.Find(SAVE_DIR .. "/*.json", "DATA") or {}) do
-		local json = file.Read(SAVE_DIR .. "/" .. fname, "DATA")
-		local group = json and util.JSONToTable(json)
+-- RMH: a group's Random Weapons pool is the list saved when the group was made, so groups saved before M9K was
+-- bundled never spawn an M9K gun. Once per group, the M9K floor guns are added to its pool and the group is
+-- marked m9k_pool, then written back, so the Map Config menu shows them and an admin can still remove some.
+-- New groups made in the menu already start with every floor gun and get the mark there (cl_tot_mapconfig.lua).
+local function AddM9KToGroup(group, path, m9k)
+	if group.m9k_pool then return end
+	group.m9k_pool = true
 
-		if group and group.maps and table.HasValue(group.maps, mapname) then
-			return group
+	-- an empty or missing list already means "every spawnable weapon" (tot_random_weapon.lua), M9K included
+	local added = 0
+	if istable(group.weapons) and #group.weapons > 0 then
+		for _, cls in ipairs(m9k) do
+			if not table.HasValue(group.weapons, cls) then
+				table.insert(group.weapons, cls)
+				added = added + 1
+			end
 		end
 	end
 
-	return nil
+	file.Write(path, util.TableToJSON(group))
+	if added > 0 then
+		print(string.format("[ToT] map config group '%s': added %d M9K guns to its Random Weapons pool", string.StripExtension(string.GetFileFromFilename(path)), added))
+	end
+end
+
+-- finds the saved group whose maps list contains the current map - only runs once per map
+local function FindClaimingGroup()
+	local mapname = game.GetMap()
+	local m9k = M9KFloorClasses()
+	local claiming
+
+	for _, fname in ipairs(file.Find(SAVE_DIR .. "/*.json", "DATA") or {}) do
+		local path = SAVE_DIR .. "/" .. fname
+		local json = file.Read(path, "DATA")
+		local group = json and util.JSONToTable(json)
+
+		if istable(group) then
+			if #m9k > 0 then AddM9KToGroup(group, path, m9k) end
+
+			if not claiming and group.maps and table.HasValue(group.maps, mapname) then
+				claiming = group
+			end
+		end
+	end
+
+	return claiming
 end
 
 local ClaimingGroup, ClaimingGroupChecked
