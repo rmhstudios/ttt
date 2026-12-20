@@ -35,7 +35,7 @@ if ( CLIENT ) then
         SWEP.CSMuzzleFlashes    = false
 
 		game.AddParticles("particles/wip_muzzle.pcf")
-		PrecacheParticleSystem("portalgun_muzzleflash_FP")
+		PrecacheParticleSystem("portalgun_muzzleflash_fp") -- RMH: the .pcf names it in lower case (the upper-case name logged "unknown particle system")
 
         -- function SWEP:DrawWorldModel()
                 -- if ( RENDERING_PORTAL or RENDERING_MIRROR or GetViewEntity() != LocalPlayer() ) then

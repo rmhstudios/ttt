@@ -449,7 +449,8 @@ With 8 players that works out to about 3–4 special roles per round, and plain 
 | `rmh_jihad_fuse` | 2 | Seconds between arming the Jihad Bomb and the blast |
 | `rmh_jihad_damage` / `rmh_jihad_radius` | 250 / 400 | Jihad Bomb damage at the centre / radius (falls off to 0, walls block it) |
 | `rmh_jihad_char` | 1 | The Jihad bomber's body is charred and burns for 7.5 s (it stays searchable) |
-| `rmh_jihad_sound` | (empty) | A sound file to play when the Jihad Bomb is armed (empty = only the beeps) |
+| `rmh_jihad_shout` | 1 | The original Jihad Bomb's arming sound plays during the countdown (0 = only the beeps) |
+| `rmh_jihad_sound` | (empty) | A sound file to play instead of it when the Jihad Bomb is armed |
 | `rmh_grapple_range` / `rmh_grapple_speed` / `rmh_grapple_cooldown` | 1500 / 800 / 0.5 | Grappling Hook reach, reel speed (units/s) and seconds between shots |
 | `rmh_dmglog` | 1 | Record the damage log (0 = off) |
 | `rmh_dmglog_dead` | 1 | Damage log during the round: 0 = only after it ends, 1 = dead players and spectators (roles hidden), 2 = dead players and spectators (roles shown) |
