@@ -2,8 +2,8 @@
 -- with rising beeps and then goes off, killing you and hurting everyone around you.
 --
 -- Based on Zaratusa's "[TTT/2] Jihad Bomb (Charred Corpse)" (Workshop 254177214, github.com/Zaratusa/ttt-jihad-bomb,
--- GPL-3.0), whose view and world models (by pr0d!gy) and explosion sound it uses. The Lua is written anew for RMH TTT;
--- the original's shout sound and its shop text are not included. Changes:
+-- GPL-3.0), whose view and world models (by pr0d!gy), arming sound and explosion sound it uses. The Lua is written anew
+-- for RMH TTT. Changes:
 --   * Counterplay: killing the bomber during the countdown stops it (the original did that too, but a dropped bomb
 --     stayed "armed" and blew up in the hands of whoever picked it up). The countdown beeps get faster, so the
 --     people around can hear it coming.
@@ -19,7 +19,8 @@
 --     used WEAPON_ROLE, which the detective's DNA scanner also uses: a detective turned traitor couldn't buy it.
 --
 -- Convars: rmh_jihad_fuse (2 s), rmh_jihad_damage (250), rmh_jihad_radius (400),
---          rmh_jihad_sound (empty: a sound file to play when armed, e.g. one you add to the server yourself),
+--          rmh_jihad_shout (1: the original's arming sound plays during the countdown; 0 = beeps only),
+--          rmh_jihad_sound (empty: a sound file to play instead of it, e.g. one you add to the server yourself),
 --          rmh_jihad_char (1: the bomber's body is charred and burns)
 
 AddCSLuaFile()
@@ -32,9 +33,11 @@ local cv_fuse = CVar("rmh_jihad_fuse", 2, "Seconds between arming the Jihad Bomb
 local cv_damage = CVar("rmh_jihad_damage", 250, "Jihad Bomb damage at the centre of the blast (falls off to 0 at the radius)", 50, 1000)
 local cv_radius = CVar("rmh_jihad_radius", 400, "Jihad Bomb blast radius (walls block it)", 100, 1000)
 local cv_char = CVar("rmh_jihad_char", 1, "The Jihad bomber's body is charred and burns for a few seconds", 0, 1)
-local cv_sound = CreateConVar("rmh_jihad_sound", "", {FCVAR_ARCHIVE}, "Sound file played when the Jihad Bomb is armed (empty = none)")
+local cv_shout = CVar("rmh_jihad_shout", 1, "Play the original Jihad Bomb's sound when it is armed (0 = beeps only)", 0, 1)
+local cv_sound = CreateConVar("rmh_jihad_sound", "", {FCVAR_ARCHIVE}, "Sound file played instead of the Jihad Bomb's own when it is armed (empty = its own)")
 
 local SND_BOOM = "weapons/jihad_bomb/big_explosion.wav"
+local SND_SHOUT = "weapons/jihad_bomb/jihad.wav"
 local SND_BEEP = "buttons/blip1.wav"
 local SND_ARM = "weapons/c4/c4_plant.wav"
 local CHARRED = {"models/humans/charple01.mdl", "models/humans/charple02.mdl", "models/humans/charple03.mdl",
@@ -42,6 +45,7 @@ local CHARRED = {"models/humans/charple01.mdl", "models/humans/charple02.mdl", "
 local BURN_TIME = 7.5
 
 util.PrecacheSound(SND_BOOM)
+util.PrecacheSound(SND_SHOUT)
 util.PrecacheSound(SND_BEEP)
 util.PrecacheSound(SND_ARM)
 for _, m in ipairs(CHARRED) do util.PrecacheModel(m) end
@@ -96,6 +100,7 @@ if CLIENT then
 end
 
 function SWEP:SetupDataTables()
+	BaseClass.SetupDataTables(self) -- weapon_tttbase's ironsights vars (TTT's movement code reads them every tick)
 	self:NetworkVar("Float", 0, "ArmedAt")
 end
 
@@ -106,10 +111,18 @@ end
 
 function SWEP:IsArmed() return self:GetArmedAt() > 0 end
 
+-- the arming sound plays from the bomber; stop it when the bomb is defused (bomber killed, dropped)
+function SWEP:StopShout()
+	local src, snd = self.shout_src, self.shout_snd
+	self.shout_src, self.shout_snd = nil, nil
+	if IsValid(src) and snd then src:StopSound(snd) end
+end
+
 function SWEP:Disarm()
 	self:SetArmedAt(0)
 	self.AllowDrop = true
 	self.next_beep = nil
+	if SERVER then self:StopShout() end
 end
 
 function SWEP:PrimaryAttack()
@@ -134,7 +147,12 @@ function SWEP:PrimaryAttack()
 	if SERVER then
 		owner:EmitSound(SND_ARM, 75, 100)
 		local custom = cv_sound:GetString()
-		if custom ~= "" and not string.find(custom, "..", 1, true) then owner:EmitSound(custom, 100, 100) end
+		local shout = (custom ~= "" and not string.find(custom, "..", 1, true)) and custom
+			or (cv_shout:GetBool() and SND_SHOUT) or nil
+		if shout then
+			owner:EmitSound(shout, 100, 100)
+			self.shout_src, self.shout_snd = owner, shout
+		end
 		self.next_beep = CurTime()
 	end
 end
@@ -198,6 +216,7 @@ function SWEP:Explode()
 	if self.exploded then return end
 	self.exploded = true
 	self.AllowDrop = false
+	self.shout_src, self.shout_snd = nil, nil -- it went off: let the sound finish
 	local owner = self:GetOwner()
 	if not IsValid(owner) then self:Remove() return end
 

@@ -1,7 +1,7 @@
 -- RMH TTT - Grappling Hook (traitor and detective shops, 1 credit, one per round).
---   Hold MOUSE1: fire the hook and reel yourself in; at the anchor you hang there until you let go.
---   Hold MOUSE2: fire the hook and swing on a rope of fixed length.
---   Let go of the button to drop off.
+--   Click and hold MOUSE1: fire the hook and reel yourself in; at the anchor you hang there until you let go.
+--   Click and hold MOUSE2: fire the hook and swing on a rope of fixed length.
+--   Let go of the button to drop off. One shot per click (a miss doesn't keep firing while the button is held).
 --
 -- Inspired by Nesjob's "[TTT] Grapple Hook" (Workshop 837635377); written anew for RMH TTT (its source isn't
 -- published). What it does differently:
@@ -60,13 +60,13 @@ SWEP.WorldModel = Model("models/weapons/w_crossbow.mdl")
 
 SWEP.Primary.ClipSize = -1
 SWEP.Primary.DefaultClip = -1
-SWEP.Primary.Automatic = true
+SWEP.Primary.Automatic = false -- one shot per click; holding the button only keeps you on the rope
 SWEP.Primary.Ammo = "none"
 SWEP.Primary.Delay = 0.2
 
 SWEP.Secondary.ClipSize = -1
 SWEP.Secondary.DefaultClip = -1
-SWEP.Secondary.Automatic = true
+SWEP.Secondary.Automatic = false
 SWEP.Secondary.Ammo = "none"
 
 SWEP.Kind = WEAPON_EQUIP1
@@ -90,6 +90,9 @@ if CLIENT then
 end
 
 function SWEP:SetupDataTables()
+	-- weapon_tttbase's own vars first (ironsights): TTT's movement code, RMH Sprint and the base's Deploy call
+	-- GetIronsights() on the active weapon, which errors every tick without them
+	BaseClass.SetupDataTables(self)
 	self:NetworkVar("Bool", 0, "Hooked")
 	self:NetworkVar("Bool", 1, "OnEnt")      -- hooked onto an entity (the anchor moves with it)
 	self:NetworkVar("Int", 0, "Mode")
@@ -135,7 +138,8 @@ function SWEP:AimTrace()
 	})
 end
 
-function SWEP:Fire(mode)
+-- (not named Fire: that is the engine's Entity:Fire, the map input system)
+function SWEP:FireHook(mode)
 	if self:GetHooked() then return end
 	local owner = self:GetOwner()
 	if not IsValid(owner) then return end
@@ -175,8 +179,8 @@ function SWEP:Release(no_sound)
 	if not no_sound and IsFirstTimePredicted() then self:EmitSound(SND_RELEASE, 55, 130) end
 end
 
-function SWEP:PrimaryAttack() self:Fire(MODE_REEL) end
-function SWEP:SecondaryAttack() self:Fire(MODE_SWING) end
+function SWEP:PrimaryAttack() self:FireHook(MODE_REEL) end
+function SWEP:SecondaryAttack() self:FireHook(MODE_SWING) end
 function SWEP:Reload() end
 
 function SWEP:Think()

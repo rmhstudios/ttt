@@ -311,7 +311,8 @@ Randomat event weapons (`weapon_ttt_randomat*` knives, club, magnum, murder hand
 | `rmh_jihad_fuse` | 2 | ~2 (fixed) | Jihad Bomb countdown (s) |
 | `rmh_jihad_damage` / `rmh_jihad_radius` | 250 / 400 | 200 blast out to 632, plus 125 through walls out to 550 | Jihad Bomb blast at the centre / radius (walls block it) |
 | `rmh_jihad_char` | 1 | always | The Jihad bomber's body is charred and burns (it is no longer removed) |
-| `rmh_jihad_sound` | (empty) | a shout | Sound file played when the Jihad Bomb is armed |
+| `rmh_jihad_shout` | 1 | 1 | The original's arming sound during the countdown (0 = beeps only) |
+| `rmh_jihad_sound` | (empty) | its own sound | Sound file played instead when the Jihad Bomb is armed |
 | `rmh_grapple_range` / `rmh_grapple_speed` / `rmh_grapple_cooldown` | 1500 / 800 / 0.5 | new | Grappling Hook reach, reel speed and time between shots |
 | `rmh_katana_speed` | 1.3 | 1.75 | Genji's Katana |
 | `rmh_katana_dash_cooldown` | 6 | new | Genji's Katana right-click dash recharge (s) |
