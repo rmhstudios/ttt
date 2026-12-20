@@ -105,6 +105,15 @@ R.OwnContentGlobs = {
 	"materials/rmhttt/*",
 	"sound/rmhttt/*",
 	"resource/fonts/rmhttt_*",
+	-- simplified shop icons of RMH TTT's own items (the rest of that folder comes from its workshop item)
+	"materials/vgui/ttt/shop-icon-replacements/simplified buy menu icons/weapon_ttt_heimlich.png",
+	"materials/vgui/ttt/shop-icon-replacements/simplified buy menu icons/weapon_ttt_jihad_bomb.png",
+	"materials/vgui/ttt/shop-icon-replacements/simplified buy menu icons/weapon_ttt_grapplehook.png",
+	-- Jihad Bomb models (pr0d!gy) and explosion sound, from Zaratusa's addon; sent directly because that
+	-- workshop item may not be downloadable
+	"models/weapons/zaratusa/jihad_bomb/*",
+	"materials/models/weapons/v_models/pr0d.c4/*",
+	"sound/weapons/jihad_bomb/*",
 }
 
 function R.OwnContentFiles()

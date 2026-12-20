@@ -12,6 +12,8 @@
 --   * TTTScoreboardColorForPlayer (name colour) and TTTScoreboardRowColorForPlayer (row tint, ToT roles)
 --   * Town of Terror role chips for players whose role you legitimately know, and scrolling for 64+ players
 --   * footer buttons under the list: Help & Settings, Shop (when you can buy) and Show map vote (while a vote runs)
+--   * Damage log button (dead players and spectators during the round, everyone after it): swaps the player
+--     list for RMHTTT.DamageLog's view (cl_damagelog.lua); the choice is kept until you switch back
 
 if not CLIENT then return end
 if not (RMHTTT and RMHTTT.Theme and RMHTTT.Skin and RMHTTT.Controls) then return end
@@ -743,6 +745,11 @@ local function CanShop()
 	return ply:GetTraitor() or ply:GetDetective()
 end
 
+local function CanLog()
+	local DL = R.DamageLog
+	return DL and DL.CanRead and DL.CreateView and DL.CanRead(LocalPlayer()) or false
+end
+
 local function VoteRunning()
 	return MapVote and IsValid(MapVote.Panel) and (MapVote.EndTime or 0) > CurTime() or false
 end
@@ -789,9 +796,20 @@ function PANEL:Init()
 	self.btn_vote = FootButton("Show map vote", "icon16/map.png", "primary", function()
 		RunConsoleCommand("mapvote_show")
 	end)
-	self.can_shop, self.vote_on = CanShop(), VoteRunning()
+	-- damage log toggle: stays on the scoreboard (no HideBoard), it swaps what the board shows
+	self.btn_log = vgui.Create("RMHButton", self.footer)
+	self.btn_log:SetStyle("normal")
+	self.btn_log:SetFontSize(14, 700)
+	self.btn_log.DoClick = function()
+		surface.PlaySound("ui/buttonclick.wav")
+		R.DamageLog.ShowInScoreboard = not R.DamageLog.ShowInScoreboard
+		self:UpdateLogMode()
+	end
+	self.can_shop, self.vote_on, self.can_log = CanShop(), VoteRunning(), CanLog()
 	self.btn_shop:SetVisible(self.can_shop)
 	self.btn_vote:SetVisible(self.vote_on)
+	self.btn_log:SetVisible(self.can_log)
+	self:UpdateLogMode()
 
 	local canvas = self.ply_frame:GetCanvas()
 	local function Group(name, col, id)
@@ -834,6 +852,28 @@ function PANEL:Init()
 
 	self:UpdateScoreboard()
 	self:StartUpdateTimer()
+end
+
+-- show the damage log instead of the player list when it was picked and may be read right now
+function PANEL:LogShowing()
+	return self.can_log and R.DamageLog and R.DamageLog.ShowInScoreboard or false
+end
+
+function PANEL:UpdateLogMode()
+	local show = self:LogShowing()
+	if show and not IsValid(self.dmglog) then
+		self.dmglog = R.DamageLog.CreateView(self)
+	end
+	if IsValid(self.dmglog) then self.dmglog:SetVisible(show) end
+	self.ply_frame:SetVisible(not show)
+	self.headbar:SetVisible(not show)
+	if IsValid(self.btn_log) then
+		self.btn_log:SetText(show and "Players" or "Damage log")
+		self.btn_log:SetIcon(show and "icon16/group.png" or "icon16/table.png")
+		self.btn_log:SetStyle(show and "primary" or "normal")
+	end
+	self.log_mode = show
+	self:InvalidateLayout()
 end
 
 function PANEL:StartUpdateTimer()
@@ -888,13 +928,15 @@ function PANEL:Paint(w, h)
 end
 
 function PANEL:Think()
-	local shop, vote = CanShop(), VoteRunning()
-	if shop ~= self.can_shop or vote ~= self.vote_on then
-		self.can_shop, self.vote_on = shop, vote
+	local shop, vote, log = CanShop(), VoteRunning(), CanLog()
+	if shop ~= self.can_shop or vote ~= self.vote_on or log ~= self.can_log then
+		self.can_shop, self.vote_on, self.can_log = shop, vote, log
 		self.btn_shop:SetVisible(shop)
 		self.btn_vote:SetVisible(vote)
+		self.btn_log:SetVisible(log)
 		self:InvalidateLayout()
 	end
+	if self:LogShowing() ~= (self.log_mode or false) then self:UpdateLogMode() end
 
 	if (self.nexttext or 0) > RealTime() then return end
 	self.nexttext = RealTime() + 1
@@ -938,6 +980,9 @@ function PANEL:PerformLayout()
 	local top = S(HEADER_H) + S(COLHEAD_H) + S(8)
 	local foot = S(FOOT_H) + S(10)
 	local h = math.Clamp(top + gy + foot + pad, top + S(120) + foot, math.floor(sh * 0.92))
+	-- the damage log gets a fixed, roomy height (the player list sizes to its rows)
+	local log_on = self:LogShowing() and IsValid(self.dmglog)
+	if log_on then h = math.floor(sh * 0.8) end
 	self:SetSize(w, h)
 	self:SetPos(math.floor((sw - w) / 2), math.max(S(10), math.min(math.floor(sh * 0.05), math.floor((sh - h) / 4))))
 
@@ -945,17 +990,24 @@ function PANEL:PerformLayout()
 	self.headbar:SetSize(inner, S(COLHEAD_H))
 	self.ply_frame:SetPos(pad, top)
 	self.ply_frame:SetSize(inner, h - top - foot - pad)
+	if log_on then
+		local ltop = S(HEADER_H) + S(8)
+		self.dmglog:SetPos(pad, ltop)
+		self.dmglog:SetSize(inner, h - ltop - foot - pad)
+	end
 
 	-- footer under the player list: Help & Shop on the left, the map vote on the right
 	local fh = S(FOOT_H)
 	self.footer:SetPos(pad, h - pad - fh)
 	self.footer:SetSize(inner, fh)
 	local bx = 0
-	for _, b in ipairs({self.btn_help, self.can_shop and self.btn_shop or nil}) do
-		local bw = b:GetLabelWidth() + S(28)
-		b:SetSize(bw, fh)
-		b:SetPos(bx, 0)
-		bx = bx + bw + S(8)
+	for _, b in ipairs({self.btn_help, self.can_shop and self.btn_shop or false, self.can_log and self.btn_log or false}) do
+		if b then
+			local bw = b:GetLabelWidth() + S(28)
+			b:SetSize(bw, fh)
+			b:SetPos(bx, 0)
+			bx = bx + bw + S(8)
+		end
 	end
 	if self.vote_on then
 		local bw = self.btn_vote:GetLabelWidth() + S(28)

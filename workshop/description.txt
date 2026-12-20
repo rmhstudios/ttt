@@ -11,6 +11,10 @@ One addon that bundles our TTT server's mods: Town of Terror roles, about 55 tra
 [*][b]Weapon fixes:[/b] the RPG comes with ammo, Spartan Kick has limited uses, stock limits work, and Randomat events no longer break bought weapons.
 [*][b]Balance[/b] closer to modern TTT servers, adjustable by server owners.
 [*][b]RMH Sprint[/b] replaces TTT Sprint.
+[*][b]Damage log[/b] in the scoreboard and the round report: for dead players and spectators during the round (roles hidden) and for everyone after it.
+[*][b]Role cards:[/b] the first time you get a role, a card explains it. Once per role, ever.
+[*][b]Pings[/b] on middle mouse: mark a spot, player, body or item. Twice for danger; traitors can ping only their team.
+[*][b]New items:[/b] Jihad Bomb (traitor) and Grappling Hook (traitor and detective). [b]New Randomat events:[/b] Sheriff Roulette and Katana Only.
 [/list]
 
 Maps and gun packs are not included, except TTT M9K Weapons (bundled, with player-model arms).
@@ -19,7 +23,7 @@ Maps and gun packs are not included, except TTT M9K Weapons (bundled, with playe
 Add this item to your server's collection and remove the originals it replaces. Server owners can find details in the README that comes with the pack.
 
 [h2]Credits[/h2]
-RMH TTT is built from these 101 Workshop addons. Thank you to all of their authors. Workshop ids are in brackets; you can also open each page from [b]!rmh > Credits[/b] in game.
+RMH TTT is built from these 102 Workshop addons (the last one listed only inspired the Grappling Hook; none of its files are used). Thank you to all of their authors. Workshop ids are in brackets; you can also open each page from [b]!rmh > Credits[/b] in game.
 [list]
 [*][Gamemode: TTT] Detective Portal Gun - RustyPrime (409155327)
 [*][Gamemode: TTT] Traitor Harpoon - RustyPrime (456189236)
@@ -122,6 +126,8 @@ RMH TTT is built from these 101 Workshop addons. Thank you to all of their autho
 [*]M9K Heavy Weapons - Bob (INCONCEIVABLE!) (128091208)
 [*]M9K Small Arms pack - Bob (INCONCEIVABLE!) (128093075)
 [*]Support C_hands for M9K - Риджи (3451239016)
+[*][TTT/2] Jihad Bomb (Charred Corpse) - Zaratusa, models by pr0d!gy (254177214)
+[*][TTT] Grapple Hook by Nesjob - Nesjob (837635377), the idea behind RMH's Grappling Hook
 [/list]
 Garry's Mod and Trouble in Terrorist Town by Facepunch / Bad King Urgrain. The RMH role code, role icons and RMH Sprint are original work.
 

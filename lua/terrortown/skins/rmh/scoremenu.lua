@@ -5,6 +5,7 @@
 --     so all clients see the same picks
 --   * events: CLSCORE:TextForEvent / IconForEvent / TimeForEvent (ToT's cl_tot_scoring_override hooks those)
 --   * scores: ToT team scoring (GetTeamScoring + ScoreTeamBonus per team), vanilla KillsToPoints fallback
+--   * damage log tab: RMHTTT.DamageLog's view (cl_damagelog.lua)
 --   * every Town of Terror role: own-team roles come from the score's team, traitor/detective from the
 --     round data, and the exact role when your client legitimately knows it (yourself, found bodies,
 --     publicly known roles)
@@ -796,6 +797,16 @@ local function ShowReport(self)
 		BuildScoreTable(holder, rows, tot)
 		return holder
 	end)
+	-- RMH: damage log of the round (cl_damagelog.lua); the server sends it to everyone when the round ends
+	if R.DamageLog and R.DamageLog.CreateView and R.DamageLog.cv_enabled:GetBool() then
+		SafeTab("Damage log", "icon16/table.png", "Every hit and kill of this round, with roles", function()
+			local holder = vgui.Create("Panel", sheet)
+			holder:DockPadding(S(10), S(10), S(10), S(10))
+			local view = R.DamageLog.CreateView(holder)
+			view:Dock(FILL)
+			return holder
+		end)
+	end
 
 	frame:MakePopup()
 	-- MakePopup grabs the keyboard; like vanilla we only want the mouse so movement keys keep working
