@@ -4,14 +4,19 @@ if not SERVER then return end
 
 local SAVE_DIR = "totmapconfig"
 
--- RMH: the bundled M9K guns that spawn on the floor (the traitor-shop ones are equipment, so they're left out).
--- Read when the first group is loaded, after sh_m9k.lua has moved the shop guns out of the floor pool.
+-- RMH: the bundled M9K guns that spawn on the floor (not the traitor-shop ones). Asks sh_m9k.lua, so it is right
+-- even when this runs before sh_m9k.lua has moved the shop guns out of the floor pool.
 local function M9KFloorClasses()
+	local isFloor = RMHTTT and RMHTTT.M9KIsFloorGun
 	local out = {}
 	for _, w in ipairs(weapons.GetList()) do
 		local cls = WEPS.GetClass(w)
-		if cls and string.StartWith(cls, "m9k_") and w.AutoSpawnable and not WEPS.IsEquipment(w) then
-			table.insert(out, cls)
+		if cls and string.StartWith(cls, "m9k_") then
+			if isFloor then
+				if isFloor(cls) then table.insert(out, cls) end
+			elseif w.AutoSpawnable and not WEPS.IsEquipment(w) then
+				table.insert(out, cls)
+			end
 		end
 	end
 	table.sort(out)
@@ -22,45 +27,70 @@ end
 -- bundled never spawn an M9K gun. Once per group, the M9K floor guns are added to its pool and the group is
 -- marked m9k_pool, then written back, so the Map Config menu shows them and an admin can still remove some.
 -- New groups made in the menu already start with every floor gun and get the mark there (cl_tot_mapconfig.lua).
-local function AddM9KToGroup(group, path, m9k)
-	if group.m9k_pool then return end
+-- Returns the JSON to write back, or nil if the group was already done.
+local function AddM9KToGroup(group, name, m9k)
+	if group.m9k_pool then return nil end
 	group.m9k_pool = true
 
 	-- an empty or missing list already means "every spawnable weapon" (tot_random_weapon.lua), M9K included
 	local added = 0
 	if istable(group.weapons) and #group.weapons > 0 then
+		local have = {}
+		for _, cls in ipairs(group.weapons) do have[cls] = true end
 		for _, cls in ipairs(m9k) do
-			if not table.HasValue(group.weapons, cls) then
+			if not have[cls] then
 				table.insert(group.weapons, cls)
 				added = added + 1
 			end
 		end
 	end
 
-	file.Write(path, util.TableToJSON(group))
 	if added > 0 then
-		print(string.format("[ToT] map config group '%s': added %d M9K guns to its Random Weapons pool", string.StripExtension(string.GetFileFromFilename(path)), added))
+		print(string.format("[ToT] map config group '%s': added %d M9K guns to its Random Weapons pool", name, added))
 	end
+	return util.TableToJSON(group)
 end
 
 -- finds the saved group whose maps list contains the current map - only runs once per map
+-- RMH (performance): this runs in the round-prep tick, where every saved group used to be JSON-decoded until one
+-- claimed the map. Now a group is only decoded if its text names this map or it still needs the M9K pass (once
+-- ever), the M9K list is only built if some group needs it, and the write-backs happen on the next tick.
 local function FindClaimingGroup()
 	local mapname = game.GetMap()
-	local m9k = M9KFloorClasses()
+	local mapneedle = '"' .. mapname .. '"'
+	local m9k
+	local writes = {}
 	local claiming
 
 	for _, fname in ipairs(file.Find(SAVE_DIR .. "/*.json", "DATA") or {}) do
 		local path = SAVE_DIR .. "/" .. fname
 		local json = file.Read(path, "DATA")
-		local group = json and util.JSONToTable(json)
+		local migrated = json and string.find(json, '"m9k_pool"%s*:%s*true') ~= nil
+		local mentionsMap = json and string.find(json, mapneedle, 1, true) ~= nil
 
-		if istable(group) then
-			if #m9k > 0 then AddM9KToGroup(group, path, m9k) end
+		if json and (mentionsMap or not migrated) then
+			local group = util.JSONToTable(json)
 
-			if not claiming and group.maps and table.HasValue(group.maps, mapname) then
-				claiming = group
+			if istable(group) then
+				if not migrated then
+					m9k = m9k or M9KFloorClasses()
+					if #m9k > 0 then
+						local out = AddM9KToGroup(group, string.StripExtension(fname), m9k)
+						if out then writes[path] = out end
+					end
+				end
+
+				if not claiming and mentionsMap and istable(group.maps) and table.HasValue(group.maps, mapname) then
+					claiming = group
+				end
 			end
 		end
+	end
+
+	if next(writes) then
+		timer.Simple(0, function()
+			for path, out in pairs(writes) do file.Write(path, out) end
+		end)
 	end
 
 	return claiming
