@@ -37,7 +37,7 @@ end
 
 -- never pickable: look like a body or the dead (charple is the Jihad bomber's corpse; zombies pass for the
 -- Infected), or like the detective's uniform.
-local NEVER = {charple = true, corpse = true, skeleton = true, zombie = true, zombiefast = true, zombine = true,
+local NEVER = {charple = true, corpse = true, zombie = true, zombiefast = true, zombine = true,
 	police = true, policefem = true, cop = true}
 
 local function Norm(path) return string.lower(string.gsub(tostring(path or ""), "\\", "/")) end
