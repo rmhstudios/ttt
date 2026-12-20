@@ -167,6 +167,14 @@ local ICONS = {
 	m9k_model500 = "vgui/ttt/ragingbull.png",
 }
 
+-- Whether an M9K gun spawns on the floor, whether or not Apply() has run yet: the ToT map config's one-time
+-- "add the M9K guns to Random Weapons" pass (sv_tot_random_weapons.lua) can run before it.
+function R.M9KIsFloorGun(cls)
+	if cv_shop:GetBool() and SHOP[cls] then return false end
+	local w = weapons.GetStored(cls)
+	return w ~= nil and w.AutoSpawnable == true and not WEPS.IsEquipment(w)
+end
+
 local function Apply()
 	local arms, shop = 0, 0
 	for cls, mdl in pairs(ARMS) do

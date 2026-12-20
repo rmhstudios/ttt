@@ -1263,7 +1263,9 @@ GroupScroll:SetPos( 5, 25 )
 GroupScroll:SetSize( gpw - 10, gph - 30 )
 
 local function AddGroupButton( groupname, loaded_data )
-	local entry = { name = groupname, data = loaded_data or { maps = {}, random_weapons = false, random_ammo = false, weapons = table.Copy( WeaponPoolClasses ), ammo = table.Copy( AmmoPoolClasses ), shop_weapons = table.Copy( ShopWeaponPoolClasses ), map_weapon_slots = {}, map_ammo_slots = {}, hud_skin = "default" } }
+	local entry = { name = groupname, data = loaded_data or { maps = {}, random_weapons = false, random_ammo = false, weapons = table.Copy( WeaponPoolClasses ), ammo = table.Copy( AmmoPoolClasses ), shop_weapons = table.Copy( ShopWeaponPoolClasses ), map_weapon_slots = {}, map_ammo_slots = {}, hud_skin = "default", m9k_pool = true } }
+	-- RMH: m9k_pool = true: a new group already starts with every floor gun, M9K included, so the server's one-time
+	-- "add the M9K guns" pass (sv_tot_random_weapons.lua) must not re-add M9K guns an admin removes from it
 	entry.data.shop_weapons = entry.data.shop_weapons or table.Copy( ShopWeaponPoolClasses )
 
 	for _, mapname in ipairs( entry.data.maps ) do
