@@ -182,6 +182,10 @@ local function RoundStartPopup()
 		if IsValid(dframe) then dframe:Remove() end
 	end)
 
+	-- RMH: RMH TTT's role cards (lua/rmhttt/cl_rolecards.lua) explain each role once, without grabbing the mouse;
+	-- this per-round tutorial window only opens when they are turned off (rmh_rolecards 0)
+	local RC = RMHTTT and RMHTTT.RoleCards
+	if RC and RC.HandlesTutorial and RC.HandlesTutorial() then return end
 	timer.Simple(0.5, function()
 		if IsValid(LocalPlayer()) then TutorialPopup(role) end
 	end)
@@ -189,7 +193,14 @@ end
 
 concommand.Add("ttt_role_popup", function()
 	local ply = LocalPlayer()
-	if IsValid(ply) then TutorialPopup(ply:GetRole()) end
+	if not IsValid(ply) then return end
+	-- RMH: show the role card of your current role instead
+	local RC = RMHTTT and RMHTTT.RoleCards
+	if RC and RC.ShowCurrent and RC.HandlesTutorial and RC.HandlesTutorial() then
+		RC.ShowCurrent()
+		return
+	end
+	TutorialPopup(ply:GetRole())
 end)
 
 -- re-registered on Initialize so we win the "last registered" race against vanilla's own cl_popups.lua (which treats unknown roles as Traitor)

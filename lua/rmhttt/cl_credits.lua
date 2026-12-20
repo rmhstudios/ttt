@@ -108,6 +108,10 @@ R.Credits = {
 	{id = "128091208", title = "M9K Heavy Weapons", author = "Bob (INCONCEIVABLE!)", sid = "76561197975940404"},
 	{id = "128093075", title = "M9K Small Arms pack", author = "Bob (INCONCEIVABLE!)", sid = "76561197975940404"},
 	{id = "3451239016", title = "Support C_hands for M9K", author = "Риджи", sid = "76561198171547413"},
+	-- the Jihad Bomb's models (by pr0d!gy) and explosion sound; the Lua is RMH's own
+	{id = "254177214", title = "[TTT/2] Jihad Bomb (Charred Corpse)", author = "Zaratusa", sid = "76561198032479768"},
+	-- the idea behind the Grappling Hook (rewritten from scratch, no files used)
+	{id = "837635377", title = "[TTT] Grapple Hook by Nesjob", author = "Nesjob", sid = ""},
 }
 
 local WS = "https://steamcommunity.com/sharedfiles/filedetails/?id="

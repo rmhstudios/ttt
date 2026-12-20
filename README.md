@@ -354,7 +354,7 @@ RMH TTT contains these. Players still download their models and sounds automatic
 
 ## For players
 
-- **F1** opens the RMH menu: one window, in the same style as the shop and round report, with a side menu (press F1 again to close it; it reopens at the page you had open). It holds TTT's tutorial and client settings, every RMH page (Interface, Shop, Sound, Sprint, Credits, and Admin and Skins for admins) and the tabs other addons add (Randomat...) under "Addons". Settings that addons put in the sandbox spawn menu, which TTT doesn't have (Viewmodel Stains, Hit Numbers...), get their own page there too; ones meant for the server owner only show on a listen server. Garry's Mod's own Sandbox panels (cleanup, undo, physgun and sandbox settings) are left out: they need the sandbox spawn menu. Plain Derma tabs from other addons are restyled to match. Each addon's tab is added on its own, so one broken addon only loses its own tab and prints the error to the console; the window still opens.
+- **F1** opens the RMH menu: one window, in the same style as the shop and round report, with a side menu (press F1 again to close it; it reopens at the page you had open). It holds TTT's tutorial and client settings, every RMH page (Interface, Roles, Shop, Pings, Sound, Sprint, Credits, and Admin and Skins for admins) and the tabs other addons add (Randomat...) under "Addons". Settings that addons put in the sandbox spawn menu, which TTT doesn't have (Viewmodel Stains, Hit Numbers...), get their own page there too; ones meant for the server owner only show on a listen server. Garry's Mod's own Sandbox panels (cleanup, undo, physgun and sandbox settings) are left out: they need the sandbox spawn menu. Plain Derma tabs from other addons are restyled to match. Each addon's tab is added on its own, so one broken addon only loses its own tab and prints the error to the console; the window still opens.
 - **`!rmh`** in chat (or `rmh_menu [page]` in console) opens the same window at the Interface page; **`!sprint`** opens it at the Sprint page.
 - A few seconds after you join, the menu fonts and every shop icon are loaded in the background (about 2 ms per frame), so the shop and other menus open without a hitch the first time. `rmh_ui_prewarm 0` turns this off.
   - **Interface** page: theme preset (frosted glass, midnight, slate, crimson, forest, paper), accent colour (follows your role colour by default), scale, opacity, corner radius, blur and font.
@@ -369,6 +369,12 @@ RMH TTT contains these. Players still download their models and sounds automatic
   - Each item shows its price and whether you own it, can't afford it, have no free slot, or it's out of stock.
 - **Bought weapons no longer pull themselves out.** If you want the old behaviour, set `rmh_cl_buy_autoswitch 1`. `-1` (the default) follows the server.
 - **Veteran:** `bind <key> rmh_veteran_alert` triggers an alert without switching weapons.
+- **Damage log** (Tab, **Damage log** button under the player list; and the **Damage log** tab of the round report). Every hit and kill of the round: time, attacker, victim, damage (hits less than 1.5 s apart are merged into one line, "47 x3"), weapon or cause. Kills are red; damage between two players of the same team is yellow and marked TEAM. Filters: All, Kills, Me, and click a name to see only that player. Fall damage after a crowbar or magneto-stick push, and damage from a thrown prop, count for the player who caused it.
+  - Who can read it: dead players and spectators during the round, with roles hidden except their own and identified bodies' (`rmh_dmglog_dead`); everyone once the round ends, with all roles. During the preparation phase the last round's log stays readable. Living players can't open it during a round.
+  - Admins (and the server console) can print the full log with roles at any time: `rmh_dmglog_print`.
+- **Role cards.** The first time you get a role, a card on the left of the screen explains it: whose side you are on, what you can do (with your own key bindings) and how you win. Each card shows **once per role, ever**: what you've seen is saved on the server (`sv.db`, table `rmh_rolecards`, by SteamID64) and on your PC (`data/rmhttt/rolecards_seen.json`), so a server restart, a new PC or another server doesn't show it again. Read every card on the F1 menu's **Roles** page, or your current one with `ttt_role_popup`. The cards replace Town of Terror's per-round tutorial window ("Don't remind me again"); the short round-start text at the bottom of the screen is unchanged.
+- **Pings.** Press **middle mouse** (change it on the F1 menu's **Pings** page, or `bind <key> rmh_ping`) to mark what you look at: a spot, a player, a body (with the name once identified) or an item. Press twice quickly for a red **danger** ping. Traitors hold **Walk** (ALT) while pinging to ping only their team. Pings last 7 s, show the pinger's name and the distance, and stick to the screen edge with an arrow when off screen.
+  - What a ping can't give away: the server works out what you pointed at from your own view; a pinged player is marked where they stood (the marker doesn't follow them through walls); disguised players show as "Someone"; cloaked or prop-disguised players are pinged as a spot. Dead players' and spectators' pings are only shown to other dead players and spectators.
 - **Fortnite building tool:** while it's in your hands, Z, X, C and V pick wall, floor, stairs and roof, and those keys do nothing else (no shop, no voice) while you hold it. Right click changes the material, R rotates. F1 to F4 no longer switch to the tool, so F1 always opens the RMH menu.
 - **Sound.** Every sound follows the game's Volume slider. Music and jingles (weapon songs, the Randomat jingle, Randomat event music) also follow the game's Music volume slider (`snd_musicvolume`). Client settings (Sound page):
 
@@ -440,6 +446,15 @@ With 8 players that works out to about 3–4 special roles per round, and plain 
 | `rmh_heimlich_time` | 10 | Seconds a Heimlich Maneuver lasts before the victim explodes (was 20) |
 | `rmh_heimlich_blast_damage` / `rmh_heimlich_blast_radius` | 50 / 200 | Damage the explosion does to others nearby (falls off to 0 at the radius, not through walls; the attacker is spared) |
 | `rmh_katana_speed` | 1.3 | Move speed with Genji's katana (was 1.75) |
+| `rmh_jihad_fuse` | 2 | Seconds between arming the Jihad Bomb and the blast |
+| `rmh_jihad_damage` / `rmh_jihad_radius` | 250 / 400 | Jihad Bomb damage at the centre / radius (falls off to 0, walls block it) |
+| `rmh_jihad_char` | 1 | The Jihad bomber's body is charred and burns for 7.5 s (it stays searchable) |
+| `rmh_jihad_sound` | (empty) | A sound file to play when the Jihad Bomb is armed (empty = only the beeps) |
+| `rmh_grapple_range` / `rmh_grapple_speed` / `rmh_grapple_cooldown` | 1500 / 800 / 0.5 | Grappling Hook reach, reel speed (units/s) and seconds between shots |
+| `rmh_dmglog` | 1 | Record the damage log (0 = off) |
+| `rmh_dmglog_dead` | 1 | Damage log during the round: 0 = only after it ends, 1 = dead players and spectators (roles hidden), 2 = dead players and spectators (roles shown) |
+| `rmh_rolecards` | 1 | Show each player a role card the first time they get a role (0 = off, Town of Terror's tutorial window comes back) |
+| `rmh_ping` / `rmh_ping_duration` | 1 / 7 | Pings on / seconds a ping stays on screen |
 | `rmh_katana_dash_cooldown` | 6 | Seconds for the katana's right-click dash to recharge (a bar under the crosshair shows it) |
 | `rmh_katana_dash_distance` | 380 | How far the dash goes; 0 turns the dash off |
 | `rmh_katana_dash_damage` | 25 | Damage the dash does to each player it passes through |
@@ -601,6 +616,8 @@ are one per round. **[BALANCE.md](BALANCE.md)** lists every weapon with its numb
 | Minifier | keeps 75 % health (was 50 %); the camera now shrinks with you (eye height halved, standing and crouched) | A downgrade: the smaller hitbox didn't make up for the lost health, and you still saw from full height |
 | Prop Disguiser | 20 s disguise, 20 s cooldown (was 10 / 30) | Too short to hide |
 | Mimic Spawner | 12–30 mimics (was 1–60) | A lottery between a wasted credit and a map-wide swarm |
+| Jihad Bomb (new, traitor) | 1 credit, one per round, role slot (9); 2 s beeping countdown, 250 damage falling off to 0 at 400 units, walls block it | Based on Zaratusa's Jihad Bomb, whose extra 125 damage reached through walls to everyone within 550 units. Killing the bomber during the countdown stops it |
+| Grappling Hook (new, traitor and detective) | 1 credit, one per round, slot 7 | Based on Nesjob's Grapple Hook, which sat in the primary-weapon slot. Predicted movement (no stutter), the rope snaps when blocked, no fall damage while on it |
 
 Balanced damage, fire-rate, clip and spread values were undone when the first round started, because TTT Weapon Stats Changer wrote its own defaults back. It now applies only the `<class>_damage` and similar convars you actually change.
 
@@ -678,6 +695,8 @@ Randomat 2.0 was written for Custom Roles. RMH TTT adds a compatibility layer, s
   - Olympic Sprint and Run For Your Life use RMH Sprint.
   - Grave and Romero use the Infected.
 - **New event, "Heimlich for Everyone"** (`heimlich`): every living player gets a one-use Heimlich Maneuver, whatever their role. Players respawned during the event get one too; players whose slot 8 is already taken are told they didn't get one.
+- **New event, "Sheriff Roulette"** (`sheriffroulette`): every living player gets the Sheriff's one-bullet revolver. Innocent-team players play by the Sheriff's rules (kill a traitor or killer and the bullet comes back, kill an innocent and you die; `ttt_sheriff_reward` / `_misfire` / `_neutral_misfire` apply). Traitors, killers and neutrals get one free kill with no refills. Real Sheriffs keep their own revolver. One revolver per player per event.
+- **New event, "Katana Only"** (`katanaonly`): every gun and grenade is taken away and everyone gets Genji's Katana. Role tools, the magneto-stick and hands stay, floor guns can't be picked up and only passive items can be bought. When it ends, the handed-out katanas are taken back (players who had bought one keep it) and everyone gets the crowbar back.
 - **Security fixes:** several event menus could be abused by any player sending network messages:
   - "Choose" let anyone start any event.
   - "Democracy" let anyone kill anyone.
@@ -693,7 +712,7 @@ Randomat 2.0 was written for Custom Roles. RMH TTT adds a compatibility layer, s
 
 ## Credits
 
-RMH TTT is built from 101 Workshop addons by 57 authors. The original code, models, materials and sounds belong to them; RMH TTT adds the fixes, balance changes, 14 new roles and the new interface.
+RMH TTT is built from 102 Workshop addons by 57 authors (plus Nesjob's Grapple Hook, which inspired the Grappling Hook; none of its files are used). The original code, models, materials and sounds belong to them; RMH TTT adds the fixes, balance changes, 14 new roles and the new interface.
 - In game: `!rmh` → **Credits** lists every addon and author, with buttons that open the Workshop page and the author's profile.
 - On the Workshop: `rmh_ttt_workshop_description.txt` lists them all.
 - Keep the item **Unlisted**. If an author asks you to take their work out, tell me and I'll remove it from the pack.
@@ -721,5 +740,6 @@ The UI also passed offline mock tests. Things that need a real player to check:
 - Footprint direction, Impostor fog on different maps, and knife and tablet prediction.
 - The Heimlich Maneuver's pose, hip thrust and camera on different player models. Its server logic (grab, damage through the ragdolls, the explosion, early endings) was run against a mock of the game's API, not in the engine.
 - The M9K guns' first-person arms and iron sights. On the server every one of the 86 guns loads its arms model, sounds and icon, fires and reloads without errors.
+- **Not run in the engine at all yet:** the damage log, role cards, pings, the Sheriff Roulette and Katana Only events, the Jihad Bomb and the Grappling Hook. They passed a Lua 5.1 syntax check and luacheck, and the damage log's server side (recording, merging hits, push credit, hidden roles, who may read it) was run against a mock of the game's API. Worth checking first on a test server: the grapple's feel (reel speed, swinging, the rope and hook drawing), the Jihad Bomb's view model and blast, the ping markers, the role card layout at different resolutions, and the damage log in the scoreboard.
 
 If something looks wrong, the old interface is one command away: `tot_setskin default` (or `!rmh` → Skins).
