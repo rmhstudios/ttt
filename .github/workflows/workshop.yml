@@ -5,6 +5,7 @@
 #   Variables tab:  WORKSHOP_ID                  id of the Workshop item (create it once with gmpublish)
 #                   WORKSHOP_SYNC_DESCRIPTION    optional, "true" = replace the Workshop description
 #                                                with workshop/description.txt on every update
+#                                                (Steam refuses a description over 8000 bytes)
 #   Secrets tab:    STEAM_USERNAME, STEAM_PASSWORD
 #                   plus ONE of these only if the account has Steam Guard:
 #                   STEAM_SHARED_SECRET          mobile authenticator shared_secret (base64, base32 or
@@ -33,6 +34,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read   # to find the last successful publish, for the change note
 
 jobs:
   publish:
@@ -62,7 +64,7 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.cfg.outputs.configured == 'true'
         with:
-          fetch-depth: 1
+          fetch-depth: 0   # the change note lists everything merged since the last publish
 
       - name: Build rmh_ttt.gma
         if: steps.cfg.outputs.configured == 'true'
@@ -88,12 +90,25 @@ jobs:
           PREVIEW: workshop/icon.jpg
           DESCRIPTION_FILE: ${{ vars.WORKSHOP_SYNC_DESCRIPTION == 'true' && 'workshop/description.txt' || '' }}
           NOTE_INPUT: ${{ github.event.inputs.changenote }}
-          NOTE_COMMIT: ${{ github.event.head_commit.message }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          note="${NOTE_INPUT:-$NOTE_COMMIT}"
-          export CHANGENOTE="${note:-Update}
-
-          Commit ${GITHUB_SHA::7} (${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA})"
+          if [ -n "$DESCRIPTION_FILE" ]; then
+            size=$(wc -c < "$DESCRIPTION_FILE")
+            if [ "$size" -gt 8000 ]; then
+              echo "::error file=$DESCRIPTION_FILE::$size bytes; Steam allows 8000 and refuses the update (Invalid Parameter)"
+              exit 1
+            fi
+          fi
+          # change note: "Version <date> (<commit>)" and every pull request merged since the last successful
+          # publish (Steam lists it on the item's Change Notes tab)
+          since=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/workshop.yml/runs?status=success&branch=main&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // ""' 2>/dev/null || true)
+          echo "last published commit: ${since:-none found}"
+          export CHANGENOTE="$(python3 tools/changenote.py --since "$since" --head "$GITHUB_SHA" --note "$NOTE_INPUT" \
+            --repo-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY")"
+          echo "$CHANGENOTE"
+          echo "### Change note" >> "$GITHUB_STEP_SUMMARY"
+          printf '```\n%s\n```\n' "$CHANGENOTE" >> "$GITHUB_STEP_SUMMARY"
           python3 tools/workshop.py vdf build/rmh_ttt.gma build/workshop.vdf
 
       - name: Upload to the Workshop
