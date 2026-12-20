@@ -3,19 +3,6 @@ One addon that bundles our TTT server's mods: Town of Terror roles, about 55 tra
 
 [b]This is an unlisted pack for our own servers.[/b] Every merged addon is credited below. The original code, models, materials and sounds belong to their authors.
 
-[h2]What's new[/h2]
-[list]
-[*][b]14 new roles[/b] inspired by Town of Salem, Among Us and the TTT2 / Custom Roles community: Hypnotist, Impostor, Vampire, Janitor, Medic, Sheriff, Veteran, Mercenary, Tracker, Glitch, Executioner, Swapper, Amnesiac and Arsonist.
-[*][b]New interface[/b] for the HUD, shop, scoreboard, round report, map vote and death panel. Themes, accent colour, scale, opacity and fonts can all be changed: type [b]!rmh[/b] in chat.
-[*][b]Shop fixes:[/b] every item is listed, the window can be resized and searched, and bought weapons no longer pull themselves out.
-[*][b]Weapon fixes:[/b] the RPG comes with ammo, Spartan Kick has limited uses, stock limits work, and Randomat events no longer break bought weapons.
-[*][b]Balance[/b] closer to modern TTT servers, adjustable by server owners.
-[*][b]RMH Sprint[/b] replaces TTT Sprint.
-[*][b]Damage log[/b] in the scoreboard and round report (dead players see it during the round, roles hidden).
-[*][b]Role cards[/b] explain each role the first time you get it. [b]Pings[/b] on middle mouse.
-[*][b]New:[/b] Jihad Bomb, Grappling Hook, and the Randomat events Sheriff Roulette and Katana Only.
-[/list]
-
 Maps and gun packs are not included, except TTT M9K Weapons (bundled, with player-model arms).
 
 [h2]Server owners[/h2]

@@ -56,7 +56,7 @@ The workflow refuses to run while `WORKSHOP_ID` is set, so it can't create a dup
 
 ## Automatic builds, releases and Workshop updates (GitHub Actions)
 
-Two workflows run on every push to `main`. Pushes that only change `.md` files are skipped. Both can also be run by hand from the **Actions** tab (**Run workflow**). The commit message becomes the release notes and the Workshop change note.
+Two workflows run on every push to `main`. Pushes that only change `.md` files are skipped. Both can also be run by hand from the **Actions** tab (**Run workflow**). The commit message becomes the release notes. The Workshop change note is written by `tools/changenote.py`: "Version <date> (<commit>)" and the title of every pull request merged since the last successful publish, linked. Steam shows it on the item's **Change Notes** tab. A manual run's change note text goes above that list.
 
 | Workflow | What it does | Setup |
 |---|---|---|
