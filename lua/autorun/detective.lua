@@ -44,6 +44,8 @@ end
 -- RMH: server only (the shared autorun also ran SetModel client-side on every player, fighting the networked model)
 hook.Add("TTTBeginRound", "BeginRoundDetectiveSkin", function()
     if not SERVER then return end
+    -- RMH: the player model picker (lua/rmhttt/sv_playermodels.lua) dresses detectives, with rmh_pm_detective
+    if RMHTTT and RMHTTT.PlayerModels and RMHTTT.PlayerModels.Apply then return end
     for k,v in player.Iterator() do
         if v:IsActiveDetective() then
             v:SetModel("models/player/elispolice/police.mdl")
