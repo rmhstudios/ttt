@@ -225,25 +225,25 @@ function RC.Layout(key, w, draw_it, x, y, opts)
 	local lh_body = R.Controls.LineHeight(f_body)
 	local text, dim = T.Col("text"), T.Col("dim")
 
-	-- top line: label on the left, team pill on the right
-	local label = opts.label or "NEW ROLE"
+	-- an optional status line, then the role's name with the team pill on the right
+	if opts.label then
+		if draw_it then draw.SimpleText(opts.label, f_small, cx, cy + S(8), dim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER) end
+		cy = cy + S(20)
+	end
+	local lh_name = R.Controls.LineHeight(f_name)
 	local team = TEAM_INFO[card.team] or TEAM_INFO.neutral
 	local tname, tcolf = team[1], team[2]
 	local tcol = tcolf and tcolf() or rcol
 	if draw_it then
-		draw.SimpleText(label, f_small, cx, cy + S(8), dim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		surface.SetFont(f_small)
 		local tw = surface.GetTextSize(tname) + S(16)
-		R.Skin.Box(x + w - pad - tw, cy, tw, S(18), ColorAlpha(tcol, 60), S(9))
-		draw.SimpleText(tname, f_small, x + w - pad - tw / 2, cy + S(9), text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-	end
-	cy = cy + S(24)
-
-	if draw_it then
+		local ty = cy + math.floor((lh_name - S(18)) / 2)
+		R.Skin.Box(x + w - pad - tw, ty, tw, S(18), ColorAlpha(tcol, 60), S(9))
+		draw.SimpleText(tname, f_small, x + w - pad - tw / 2, ty + S(9), text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 		local name = role and R.RoleName(role) or key
 		draw.SimpleText(name, f_name, cx, cy, rcol, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
 	end
-	cy = cy + R.Controls.LineHeight(f_name) + S(4)
+	cy = cy + lh_name + S(4)
 
 	for _, l in ipairs(Lines(card.summary or "", f_body, inner)) do
 		if draw_it then draw.SimpleText(l, f_body, cx, cy, text, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP) end
@@ -252,8 +252,6 @@ function RC.Layout(key, w, draw_it, x, y, opts)
 
 	if card.keys and #card.keys > 0 then
 		cy = cy + S(10)
-		if draw_it then draw.SimpleText("WHAT YOU CAN DO", f_small, cx, cy, dim, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP) end
-		cy = cy + S(18)
 		for _, k in ipairs(card.keys) do
 			local kname = FillKeys(k[1])
 			surface.SetFont(f_key)
@@ -374,9 +372,11 @@ end
 
 local CARD = {}
 function CARD:SetRole(info) self.info = info self:InvalidateLayout() end
+-- the line above the name, only when there is something to say: the role is off on this server
+function CARD:Label() return self.info.off and self.info.key ~= mine and "OFF ON THIS SERVER" or nil end
 function CARD:PerformLayout(w)
 	if w <= 1 or not self.info then return end
-	R.Controls.FitTall(self, RC.Layout(self.info.key, w, false, 0, 0, {}))
+	R.Controls.FitTall(self, RC.Layout(self.info.key, w, false, 0, 0, {label = self:Label()}))
 end
 function CARD:Paint(w, h)
 	local info = self.info
@@ -387,8 +387,7 @@ function CARD:Paint(w, h)
 	if info.off and not yours then surface.SetAlphaMultiplier(0.6) end
 	R.Skin.Box(0, 0, w, h, T.Col("panel"), T.Radius())
 	if yours then R.Skin.Box(0, 0, w, h, ColorAlpha(rcol, 26), T.Radius()) end
-	local label = yours and "YOUR ROLE" or info.off and "OFF ON THIS SERVER" or "ROLE"
-	RC.Layout(info.key, w, true, 0, 0, {label = label})
+	RC.Layout(info.key, w, true, 0, 0, {label = self:Label()})
 	surface.SetAlphaMultiplier(1)
 	if yours then R.Skin.ROutline(0, 0, w, h, rcol, T.Radius(), math.max(2, S(2))) end
 end
@@ -403,7 +402,7 @@ local function BuildRoles(parent)
 	local top = vgui.Create("Panel", root)
 	top:Dock(TOP)
 	top:DockPadding(0, 0, S(10), 0)
-	local header = C.Header(top, "Roles", "What every role does, its keys and how it wins")
+	local header = C.Header(top, "Roles")
 	local search = vgui.Create("RMHTextEntry", top)
 	search:Dock(TOP)
 	search:DockMargin(0, S(2), 0, S(10))
@@ -485,7 +484,7 @@ local function BuildRoles(parent)
 		end
 		all_label.text = #words == 0 and "ALL ROLES" or "RESULTS"
 		all_label.right = #words > 0 and (n == 1 and "1 role" or n .. " roles") or nil
-		all_label:SetVisible(n > 0)
+		all_label:SetVisible(n > 0 and (pinned ~= nil or #words > 0))
 		empty.query = q
 		empty:SetVisible(n == 0)
 		canvas:InvalidateLayout()
@@ -496,7 +495,10 @@ local function BuildRoles(parent)
 		scroll:ScrollToTop()
 	end
 	-- your role changed (round started, you were converted, next round getting ready)
-	hook.Add("RMH_RoleCardsMine", root, Refresh)
+	hook.Add("RMH_RoleCardsMine", root, function()
+		for _, p in ipairs(cards) do p:InvalidateLayout() end -- the "off on this server" line comes and goes
+		Refresh()
+	end)
 
 	Refresh()
 	return root

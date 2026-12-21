@@ -774,7 +774,7 @@ local function ShowReport(self)
 	local sheet = vgui.Create("RMHSheet", frame)
 	sheet:Dock(FILL)
 
-	local function SafeTab(label, icon, tip, builder)
+	local function SafeTab(label, icon, builder)
 		local ok, pnl = pcall(builder)
 		if not ok then
 			ErrorNoHalt("[RMH] round report tab '" .. label .. "' failed: " .. tostring(pnl) .. "\n")
@@ -783,23 +783,23 @@ local function ShowReport(self)
 			pnl:SetContentAlignment(5)
 			pnl:SetTextColor(T.Col("dim"))
 		end
-		sheet:AddSheet(label, pnl, icon, false, false, tip)
+		sheet:AddSheet(label, pnl, icon, false, false)
 	end
 
-	SafeTab(L("report_tab_hilite", "Highlights"), "icon16/star.png", L("report_tab_hilite_tip", "Round highlights"), function()
+	SafeTab(L("report_tab_hilite", "Highlights"), "icon16/star.png", function()
 		return BuildHighlights(sheet, self, starttime, endtime, rows)
 	end)
-	SafeTab(L("report_tab_events", "Events"), "icon16/application_view_detail.png", L("report_tab_events_tip", "Log of the events that happened this round"), function()
+	SafeTab(L("report_tab_events", "Events"), "icon16/application_view_detail.png", function()
 		return BuildEventTab(sheet, frame, self)
 	end)
-	SafeTab(L("report_tab_scores", "Scores"), "icon16/user.png", L("report_tab_scores_tip", "Points scored by each player in this round alone"), function()
+	SafeTab(L("report_tab_scores", "Scores"), "icon16/user.png", function()
 		local holder = vgui.Create("Panel", sheet)
 		BuildScoreTable(holder, rows, tot)
 		return holder
 	end)
 	-- RMH: damage log of the round (cl_damagelog.lua); the server sends it to everyone when the round ends
 	if R.DamageLog and R.DamageLog.CreateView and R.DamageLog.cv_enabled:GetBool() then
-		SafeTab("Damage log", "icon16/table.png", "Every hit and kill of this round, with roles", function()
+		SafeTab("Damage log", "icon16/table.png", function()
 			local holder = vgui.Create("Panel", sheet)
 			holder:DockPadding(S(10), S(10), S(10), S(10))
 			local view = R.DamageLog.CreateView(holder)

@@ -263,7 +263,7 @@ hook.Add("TTTSettingsTabs", "RandomatEventTrackingTTTSettingsTabs", function(dta
         end
     end
 
-    dtabs:AddSheet("Randomat", drdmt, "icon16/rdmt.png", false, false, "Randomat Settings and Info")
+    dtabs:AddSheet("Randomat", drdmt, "icon16/rdmt.png", false, false)
 end)
 
 --[[

@@ -251,18 +251,17 @@ local function BuildPage(parent)
 	binder:SetValue(cv_key:GetInt())
 	binder.OnChange = function(_, code) RunConsoleCommand("rmh_ping_key", tostring(code)) end
 	if C.Themify then C.Themify(row) end
-	C.Help(canvas, "Click the box, then press a key or mouse button (Escape clears it). You can also bind any key to "
+	C.Help(canvas, "Escape clears the key. You can also bind any key to "
 		.. "the rmh_ping command.")
 
 	for _, opt in ipairs({
-		{"Ping sound", "rmh_ping_sound", "A short beep when a ping appears"},
-		{"Show other players' pings", "rmh_ping_show", "Turn off to hide everyone else's pings"},
+		{"Ping sound", "rmh_ping_sound"},
+		{"Show other players' pings", "rmh_ping_show"},
 	}) do
 		local cb = vgui.Create("RMHCheckbox", canvas)
 		cb:Dock(TOP)
 		cb:DockMargin(0, 0, 0, S(6))
 		cb:SetText(opt[1])
-		cb:SetDescription(opt[3])
 		cb:SetConVar(opt[2])
 	end
 	return scroll

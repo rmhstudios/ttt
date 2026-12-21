@@ -101,12 +101,12 @@ function A.BuildPage(parent)
 	end
 
 	if not CanUse() then
-		C.Header(canvas, "Admin", "Server settings"):SetParent(canvas)
+		C.Header(canvas, "Admin"):SetParent(canvas)
 		C.Help(canvas, "Only server admins can use this page."):SetParent(canvas)
 		return scroll
 	end
 
-	C.Header(canvas, "Round actions", "Affects every player right away"):SetParent(canvas)
+	C.Header(canvas, "Round actions"):SetParent(canvas)
 	local actions = C.Row(canvas, 32)
 	actions:SetParent(canvas)
 	ActionButton(actions, "Restart round", "icon16/arrow_refresh.png", "primary", function()

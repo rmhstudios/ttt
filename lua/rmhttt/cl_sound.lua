@@ -121,7 +121,7 @@ local function BuildSound(parent)
 		return Add(cb)
 	end
 
-	R.Controls.Header(canvas, "Music", "Weapon songs, Randomat jingles and event music"):SetParent(canvas)
+	R.Controls.Header(canvas, "Music"):SetParent(canvas)
 	R.Controls.Help(canvas, "Every RMH TTT sound follows the game's Volume slider, and music follows its Music volume "
 		.. "slider too (Options > Audio, or snd_musicvolume). The slider below lowers RMH TTT music further.")
 	local sl = vgui.Create("RMHSlider")
@@ -138,11 +138,11 @@ local function BuildSound(parent)
 	test.DoClick = function() Snd.PlayMusic("weapons/c4_initiate.mp3", {id = "rmh_test", round = false}) end
 	Add(test)
 
-	R.Controls.Header(canvas, "Optional sounds", "Turn off the cues you don't want to hear"):SetParent(canvas)
-	Check("Randomat event jingle", "rmh_snd_randomat_jingle", "The short tune when a Randomat event starts")
+	R.Controls.Header(canvas, "Optional sounds"):SetParent(canvas)
+	Check("Randomat event jingle", "rmh_snd_randomat_jingle")
 	Check("Randomat event music", "rmh_snd_event_music", "E.g. the laugh track outro at the end of the round")
 	Check("Weapon songs", "rmh_snd_weapon_music", "SlowMotion Gun song, Boogie Bomb dance music")
-	Check("Round start alert while minimized", "rmh_snd_roundalert", "Beeps and flashes the taskbar when a round starts while you are tabbed out")
+	Check("Round start alert while minimized", "rmh_snd_roundalert")
 	return scroll
 end
 

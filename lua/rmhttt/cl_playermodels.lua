@@ -134,15 +134,15 @@ local function BuildPage(parent)
 	scroll:Dock(FILL)
 	local canvas = scroll:GetCanvas()
 	canvas:DockPadding(0, 0, S(10), S(10))
-	C.Header(canvas, "Player model", "What you look like. Saved for you on this server")
+	C.Header(canvas, "Player model")
 	if not PM.cv_enabled:GetBool() then
 		C.Help(canvas, "The server owner has turned the model picker off: everyone wears the round's model.")
 		ShowPreview()
 		return root
 	end
-	C.Help(canvas, "Click a model to wear it: these are all the player models on this server. " .. (PM.cv_midround:GetBool() and ""
+	C.Help(canvas, (PM.cv_midround:GetBool() and ""
 		or "Changed during a round while you're alive, it goes on at your next spawn. ")
-		.. "Detectives always wear the detective uniform. Type !model in chat to open this page.")
+		.. "Typing !model in chat also opens this page.")
 
 	local search = vgui.Create("RMHTextEntry", canvas)
 	search:Dock(TOP)

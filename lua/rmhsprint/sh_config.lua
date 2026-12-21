@@ -29,26 +29,21 @@ SP.Teams = {
 -- type: "bool" | "float" | "int"
 SP.ServerSettings = {
 	-- General
-	{ id = "enabled",          default = 1,    type = "bool",  cat = "General",  label = "Enable sprinting",
-	  help = "Master switch for RMH Sprint." },
+	{ id = "enabled",          default = 1,    type = "bool",  cat = "General",  label = "Enable sprinting" },
 	{ id = "speed",            default = 0.5,  type = "float", cat = "General",  label = "Sprint speed bonus", min = 0, max = 2, dec = 2,
-	  help = "Extra speed while sprinting. 0.5 = 50% faster than walking." },
+	  help = "0.5 = 50% faster than walking." },
 	{ id = "drain",            default = 20,   type = "float", cat = "General",  label = "Stamina drain per second", min = 1, max = 100, dec = 1,
-	  help = "Stamina used per second of sprinting (100 = full bar)." },
-	{ id = "regen",            default = 12,   type = "float", cat = "General",  label = "Stamina regen per second", min = 0, max = 100, dec = 1,
-	  help = "Stamina recovered per second while not sprinting." },
-	{ id = "regen_delay",      default = 1,    type = "float", cat = "General",  label = "Regen delay (seconds)", min = 0, max = 10, dec = 1,
-	  help = "Time after you stop sprinting before stamina starts recovering." },
-	{ id = "regen_idle_mult",  default = 1.5,  type = "float", cat = "General",  label = "Regen multiplier while standing still", min = 1, max = 5, dec = 1,
-	  help = "Stamina recovers this many times faster while you are not moving." },
+	  help = "100 = full bar." },
+	{ id = "regen",            default = 12,   type = "float", cat = "General",  label = "Stamina regen per second", min = 0, max = 100, dec = 1 },
+	{ id = "regen_delay",      default = 1,    type = "float", cat = "General",  label = "Regen delay (seconds)", min = 0, max = 10, dec = 1 },
+	{ id = "regen_idle_mult",  default = 1.5,  type = "float", cat = "General",  label = "Regen multiplier while standing still", min = 1, max = 5, dec = 1 },
 	{ id = "min_restart",      default = 20,   type = "float", cat = "General",  label = "Stamina needed after exhaustion", min = 0, max = 100, dec = 0,
 	  help = "When you run out, you must recover this much before you can sprint again." },
 	{ id = "jump_cost",        default = 5,    type = "float", cat = "General",  label = "Stamina cost per sprint-jump", min = 0, max = 50, dec = 0,
-	  help = "Stamina taken when jumping while sprinting (stops bunny-hop abuse)." },
-	{ id = "reset_on_spawn",   default = 1,    type = "bool",  cat = "General",  label = "Refill stamina on spawn / new round",
-	  help = "Everyone starts each life with a full bar." },
+	  help = "Stops bunny-hop abuse." },
+	{ id = "reset_on_spawn",   default = 1,    type = "bool",  cat = "General",  label = "Refill stamina on spawn / new round" },
 	{ id = "kill_refill",      default = 0,    type = "float", cat = "General",  label = "Stamina refilled on kill", min = 0, max = 100, dec = 0,
-	  help = "Stamina given to a player when they kill someone. 0 = off." },
+	  help = "0 = off." },
 
 	-- Movement rules
 	{ id = "allow_omni",       default = 0,    type = "bool",  cat = "Rules",    label = "Allow sprinting in any direction",
@@ -99,7 +94,8 @@ for _, s in ipairs(SP.ServerSettings) do
 	local min, max = s.min, s.max
 	if s.type == "bool" then min, max = 0, 1 end
 
-	SP.CV[s.id] = CreateConVar(s.name, tostring(s.default), SERVER_FLAGS, s.help or s.label, min, max)
+	SP.CV[s.id] = CreateConVar(s.name, tostring(s.default), SERVER_FLAGS,
+		s.help and (s.label .. ". " .. s.help) or s.label, min, max)
 end
 
 function SP.GetFloat(id)

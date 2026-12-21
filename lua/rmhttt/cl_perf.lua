@@ -63,7 +63,7 @@ local function Build(parent)
 		pnl:DockMargin(0, 0, 0, S(6))
 		return pnl
 	end
-	R.Controls.Header(canvas, "Performance", "Settings that raise your FPS"):SetParent(canvas)
+	R.Controls.Header(canvas, "Performance"):SetParent(canvas)
 	local cb = vgui.Create("RMHCheckbox")
 	cb:SetText("Multicore rendering")
 	cb:SetDescription("Lets Garry's Mod draw on several CPU cores (gmod_mcore_test, mat_queue_mode, threaded bones, "

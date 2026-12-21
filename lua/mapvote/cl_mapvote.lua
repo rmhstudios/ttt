@@ -526,8 +526,8 @@ function PANEL:PaintCard(w, h)
     surface.SetDrawColor(a.r, a.g, a.b, 255)
     surface.DrawRect(0, hh - S(2), w, S(2))
 
-    draw.SimpleText("Vote for the next map", Font(22, 800), S(18), hh * 0.38, Col("text"), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-    draw.SimpleText(self.subText or "", Font(14, 500), S(18), hh * 0.72, Col("dim"), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+    draw.SimpleText("Vote for the next map", Font(22, 800), S(18), hh * (self.subText and 0.38 or 0.5), Col("text"), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+    if self.subText then draw.SimpleText(self.subText, Font(14, 500), S(18), hh * 0.72, Col("dim"), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER) end
 
     -- countdown pill
     local left = math.max(0, math.ceil(MapVote.EndTime - CurTime()))
@@ -624,7 +624,7 @@ end
 
 function PANEL:UpdateSubText()
     local mine = MyVote()
-    local sub = "Click a map to vote. You can change your vote until the time runs out."
+    local sub
     if mine and MapVote.CurrentMaps[mine] then sub = "Your vote: " .. tostring(MapVote.CurrentMaps[mine].map) .. "   (click another map to change it)" end
     if self.winnerName then sub = "Next map: " .. self.winnerName end
     self.subText = sub
