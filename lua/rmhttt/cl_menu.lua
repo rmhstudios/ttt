@@ -278,7 +278,7 @@ local function BuildInterface(parent)
 			follow:SetChecked(true)
 		end, style = "danger", icon = "icon16/arrow_undo.png"},
 	})
-	R.Controls.Help(canvas, "Typing !rmh in chat also opens this page. Hold Shift and scroll over a slider for fine steps.")
+	R.Controls.Help(canvas, "Typing !rmh in chat also opens this page.")
 	return canvas
 end
 
