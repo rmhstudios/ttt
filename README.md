@@ -510,6 +510,8 @@ The **Admin** page of the F1 menu has round actions (restart round, start a map 
 
 **Starting credits for every shop role:** traitors start with **3** credits by default (`ttt_credits_starting`; a server still on the old 13 is moved to 3 once). `ttt_traitor_credits_starting` and `ttt_detective_credits_starting` set TTT's own `ttt_credits_starting` and `ttt_det_credits_starting`. Every role that can buy has a `ttt_<role>_credits_starting` (`ttt_survivalist_credits_starting`, `ttt_serialkiller_credits_starting` or `ttt_serial_killer_credits_starting`, `ttt_mercenary_credits_starting`...). Traitor-team shop roles that used the traitor value (Hypnotist, Janitor, Vampire) now have their own setting; its default, -1, keeps using the traitor value. Setting them from the console needs superadmin.
 
+**Karma is off** by default (`ttt_karma 0`). Turn it on with **Karma enabled** on the Admin page, or `ttt_karma 1`; it applies straight away. A server that had it on is switched off once, then your setting is kept (a `ttt_karma 1` in `server.cfg` still turns it on). While it's off, damage is never reduced, nobody gains or loses karma or is kicked for it, and it's hidden from the scoreboard and the tutorial.
+
 **After the round ends** players can hurt and kill each other until the next round starts (`rmh_postround_dm`, on by default, also on the Admin page). Karma isn't affected.
 
 **Gun damage scale:** `rmh_gun_damage_scale` multiplies bullet damage to players. It is 1 (off) by default; 0.8 makes guns take about 25 % longer to kill. The AWP, which now kills with any hit, and other one-shot guns are never scaled. The H.U.G.E-249 does 10 damage per bullet (was 7).

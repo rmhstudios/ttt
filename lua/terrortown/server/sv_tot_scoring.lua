@@ -178,6 +178,7 @@ hook.Add("Initialize", "TOTOverrideSCORE", function()
 		end
 
 		function KARMA.Hurt(attacker, victim, dmginfo)
+			if not KARMA.IsEnabled() then return end -- TTT itself keeps counting while karma is off
 			if not IsValid(attacker) or not IsValid(victim) or attacker == victim then return end
 			if not attacker:IsPlayer() or not victim:IsPlayer() then return end
 
@@ -193,6 +194,7 @@ hook.Add("Initialize", "TOTOverrideSCORE", function()
 		end
 
 		function KARMA.Killed(attacker, victim, dmginfo)
+			if not KARMA.IsEnabled() then return end
 			if not IsValid(attacker) or not IsValid(victim) or attacker == victim then return end
 			if not attacker:IsPlayer() or not victim:IsPlayer() then return end
 

@@ -127,11 +127,13 @@ local TUT = {
 			{col = "detective", icon = "icon16/zoom.png", title = "Detectives dig deeper",
 				text = "A Detective's search finds more, and the DNA scanner can follow traces from a body or a weapon back to the person who left them."},
 			{col = "traitor", icon = "icon16/exclamation.png", title = "Watch what people do",
-				text = "Someone who shoots a confirmed Innocent, hides bodies or acts strangely is worth keeping an eye on. Accuse carefully: shooting Innocents costs you karma."},
+				text = "Someone who shoots a confirmed Innocent, hides bodies or acts strangely is worth keeping an eye on.",
+				karma = " Accuse carefully: shooting Innocents costs you karma."},
 		},
 	},
 	{
 		title = "Karma",
+		karma = true, -- page only shown while karma is on
 		cards = {
 			{col = "innocent", icon = "icon16/heart.png", title = "Everyone starts at 1000",
 				text = "Your karma is shown on the scoreboard. With full karma your weapons do full damage."},
@@ -150,7 +152,7 @@ local TUT = {
 			{"+speed", "SHIFT", "Sprint; as a Traitor also talks to your team"},
 			{"+voicerecord", "X", "Voice chat"},
 			{"messagemode2", "U", "Team chat"},
-			{"+showscores", "TAB", "Scoreboard, karma and roles you know"},
+			{"+showscores", "TAB", "Scoreboard and roles you know"},
 			{"rmh_ping", "MOUSE3", "Ping what you look at (twice: danger; traitors hold ALT: team only)"},
 			{"gm_showhelp", "F1", "This help and settings window"},
 		},
@@ -175,7 +177,8 @@ local function TutCard(parent, card)
 	p:Dock(TOP)
 	p:DockMargin(0, 0, 0, S(10))
 	p:SetTall(S(80))
-	local function Body(w) return C.WrapText(card.text, F(15, 400), w - S(76) - S(16)) end
+	local text = card.text .. (card.karma and R.KarmaOn() and card.karma or "")
+	local function Body(w) return C.WrapText(text, F(15, 400), w - S(76) - S(16)) end
 	local icon = Material(card.icon or "icon16/information.png", "smooth")
 	p.PerformLayout = function(s, w)
 		if w <= S(120) then return end
@@ -233,7 +236,12 @@ local function BuildTutorial(parent)
 	local pnl = vgui.Create("Panel", parent)
 	pnl.rmh_native = true
 	pnl.page = 1
-	local count = #TUT
+	local karma = R.KarmaOn()
+	local tut = {}
+	for _, data in ipairs(TUT) do
+		if karma or not data.karma then tut[#tut + 1] = data end
+	end
+	local count = #tut
 
 	local bar = vgui.Create("Panel", pnl)
 	bar:Dock(BOTTOM)
@@ -258,7 +266,7 @@ local function BuildTutorial(parent)
 
 	local function Page(i)
 		if IsValid(pages[i]) then return pages[i] end
-		local data = TUT[i]
+		local data = tut[i]
 		local scroll = vgui.Create("RMHScroll", holder)
 		scroll:Dock(FILL)
 		local canvas = scroll:GetCanvas()

@@ -229,7 +229,9 @@ if SERVER then
 		local winstate = GetConVar("ttt_jester_winstate"):GetInt()
 		local karma_penalty = GetConVar("ttt_jester_karma_penalty"):GetInt()
 
-		attacker:SetLiveKarma(math.max(0, attacker:GetLiveKarma() - karma_penalty))
+		if KARMA.IsEnabled() then
+			attacker:SetLiveKarma(math.max(0, attacker:GetLiveKarma() - karma_penalty))
+		end
 		attacker:SetFrags(attacker:Frags() - 5)
 
 		AnnounceJesterKilled(attacker, GetConVar("ttt_jester_comments"):GetInt())
