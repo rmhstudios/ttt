@@ -199,6 +199,8 @@ local function BuildPage(parent)
 			icon:SetTooltip(PM.Pretty(name) .. "\n" .. model
 				.. (t.missing and "\nNot downloaded on your PC: others may see it, you see an error model" or ""))
 			icon.DoClick = Choose
+			icon.DoRightClick = Choose -- not the sandbox spawn menu's right-click menu
+			icon.OpenMenu = function() end
 			icon.PaintOver = function() end -- no spawnmenu selection box
 			t.icon = icon
 		end

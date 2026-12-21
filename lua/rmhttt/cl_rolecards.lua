@@ -291,8 +291,11 @@ function RC.Layout(key, w, draw_it, x, y, opts)
 
 	local h = cy - y + pad
 	if draw_it then
-		-- role colour stripe down the left edge
-		R.Skin.BoxEx(x, y, S(4), h, rcol, T.Radius(), true, false, true, false)
+		-- role colour stripe down the left edge, inside the card's rounded corners
+		R.Skin.Clip(x, y, w, h, T.Radius(), function()
+			surface.SetDrawColor(rcol.r, rcol.g, rcol.b, rcol.a)
+			surface.DrawRect(x, y, S(4), h)
+		end)
 	end
 	return h
 end
@@ -429,9 +432,11 @@ hook.Add("HUDPaint", "RMH_RoleCards", function()
 	RC.Layout(showing.key, w, true, x, y, {label = showing.label, footer = "Read it again any time: F1 > Roles"})
 	-- time left
 	local a = T.Accent()
-	surface.SetDrawColor(a.r, a.g, a.b, 200)
 	local frac = 1 - t / showing.duration
-	surface.DrawRect(x + S(4), y + h - S(3), (w - S(4)) * frac, S(3))
+	R.Skin.Clip(x, y, w, h, T.Radius(), function()
+		surface.SetDrawColor(a.r, a.g, a.b, 200)
+		surface.DrawRect(x + S(4), y + h - S(3), (w - S(4)) * frac, S(3))
+	end)
 	surface.SetAlphaMultiplier(1)
 end)
 

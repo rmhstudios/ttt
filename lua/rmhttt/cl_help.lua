@@ -282,9 +282,6 @@ local function BuildTutorial(parent)
 		end
 		for _, card in ipairs(data.cards or {}) do TutCard(canvas, card) end
 		if data.keys then TutKeys(canvas, data.keys) end
-		scroll.OnMouseWheeled = function(s, d)
-			if s.VBar and s.VBar.Enabled then return s.VBar:OnMouseWheeled(d) end
-		end
 		pages[i] = scroll
 		return scroll
 	end
