@@ -12,7 +12,7 @@
 --     .HeaderRight                     a docked panel inside the header for extra controls (credits etc.)
 --   RMHButton (DButton)              :SetText() :SetStyle("normal"|"primary"|"danger"|"ghost"|"tab")
 --     :SetSelected(bool) :SetIcon("icon16/x.png") :SetEnabled(bool), DoClick as usual
---   RMHScroll (DScrollPanel)         themed thin scrollbar; :GetCanvas() / :AddItem() as usual
+--   RMHScroll (DScrollPanel)         themed thin scrollbar, smooth wheel scrolling; :GetCanvas() / :AddItem() as usual
 --   RMHTextEntry (DTextEntry)        :SetPlaceholder(text) :SetKeyboardFrame(frame) (enables the frame's
 --     keyboard only while typing, so a popup that keeps key binds working can still host a text box)
 --     :SetIcon(material path)
@@ -593,6 +593,45 @@ C.StyleVBar = StyleVBar
 function SCROLL:Init()
 	StyleVBar(self.VBar)
 	ThemeHook(self)
+end
+
+-- Smooth scrolling. Derma's own wheel scroll jumps 50 px per notch in one frame, which reads as choppy however
+-- high the frame rate is. Here a notch moves a target, and every frame the list glides part of the way there
+-- (frame-rate independent), so it moves at the game's frame rate. Dragging the bar still moves it directly.
+local SCROLL_STEP = 90   -- px per wheel notch (scaled)
+local SCROLL_SPEED = 16  -- higher = catches up faster
+
+function SCROLL:OnMouseWheeled(d)
+	local vb = self.VBar
+	if not (IsValid(vb) and vb.Enabled) then return end -- nothing to scroll: let the parent have the wheel
+	local max = vb.CanvasSize or 0
+	local from = self.rmh_target or vb:GetScroll()
+	local to = math.Clamp(from - d * S(SCROLL_STEP), 0, max)
+	-- already at the end: hand the wheel to the parent (a scroll inside a scroll)
+	if to == from and (self.rmh_target == nil) then return end
+	self.rmh_target = to
+	return true
+end
+
+function SCROLL:Think()
+	local tgt = self.rmh_target
+	if not tgt then return end
+	local vb = self.VBar
+	if not IsValid(vb) or vb.Dragging or not vb.Enabled then self.rmh_target = nil return end
+	tgt = math.Clamp(tgt, 0, vb.CanvasSize or 0)
+	local cur = vb:GetScroll()
+	local nxt = cur + (tgt - cur) * (1 - math.exp(-SCROLL_SPEED * FrameTime()))
+	if math.abs(tgt - nxt) < 0.5 then
+		nxt = tgt
+		self.rmh_target = nil
+	end
+	vb:SetScroll(nxt)
+end
+
+-- jump (no glide), e.g. when a page resets its list
+function SCROLL:ScrollToTop()
+	self.rmh_target = nil
+	if IsValid(self.VBar) then self.VBar:SetScroll(0) end
 end
 
 function SCROLL:ApplyTheme()
