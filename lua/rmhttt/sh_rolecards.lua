@@ -1,14 +1,17 @@
 -- RMH TTT - role cards: shared part. The first time a player gets a role, a card explains it (what the role does,
--- its keys and how it wins). Each player sees each role's card once, ever: what they have seen is kept both on
--- the server (sv.db, table rmh_rolecards, by SteamID64) and in their own data folder
--- (data/rmhttt/rolecards_seen.json), so neither a server restart, a wiped server database nor a new server
--- shows a card again. Every card can be read at any time on the F1 menu's "Roles" page.
+-- its keys and how it wins). Each player sees each role's card once, ever: what they have seen is kept only on
+-- their own PC (data/rmhttt/rolecards_seen.json), never on the server. Roles are the same on every server, so a
+-- card seen anywhere counts everywhere; on a new PC the cards simply show once more. Every card can be read at
+-- any time on the F1 menu's "Roles" page.
 --
 --   rmh_rolecards  1   show role cards (0 = off)
 
 local R = RMHTTT
 R.RoleCards = R.RoleCards or {}
 local RC = R.RoleCards
+
+-- older versions also kept the list on the server (sv.db, table rmh_rolecards): clear that out
+if SERVER and sql.TableExists("rmh_rolecards") then sql.Query("DROP TABLE rmh_rolecards") end
 
 RC.cv_enabled = R.CVar("rmh_rolecards", 1, "Show each player a card explaining a role the first time they get it", 0, 1)
 

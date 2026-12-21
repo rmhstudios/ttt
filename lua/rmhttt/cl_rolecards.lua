@@ -301,12 +301,10 @@ function RC.Layout(key, w, draw_it, x, y, opts)
 end
 
 ---------------------------------------------------------------------------
--- seen roles: server list + local file, merged
+-- seen roles: kept only on this PC (data/rmhttt/rolecards_seen.json)
 ---------------------------------------------------------------------------
 local FILE = "rmhttt/rolecards_seen.json"
 local seen = {}
-local server_ready = false
-local ready_deadline = math.huge
 
 local function LoadLocal()
 	local t = file.Exists(FILE, "DATA") and util.JSONToTable(file.Read(FILE, "DATA") or "") or nil
@@ -330,47 +328,7 @@ local function MarkSeen(key)
 	if seen[key] then return end
 	seen[key] = true
 	SaveLocal()
-	net.Start("RMH_RoleCards_Mark")
-	net.WriteString(key)
-	net.SendToServer()
 end
-
-net.Receive("RMH_RoleCards_Seen", function()
-	local n = net.ReadUInt(8)
-	local changed = false
-	local on_server = {}
-	for _ = 1, n do
-		local k = net.ReadString()
-		if RC.ValidKey(k) then
-			on_server[k] = true
-			if not seen[k] then
-				seen[k] = true
-				changed = true
-			end
-		end
-	end
-	-- roles only this PC knows about go to the server too, so a new PC won't show them again either
-	for k in pairs(seen) do
-		if not on_server[k] then
-			net.Start("RMH_RoleCards_Mark")
-			net.WriteString(k)
-			net.SendToServer()
-		end
-	end
-	if changed then SaveLocal() end
-	server_ready = true
-end)
-
-local function Hello()
-	net.Start("RMH_RoleCards_Hello")
-	net.SendToServer()
-end
-
-hook.Add("InitPostEntity", "RMH_RoleCards", function()
-	ready_deadline = RealTime() + 25 -- if the server never answers, go by this PC's list alone
-	timer.Simple(2, Hello)
-	timer.Simple(12, function() if not server_ready then Hello() end end)
-end)
 
 ---------------------------------------------------------------------------
 -- the HUD card
@@ -450,7 +408,6 @@ timer.Create("RMH_RoleCards", 0.5, 0, function()
 		last_state = state
 	end
 	if not RC.cv_enabled:GetBool() then return end
-	if not server_ready and RealTime() < ready_deadline then return end
 	if state ~= ROUND_ACTIVE then cand = nil return end
 	local lp = LocalPlayer()
 	if not (IsValid(lp) and lp:Alive() and lp:IsTerror()) then cand = nil return end
