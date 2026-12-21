@@ -1,11 +1,10 @@
--- RMH TTT - role cards (client). The first time you get a role, a card on the left of the screen explains it:
--- whose side you are on, what you can do (with your own key bindings) and how you win. It shows once per role,
--- ever (see sh_rolecards.lua for how that is remembered), and every card can be read again on the F1 menu's
--- "Roles" page or with the console command ttt_role_popup (your current role).
+-- RMH TTT - role cards (client): the F1 menu's "Roles" page. Every role has a card: whose side it is on, what it
+-- can do (with your own key bindings) and how it wins. Your current role is pinned on top with an outline in its
+-- colour, and a search box finds roles by name, team or anything on their card. ttt_role_popup opens the page.
 --
--- The card replaces Town of Terror's per-round tutorial window ("OK, I understand" / "Don't remind me again"),
--- which grabbed the mouse at the start of every round. The short round-start text at the bottom of the screen
--- (with your fellow traitors) is unchanged.
+-- Nothing pops up during the round: Town of Terror's per-round tutorial window ("OK, I understand" / "Don't
+-- remind me again") stays off. The short round-start text at the bottom of the screen (with your fellow traitors)
+-- is unchanged.
 
 local R = RMHTTT
 local RC = R.RoleCards
@@ -207,7 +206,7 @@ function RC.GetCard(key)
 end
 
 ---------------------------------------------------------------------------
--- drawing (shared by the HUD card and the F1 page). Returns the height; draws only when draw is true.
+-- drawing a card. Returns the height; draws only when draw is true.
 ---------------------------------------------------------------------------
 local function Lines(text, font, w) return R.Controls.WrapText(FillKeys(text), font, w) end
 
@@ -283,12 +282,6 @@ function RC.Layout(key, w, draw_it, x, y, opts)
 		end
 	end
 
-	if opts.footer then
-		cy = cy + S(10)
-		if draw_it then draw.SimpleText(opts.footer, F(12, 500), cx, cy, dim, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP) end
-		cy = cy + S(16)
-	end
-
 	local h = cy - y + pad
 	if draw_it then
 		-- role colour stripe down the left edge, inside the card's rounded corners
@@ -301,182 +294,46 @@ function RC.Layout(key, w, draw_it, x, y, opts)
 end
 
 ---------------------------------------------------------------------------
--- seen roles: server list + local file, merged
+-- your role: the one you have in the round being played. It is read only while you are alive (the client can
+-- read "innocent" for a moment when a round starts, and a spectator who joined mid-round has no real role), is
+-- kept after you die and is cleared when the next round gets ready.
 ---------------------------------------------------------------------------
-local FILE = "rmhttt/rolecards_seen.json"
-local seen = {}
-local server_ready = false
-local ready_deadline = math.huge
+local mine
 
-local function LoadLocal()
-	local t = file.Exists(FILE, "DATA") and util.JSONToTable(file.Read(FILE, "DATA") or "") or nil
-	if istable(t) then
-		for k, v in pairs(t) do
-			if v and RC.ValidKey(k) then seen[k] = true end
-		end
-	end
-end
-
-local function SaveLocal()
-	if not file.IsDir("rmhttt", "DATA") then file.CreateDir("rmhttt") end
-	file.Write(FILE, util.TableToJSON(seen))
-end
-
-LoadLocal()
-
-function RC.HasSeen(key) return seen[key] == true end
-
-local function MarkSeen(key)
-	if seen[key] then return end
-	seen[key] = true
-	SaveLocal()
-	net.Start("RMH_RoleCards_Mark")
-	net.WriteString(key)
-	net.SendToServer()
-end
-
-net.Receive("RMH_RoleCards_Seen", function()
-	local n = net.ReadUInt(8)
-	local changed = false
-	local on_server = {}
-	for _ = 1, n do
-		local k = net.ReadString()
-		if RC.ValidKey(k) then
-			on_server[k] = true
-			if not seen[k] then
-				seen[k] = true
-				changed = true
-			end
-		end
-	end
-	-- roles only this PC knows about go to the server too, so a new PC won't show them again either
-	for k in pairs(seen) do
-		if not on_server[k] then
-			net.Start("RMH_RoleCards_Mark")
-			net.WriteString(k)
-			net.SendToServer()
-		end
-	end
-	if changed then SaveLocal() end
-	server_ready = true
-end)
-
-local function Hello()
-	net.Start("RMH_RoleCards_Hello")
-	net.SendToServer()
-end
-
-hook.Add("InitPostEntity", "RMH_RoleCards", function()
-	ready_deadline = RealTime() + 25 -- if the server never answers, go by this PC's list alone
-	timer.Simple(2, Hello)
-	timer.Simple(12, function() if not server_ready then Hello() end end)
-end)
-
----------------------------------------------------------------------------
--- the HUD card
----------------------------------------------------------------------------
-local showing -- {key, start, duration}
-
-local function Duration(key)
-	local card = RC.GetCard(key)
-	local words = 0
-	local function Count(s) for _ in string.gmatch(s or "", "%S+") do words = words + 1 end end
-	if card then
-		Count(card.summary)
-		Count(card.goal)
-		for _, k in ipairs(card.keys or {}) do Count(k[2]) end
-	end
-	return math.Clamp(9 + words * 0.2, 12, 26)
-end
-
-function RC.Show(key, label)
-	if not RC.GetCard(key) then return false end
-	showing = {key = key, start = RealTime(), duration = Duration(key), label = label}
-	surface.PlaySound("buttons/button17.wav")
-	return true
-end
-
-function RC.Hide() showing = nil end
-
-function RC.ShowCurrent()
-	local lp = LocalPlayer()
-	if not IsValid(lp) then return end
-	local key = RC.Key(lp:GetRole())
-	if key then RC.Show(key, "YOUR ROLE") end
-end
-
--- cl_tot_popup.lua asks this before opening Town of Terror's tutorial window
-function RC.HandlesTutorial()
-	return RC.cv_enabled:GetBool()
-end
-
-concommand.Add("rmh_rolecard_hide", RC.Hide)
-
-hook.Add("HUDPaint", "RMH_RoleCards", function()
-	if not showing then return end
-	local t = RealTime() - showing.start
-	if t > showing.duration then showing = nil return end
-	local fade = math.min(1, t / 0.25, (showing.duration - t) / 0.6)
-	local w = math.min(S(440), ScrW() * 0.4)
-	-- measured once per card and width (the theme's scale or the screen size can change while it shows)
-	if showing.w ~= w then
-		showing.w = w
-		showing.h = RC.Layout(showing.key, w, false, 0, 0, {footer = "Read it again any time: F1 > Roles"})
-	end
-	local h = showing.h
-	local x = S(24) - (1 - fade) * S(40)
-	local y = math.floor((ScrH() - h) / 2 - S(30))
-
-	surface.SetAlphaMultiplier(fade)
-	R.Skin.Panel(x, y, w, h, T.Col("bg"), T.Radius(), fade > 0.95 and nil or false)
-	RC.Layout(showing.key, w, true, x, y, {label = showing.label, footer = "Read it again any time: F1 > Roles"})
-	-- time left
-	local a = T.Accent()
-	local frac = 1 - t / showing.duration
-	R.Skin.Clip(x, y, w, h, T.Radius(), function()
-		surface.SetDrawColor(a.r, a.g, a.b, 200)
-		surface.DrawRect(x + S(4), y + h - S(3), (w - S(4)) * frac, S(3))
-	end)
-	surface.SetAlphaMultiplier(1)
-end)
-
--- first time in a round with a role: show its card. The role has to stay the same for a second (the round's
--- role messages can arrive a moment after the round starts, and the client briefly reads "innocent").
-local cand, cand_since, last_state, round_began = nil, 0, nil, 0
-timer.Create("RMH_RoleCards", 0.5, 0, function()
+timer.Create("RMH_RoleCardsMine", 0.5, 0, function()
 	local state = GetRoundState and GetRoundState()
-	if state ~= last_state then
-		if state == ROUND_ACTIVE then round_began = RealTime() end
-		last_state = state
+	local key = mine
+	if state ~= ROUND_ACTIVE and state ~= ROUND_POST then
+		key = nil
+	else
+		local lp = LocalPlayer()
+		if IsValid(lp) and lp:Alive() and lp.IsTerror and lp:IsTerror() then
+			local k = RC.Key(lp:GetRole())
+			if k and RC.GetCard(k) then key = k end
+		end
 	end
-	if not RC.cv_enabled:GetBool() then return end
-	if not server_ready and RealTime() < ready_deadline then return end
-	if state ~= ROUND_ACTIVE then cand = nil return end
-	local lp = LocalPlayer()
-	if not (IsValid(lp) and lp:Alive() and lp:IsTerror()) then cand = nil return end
-	local key = RC.Key(lp:GetRole())
-	if not key or seen[key] or not RC.GetCard(key) then cand = nil return end
-	if cand ~= key then
-		cand, cand_since = key, RealTime()
-		return
+	if key ~= mine then
+		mine = key
+		hook.Run("RMH_RoleCardsMine", mine)
 	end
-	if RealTime() - cand_since < 1 or RealTime() - round_began < 2 then return end
-	cand = nil
-	RC.Show(key)
-	MarkSeen(key)
 end)
 
+function RC.Mine() return mine end
+
+-- older versions remembered which cards had popped up: that list isn't used any more
+if file.Exists("rmhttt/rolecards_seen.json", "DATA") then file.Delete("rmhttt/rolecards_seen.json") end
+
 ---------------------------------------------------------------------------
--- F1 > Roles: every role's card
+-- F1 > Roles: your role on top, a search box, every role's card
 ---------------------------------------------------------------------------
 local function AllRoleKeys()
 	local list = {}
 	local function Add(key, role)
-		if not RC.GetCard(key) then return end
+		local card = RC.GetCard(key)
+		if not card then return end
 		local d = TOT_ROLES and TOT_ROLES[role]
 		local cv = d and GetConVar("ttt_" .. d.name_lower .. "_enabled")
-		local team = RC.GetCard(key).team
-		local order = ({innocent = 1, traitor = 2, neutral = 3, alone = 4})[team] or 5
+		local order = ({innocent = 1, traitor = 2, neutral = 3, alone = 4})[card.team] or 5
 		list[#list + 1] = {key = key, role = role, order = order, off = cv ~= nil and not cv:GetBool(),
 			name = R.RoleName(role)}
 	end
@@ -494,35 +351,155 @@ local function AllRoleKeys()
 	return list
 end
 
+-- everything the search box looks through: name, team and the whole card (with your own key bindings)
+local function SearchText(info)
+	local card = RC.GetCard(info.key) or {}
+	local team = TEAM_INFO[card.team] or TEAM_INFO.neutral
+	local parts = {info.name, info.key, card.team or "", team[1], card.summary or "", card.goal or ""}
+	for _, k in ipairs(card.keys or {}) do
+		parts[#parts + 1] = FillKeys(k[1])
+		parts[#parts + 1] = FillKeys(k[2])
+	end
+	if info.off then parts[#parts + 1] = "off disabled" end
+	return string.lower(table.concat(parts, " "))
+end
+
+-- every word typed has to appear somewhere ("traitor shop", "revive body")
+local function Matches(text, words)
+	for _, w in ipairs(words) do
+		if not string.find(text, w, 1, true) then return false end
+	end
+	return true
+end
+
 local CARD = {}
 function CARD:SetRole(info) self.info = info self:InvalidateLayout() end
 function CARD:PerformLayout(w)
 	if w <= 1 or not self.info then return end
-	R.Controls.FitTall(self, RC.Layout(self.info.key, w, false, 0, 0, {footer = ""}))
+	R.Controls.FitTall(self, RC.Layout(self.info.key, w, false, 0, 0, {}))
 end
 function CARD:Paint(w, h)
-	if not self.info then return end
+	local info = self.info
+	if not info then return end
+	local yours = info.key == mine
+	local rcol = R.RoleColor(info.role)
+	-- a role the server has turned off is drawn faded
+	if info.off and not yours then surface.SetAlphaMultiplier(0.6) end
 	R.Skin.Box(0, 0, w, h, T.Col("panel"), T.Radius())
-	local label = self.info.off and "OFF ON THIS SERVER" or (seen[self.info.key] and "ROLE" or "NOT PLAYED YET")
-	RC.Layout(self.info.key, w, true, 0, 0, {label = label, footer = ""})
+	if yours then R.Skin.Box(0, 0, w, h, ColorAlpha(rcol, 26), T.Radius()) end
+	local label = yours and "YOUR ROLE" or info.off and "OFF ON THIS SERVER" or "ROLE"
+	RC.Layout(info.key, w, true, 0, 0, {label = label})
+	surface.SetAlphaMultiplier(1)
+	if yours then R.Skin.ROutline(0, 0, w, h, rcol, T.Radius(), math.max(2, S(2))) end
 end
 vgui.Register("RMHRoleCardPanel", CARD, "Panel")
 
 local function BuildRoles(parent)
-	local scroll = vgui.Create("RMHScroll", parent)
+	local C = R.Controls
+	local root = vgui.Create("Panel", parent)
+	root:Dock(FILL)
+
+	-- title and search box stay at the top while the list scrolls
+	local top = vgui.Create("Panel", root)
+	top:Dock(TOP)
+	top:DockPadding(0, 0, S(10), 0)
+	local header = C.Header(top, "Roles", "What every role does, its keys and how it wins")
+	local search = vgui.Create("RMHTextEntry", top)
+	search:Dock(TOP)
+	search:DockMargin(0, S(2), 0, S(10))
+	search:SetTall(S(34))
+	search:SetIcon("icon16/magnifier.png")
+	search:SetPlaceholder("Search roles: a name, a team or what it can do")
+	top:SetTall(header:GetTall() + S(12) + S(34) + S(12))
+
+	local scroll = vgui.Create("RMHScroll", root)
 	scroll:Dock(FILL)
 	local canvas = scroll:GetCanvas()
 	canvas:DockPadding(0, 0, S(10), S(10))
-	R.Controls.Header(canvas, "Roles", "What every role does, its keys and how it wins")
-	R.Controls.Help(canvas, "The first time you get a role, its card shows up on the left of your screen. "
-		.. "Type ttt_role_popup in the console to see your current role's card.")
+
+	local function Label(text)
+		local p = vgui.Create("Panel", canvas)
+		p:Dock(TOP)
+		p:DockMargin(S(2), S(2), 0, S(6))
+		p:SetTall(S(18))
+		p:SetMouseInputEnabled(false)
+		p.text = text
+		p.Paint = function(s, w, h)
+			draw.SimpleText(s.text, F(12, 700), 0, h / 2, T.Col("dim"), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+			if s.right then
+				draw.SimpleText(s.right, F(12, 600), w, h / 2, T.Col("dim"), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+			end
+		end
+		return p
+	end
+
+	local mine_label = Label("YOUR ROLE")
+	local mine_card = vgui.Create("RMHRoleCardPanel", canvas)
+	mine_card:Dock(TOP)
+	mine_card:DockMargin(0, 0, 0, S(16))
+
+	local all_label = Label("ALL ROLES")
+	local cards, by_key = {}, {}
 	for _, info in ipairs(AllRoleKeys()) do
 		local p = vgui.Create("RMHRoleCardPanel", canvas)
 		p:Dock(TOP)
 		p:DockMargin(0, 0, 0, S(8))
 		p:SetRole(info)
+		p.find = SearchText(info)
+		cards[#cards + 1] = p
+		by_key[info.key] = info
 	end
-	return scroll
+
+	local empty = vgui.Create("Panel", canvas)
+	empty:Dock(TOP)
+	empty:DockMargin(0, S(10), 0, 0)
+	empty:SetTall(S(90))
+	empty:SetMouseInputEnabled(false)
+	empty.Paint = function(s, w, h)
+		R.Skin.Box(0, 0, w, h, T.Col("panel"), T.Radius())
+		draw.SimpleText("No role matches \"" .. (s.query or "") .. "\"", F(16, 700), w / 2, h / 2 - S(10),
+			T.Col("text"), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		draw.SimpleText("Try a team (traitor, innocent, neutral) or an ability (shop, revive, knife)", F(13, 500),
+			w / 2, h / 2 + S(12), T.Col("dim"), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+	end
+
+	local function Refresh()
+		if not IsValid(root) then return end
+		local q = string.lower(string.Trim(search:GetText() or ""))
+		local words = {}
+		for w in string.gmatch(q, "%S+") do words[#words + 1] = w end
+
+		-- your role is pinned on top while the search box is empty; searching lists it with the others
+		local pinned = #words == 0 and mine and by_key[mine] or nil
+		mine_label:SetVisible(pinned ~= nil)
+		mine_card:SetVisible(pinned ~= nil)
+		if pinned and mine_card.info ~= pinned then mine_card:SetRole(pinned) end
+
+		local n = 0
+		for _, p in ipairs(cards) do
+			local show
+			if #words == 0 then show = not (pinned and p.info.key == pinned.key)
+			else show = Matches(p.find, words) end
+			p:SetVisible(show)
+			if show then n = n + 1 end
+		end
+		all_label.text = #words == 0 and "ALL ROLES" or "RESULTS"
+		all_label.right = #words > 0 and (n == 1 and "1 role" or n .. " roles") or nil
+		all_label:SetVisible(n > 0)
+		empty.query = q
+		empty:SetVisible(n == 0)
+		canvas:InvalidateLayout()
+	end
+
+	search.OnChange = function()
+		Refresh()
+		scroll:ScrollToTop()
+	end
+	-- your role changed (round started, you were converted, next round getting ready)
+	hook.Add("RMH_RoleCardsMine", root, Refresh)
+
+	Refresh()
+	return root
 end
 
 local function Register()

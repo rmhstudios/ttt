@@ -107,7 +107,7 @@ local TUT = {
 			{col = "traitor", icon = "icon16/user_red.png", title = "Traitor",
 				text = "Sees the other Traitors, gets credits and a shop full of deadly equipment. Can talk to the team privately."},
 			{col = "accent", icon = "icon16/group.png", title = "More roles",
-				text = "RMH TTT adds many more roles with their own goals and abilities. When you get one, the start of the round tells you whose side you are on and what you can do."},
+				text = "RMH TTT adds many more roles with their own goals and abilities. When you get one, the start of the round tells you whose side you are on. The Roles page explains every role and has a search box."},
 		},
 	},
 	{
