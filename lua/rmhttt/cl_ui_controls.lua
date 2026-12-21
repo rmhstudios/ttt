@@ -13,9 +13,10 @@
 --   RMHButton (DButton)              :SetText() :SetStyle("normal"|"primary"|"danger"|"ghost"|"tab")
 --     :SetSelected(bool) :SetIcon("icon16/x.png") :SetEnabled(bool), DoClick as usual
 --   RMHScroll (DScrollPanel)         themed thin scrollbar, smooth wheel scrolling; :GetCanvas() / :AddItem() as usual
---   RMHTextEntry (DTextEntry)        :SetPlaceholder(text) :SetKeyboardFrame(frame) (enables the frame's
+--   RMHTextEntry (Panel)             :SetPlaceholder(text) :SetKeyboardFrame(frame) (enables the frame's
 --     keyboard only while typing, so a popup that keeps key binds working can still host a text box)
---     :SetIcon(material path)
+--     :SetIcon(material path); text, focus and OnChange/OnValueChange/OnEnter/OnKeyCode work as on a DTextEntry
+--     (.entry is the DTextEntry inside)
 --   RMHCheckbox (DButton)            :SetText() :SetChecked(bool) :GetChecked() :SetConVar(name)
 --     :OnChange(bool) (override) :SetDescription(text)
 --   RMHSlider (Panel)                :SetText() :SetMinMax(min, max) :SetDecimals(n) :SetValue(v)
@@ -590,11 +591,6 @@ local function StyleVBar(vbar)
 end
 C.StyleVBar = StyleVBar
 
-function SCROLL:Init()
-	StyleVBar(self.VBar)
-	ThemeHook(self)
-end
-
 -- Smooth scrolling. Derma's own wheel scroll jumps 50 px per notch in one frame, which reads as choppy however
 -- high the frame rate is. Here a notch moves a target, and every frame the list glides part of the way there
 -- (frame-rate independent), so it moves at the game's frame rate. Dragging the bar still moves it directly.
@@ -603,7 +599,7 @@ local SCROLL_SPEED = 16  -- higher = catches up faster
 
 function SCROLL:OnMouseWheeled(d)
 	local vb = self.VBar
-	if not (IsValid(vb) and vb.Enabled) then return end -- nothing to scroll: let the parent have the wheel
+	if not (IsValid(vb) and vb.Enabled) then self.rmh_target = nil return end -- nothing to scroll: let the parent have the wheel
 	local max = vb.CanvasSize or 0
 	local from = self.rmh_target or vb:GetScroll()
 	local to = math.Clamp(from - d * S(SCROLL_STEP), 0, max)
@@ -613,7 +609,7 @@ function SCROLL:OnMouseWheeled(d)
 	return true
 end
 
-function SCROLL:Think()
+function SCROLL:Glide()
 	local tgt = self.rmh_target
 	if not tgt then return end
 	local vb = self.VBar
@@ -626,6 +622,18 @@ function SCROLL:Think()
 		self.rmh_target = nil
 	end
 	vb:SetScroll(nxt)
+end
+
+function SCROLL:Init()
+	StyleVBar(self.VBar)
+	-- the glide runs from the bar, not from this panel's Think: pages put their own Think on their scroll, which
+	-- replaced it and left the wheel doing nothing there
+	local think = self.VBar.Think
+	self.VBar.Think = function(vb)
+		if think then think(vb) end
+		self:Glide()
+	end
+	ThemeHook(self)
 end
 
 -- jump (no glide), e.g. when a page resets its list
@@ -646,20 +654,78 @@ vgui.Register("RMHScroll", SCROLL, "DScrollPanel")
 ---------------------------------------------------------------------------
 -- RMHTextEntry
 ---------------------------------------------------------------------------
+-- The engine draws a text entry's text a fixed 3 px from its left edge and ignores SetTextInset (that only works
+-- on labels), so this is a box with the icon and placeholder, and the real DTextEntry sits inside it after the icon.
+local ENTRY_TEXT_X = 3
+
+local function EntryInset(s) return s.iconmat and S(30) or S(10) end
+
+-- box, focus line, icon and placeholder; also used for other addons' plain DTextEntry (see Themify)
+local function PaintEntryBox(s, w, h)
+	local focus = s:HasFocus()
+	local fv = Anim(s, "fv", focus and 1 or 0)
+	local r = math.min(T.Radius(), math.floor(h / 2))
+	Box(0, 0, w, h, T.Col("solid_bg2"), r)
+	if fv > 0.01 then
+		local line = WithAlpha(T.Accent(), 255 * fv)
+		surface.SetDrawColor(line.r, line.g, line.b, line.a)
+		surface.DrawRect(r, h - S(2), w - r * 2, S(2))
+	end
+	if s.iconmat then
+		local is = S(16)
+		surface.SetMaterial(s.iconmat)
+		local d = T.Col("dim")
+		surface.SetDrawColor(d.r, d.g, d.b, 255)
+		surface.DrawTexturedRect(S(8), math.floor((h - is) / 2), is, is)
+	end
+	if s:GetText() == "" and not focus and s.placeholder ~= "" then
+		draw.SimpleText(s.placeholder, F(15, 500), EntryInset(s), h / 2, T.Col("dim"), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+	end
+end
+
+local function PaintEntryText(s)
+	s:DrawTextEntryText(T.Col("text"), T.Accent(), T.Col("text"))
+end
+
+local function PaintPlainEntry(s, w, h)
+	PaintEntryBox(s, w, h)
+	PaintEntryText(s)
+end
+
 local TE = {}
 
 function TE:Init()
 	self.placeholder = ""
 	self:SetTall(S(32))
-	self:SetDrawLanguageID(false)
-	self:SetPaintBackground(false)
+	self:SetCursor("beam")
+
+	local e = vgui.Create("DTextEntry", self)
+	e:Dock(FILL)
+	e:SetDrawLanguageID(false)
+	e:SetPaintBackground(false)
+	e.Paint = PaintEntryText
+	e.OnMousePressed = function(_, code) self:OnMousePressed(code) end
+	e.OnLoseFocus = function(s)
+		s:UpdateConvarValue()
+		hook.Call("OnTextEntryLoseFocus", nil, s)
+		if IsValid(self.kbframe) then self.kbframe:SetKeyboardInputEnabled(false) end
+		if self.OnFocusLost then self:OnFocusLost() end
+	end
+	-- callbacks are set on the box by whoever made it
+	e.OnKeyCode = function(_, code) return self:OnKeyCode(code) end
+	e.OnChange = function() self:OnChange() end
+	e.OnValueChange = function(_, val) self:OnValueChange(val) end
+	e.OnEnter = function(_, val) self:OnEnter(val) end
+	self.entry = e
+
 	ThemeHook(self)
 	self:ApplyTheme()
 end
 
 function TE:ApplyTheme()
-	self:SetFont(F(15, 500))
-	self:SetTextInset(self.iconmat and S(30) or S(10), 0)
+	self.entry:SetFont(F(15, 500))
+	self:DockPadding(EntryInset(self) - ENTRY_TEXT_X, 0, S(10) - ENTRY_TEXT_X, 0)
+	self:InvalidateLayout()
 end
 
 function TE:SetPlaceholder(t) self.placeholder = t or "" end
@@ -670,17 +736,25 @@ end
 
 function TE:SetKeyboardFrame(frame) self.kbframe = frame end
 
+function TE:GetText() return self.entry:GetText() end
+function TE:SetText(t) self.entry:SetText(t) end
+function TE:GetValue() return self.entry:GetValue() end
+function TE:SetValue(v) self.entry:SetValue(v) end
+function TE:SetUpdateOnType(b) self.entry:SetUpdateOnType(b) end
+function TE:GetUpdateOnType() return self.entry:GetUpdateOnType() end
+function TE:RequestFocus() self.entry:RequestFocus() end
+function TE:KillFocus() self.entry:KillFocus() end
+function TE:HasFocus() return self.entry:HasFocus() end
+
+function TE:OnChange() end
+function TE:OnValueChange(val) end
+function TE:OnEnter(val) self:OnValueChange(self:GetText()) end
+
+-- also reached by a click on the icon or the padding
 function TE:OnMousePressed(code)
 	if IsValid(self.kbframe) then self.kbframe:SetKeyboardInputEnabled(true) end
 	self:RequestFocus()
-	if code == MOUSE_LEFT then self:OnGetFocus() end
-end
-
-function TE:OnLoseFocus()
-	self:UpdateConvarValue()
-	hook.Call("OnTextEntryLoseFocus", nil, self)
-	if IsValid(self.kbframe) then self.kbframe:SetKeyboardInputEnabled(false) end
-	if self.OnFocusLost then self:OnFocusLost() end
+	if code == MOUSE_LEFT then self.entry:OnGetFocus() end
 end
 
 function TE:OnKeyCode(code)
@@ -690,33 +764,9 @@ function TE:OnKeyCode(code)
 	end
 end
 
-function TE:Paint(w, h)
-	local focus = self:HasFocus()
-	local fv = Anim(self, "fv", focus and 1 or 0)
-	local r = math.min(T.Radius(), math.floor(h / 2))
-	Box(0, 0, w, h, T.Col("solid_bg2"), r)
-	local a = T.Accent()
-	if fv > 0.01 then
-		local line = WithAlpha(a, 255 * fv)
-		surface.SetDrawColor(line.r, line.g, line.b, line.a)
-		surface.DrawRect(r, h - S(2), w - r * 2, S(2))
-	end
-	local x = S(10)
-	if self.iconmat then
-		local is = S(16)
-		surface.SetMaterial(self.iconmat)
-		local d = T.Col("dim")
-		surface.SetDrawColor(d.r, d.g, d.b, 255)
-		surface.DrawTexturedRect(S(8), math.floor((h - is) / 2), is, is)
-		x = S(30)
-	end
-	if self:GetText() == "" and not focus and self.placeholder ~= "" then
-		draw.SimpleText(self.placeholder, F(15, 500), x, h / 2, T.Col("dim"), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-	end
-	self:DrawTextEntryText(T.Col("text"), a, T.Col("text"))
-end
+TE.Paint = PaintEntryBox
 
-vgui.Register("RMHTextEntry", TE, "DTextEntry")
+vgui.Register("RMHTextEntry", TE, "Panel")
 
 ---------------------------------------------------------------------------
 -- RMHCheckbox (toggle switch with label)
@@ -881,13 +931,7 @@ function SL:OnMouseReleased()
 	if self.OnReleased then self:OnReleased(self.value) end
 end
 
-function SL:OnMouseWheeled(d)
-	if not self:IsHovered() or not input.IsKeyDown(KEY_LSHIFT) then return false end
-	local step = 10 ^ -(self.decimals or 0)
-	self:SetValue(self.value + d * step)
-	if self.convar then RunConsoleCommand(self.convar, tostring(self.value)) end
-	return true
-end
+-- no OnMouseWheeled on purpose: the wheel scrolls the page and never changes a setting
 
 function SL:Think()
 	if self.dragging then
@@ -1381,8 +1425,19 @@ local function HeaderPaint(s, w, h)
 	-- every section header of other addons' pages blank
 end
 
+-- the wheel over a control scrolls the page it is on, it never changes the control's value
+local function PassWheel() end
+local function NoWheelEdit(p)
+	if IsValid(p) and p.OnMouseWheeled then p.OnMouseWheeled = PassWheel end
+end
+local WHEEL_PASS = {DSlider = true, DNumSlider = true, DNumberWang = true, DComboBox = true}
+
 -- restyles one panel; returns true when its children must be left alone
 local function StylePanel(p, cls)
+	if WHEEL_PASS[cls] then
+		NoWheelEdit(p)
+		NoWheelEdit(p.Scratch) -- DNumSlider's drag area over the label (Themify skips it)
+	end
 	if cls == "DForm" or cls == "DCollapsibleCategory" then
 		p.Paint = FormPaint
 		if p.SetHeaderHeight then p:SetHeaderHeight(S(26)) end
@@ -1399,7 +1454,7 @@ local function StylePanel(p, cls)
 		if IsValid(p.Knob) then p.Knob.Paint = KnobPaint p.Knob.rmh_themed = true end
 	elseif cls == "DTextEntry" then
 		p.placeholder = p.placeholder or ""
-		p.Paint = TE.Paint
+		p.Paint = PaintPlainEntry
 		if not p.rmh_bigfont and p:GetFont() == "DermaDefault" then p:SetFont(F(14, 500)) end
 	elseif cls == "DComboBox" then
 		p.Paint = CO.Paint
