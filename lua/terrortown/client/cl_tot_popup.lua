@@ -182,10 +182,9 @@ local function RoundStartPopup()
 		if IsValid(dframe) then dframe:Remove() end
 	end)
 
-	-- RMH: RMH TTT's role cards (lua/rmhttt/cl_rolecards.lua) explain each role once, without grabbing the mouse;
-	-- this per-round tutorial window only opens when they are turned off (rmh_rolecards 0)
-	local RC = RMHTTT and RMHTTT.RoleCards
-	if RC and RC.HandlesTutorial and RC.HandlesTutorial() then return end
+	-- RMH: no per-round tutorial window (it grabbed the mouse every round): every role is explained on the F1
+	-- menu's Roles page (lua/rmhttt/cl_rolecards.lua)
+	if RMHTTT and RMHTTT.RoleCards then return end
 	timer.Simple(0.5, function()
 		if IsValid(LocalPlayer()) then TutorialPopup(role) end
 	end)
@@ -194,10 +193,10 @@ end
 concommand.Add("ttt_role_popup", function()
 	local ply = LocalPlayer()
 	if not IsValid(ply) then return end
-	-- RMH: show the role card of your current role instead
-	local RC = RMHTTT and RMHTTT.RoleCards
-	if RC and RC.ShowCurrent and RC.HandlesTutorial and RC.HandlesTutorial() then
-		RC.ShowCurrent()
+	-- RMH: open the F1 menu's Roles page instead (your role is pinned on top)
+	local M = RMHTTT and RMHTTT.Menu
+	if RMHTTT and RMHTTT.RoleCards and M and M.Open then
+		M.Open("roles")
 		return
 	end
 	TutorialPopup(ply:GetRole())

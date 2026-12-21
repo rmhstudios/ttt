@@ -17,6 +17,25 @@ local R = RMHTTT
 R.CreditAliases = R.CreditAliases or {}
 local A = R.CreditAliases
 
+-- Traitors start with 3 credits. This file runs before the gamemode, so the setting made here (with TTT's own
+-- flags) is the one TTT then uses, with 3 as its default instead of TTT's 2. A value saved on the server or set in
+-- server.cfg still wins.
+CreateConVar("ttt_credits_starting", "3", FCVAR_ARCHIVE + FCVAR_NOTIFY)
+
+-- Servers that ran with 13 (the old setting) are moved to 3 once. After that, whatever an admin sets is kept.
+local CREDITS_MOVED = "rmhttt/traitor_credits_3.txt"
+hook.Add("InitPostEntity", "RMH_TraitorCredits3", function()
+	if file.Exists(CREDITS_MOVED, "DATA") then return end
+	local cv = GetConVar("ttt_credits_starting")
+	if not cv then return end
+	if cv:GetInt() == 13 then
+		RunConsoleCommand("ttt_credits_starting", "3")
+		R.Log("traitor starting credits: 13 -> 3 (the new default; set ttt_credits_starting to change it)")
+	end
+	if not file.IsDir("rmhttt", "DATA") then file.CreateDir("rmhttt") end
+	file.Write(CREDITS_MOVED, "1")
+end)
+
 local function CanUse(ply)
 	return not IsValid(ply) or ply:IsSuperAdmin()
 end
