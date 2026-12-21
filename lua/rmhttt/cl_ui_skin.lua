@@ -211,6 +211,16 @@ function SK.BoxEx(x, y, w, h, col, r, tl, tr, bl, br)
 	end
 end
 
+-- draws fn() clipped to the rounded box (x, y, w, h, r): for stripes and bars along a rounded panel's edge, which
+-- would otherwise poke out past its corners. Works in screen space and in a panel's Paint.
+function SK.Clip(x, y, w, h, r, fn)
+	r = r or T.Radius()
+	if r <= 0 or not (R.UI and R.UI.MaskBegin) then return fn() end
+	R.UI.MaskBegin(x, y, w, h, r)
+	fn()
+	R.UI.MaskEnd()
+end
+
 -- themed HUD panel (screen space): blur clipped to the rounded shape, background and, with the glass preset,
 -- a hairline border. blur: nil = default strength, false = none, number = strength.
 function SK.Panel(x, y, w, h, col, r, blur)

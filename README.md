@@ -677,6 +677,8 @@ Features that were broken and now work as their authors intended:
 - MapVote/RTV: vote spam, starting with 0 votes, and votes that couldn't be reopened.
 - Fewer per-frame allocations and full entity scans, for better FPS and server tick.
 
+- **Third-person animations.** Your own crowbar swing and shove (and other weapons that only animate on the server) now play on your model when you see yourself in third person; before, the engine sent the swing to everyone but you. Player models that lack the animations for a hold type (some Workshop models) fall back to the standard pose instead of T-posing or standing frozen.
+
 **Sound**
 - Music and jingles follow the Music volume (see For players); the SlowMotion Gun song no longer plays twice for the shooter.
 - Sounds that never played (files missing from the pack) now use fitting HL2 sounds: Double Barrel shot, Genji's katana hit, Infected claw, acid sac, Portal Gun carry sounds, Invisibility Cloak, smoke grenade match.

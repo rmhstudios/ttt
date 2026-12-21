@@ -261,6 +261,7 @@ end
 local function MaskEnd()
 	render.SetStencilEnable(false)
 end
+UI.MaskBegin, UI.MaskEnd = MaskBegin, MaskEnd
 
 -- blur the screen region behind a rectangle (screen coordinates). With a radius the blur is clipped to the
 -- rounded shape, so it doesn't show square corners around a rounded panel.
