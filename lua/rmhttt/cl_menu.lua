@@ -213,7 +213,7 @@ local function BuildInterface(parent)
 
 	local canvas = PageScroll(parent)
 
-	local h1 = R.Controls.Header(canvas, "Colours", "Base palette and accent colour")
+	local h1 = R.Controls.Header(canvas, "Colours")
 	h1:SetParent(canvas)
 
 	local preset = LabeledCombo(canvas, "Colour preset")
@@ -225,7 +225,7 @@ local function BuildInterface(parent)
 	preset:SetConVar("rmh_ui_preset")
 
 	local accent_cv = GetConVar("rmh_ui_accent")
-	local follow = Check(canvas, "Follow my role colour", nil, "During a round the accent colour is your role's colour")
+	local follow = Check(canvas, "Accent colour follows my role")
 	follow:SetChecked(not accent_cv or accent_cv:GetString() == "role")
 
 	local picker = vgui.Create("RMHColorPicker")
@@ -244,12 +244,12 @@ local function BuildInterface(parent)
 		end
 	end
 
-	R.Controls.Header(canvas, "Look", "Size, transparency and shape"):SetParent(canvas)
+	R.Controls.Header(canvas, "Look"):SetParent(canvas)
 	Slider(canvas, "Interface scale", "rmh_ui_scale", 0.6, 1.6, 2, "x")
 	Slider(canvas, "Panel opacity", "rmh_ui_opacity", 0.2, 1, 2)
 	Slider(canvas, "Corner radius", "rmh_ui_radius", 0, 16, 0, " px")
 	R.Controls.Help(canvas, "Frosted glass rounds corners 2.5 times more than this, and needs blur on to look like glass.")
-	Check(canvas, "Blur behind panels", "rmh_ui_blur", "Blurs the world behind menus (costs a little performance)")
+	Check(canvas, "Blur behind panels", "rmh_ui_blur", "Costs a little performance")
 
 	local font = LabeledCombo(canvas, "Font")
 	local curfont = GetConVar("rmh_ui_font") and GetConVar("rmh_ui_font"):GetString() or "Roboto"
@@ -278,7 +278,7 @@ local function BuildInterface(parent)
 			follow:SetChecked(true)
 		end, style = "danger", icon = "icon16/arrow_undo.png"},
 	})
-	R.Controls.Help(canvas, "These settings are in the F1 window. !rmh or /rmh in chat and the rmh_menu console command open it here. Hold Shift and scroll over a slider for fine steps.")
+	R.Controls.Help(canvas, "Typing !rmh in chat also opens this page. Hold Shift and scroll over a slider for fine steps.")
 	return canvas
 end
 
@@ -287,13 +287,13 @@ end
 ---------------------------------------------------------------------------
 local function BuildShop(parent)
 	local canvas = PageScroll(parent)
-	R.Controls.Header(canvas, "Equipment shop", "How the RMH shop behaves"):SetParent(canvas)
+	R.Controls.Header(canvas, "Equipment shop"):SetParent(canvas)
 
 	if GetConVar("rmh_shop_close_on_buy") then Check(canvas, "Close the shop after buying", "rmh_shop_close_on_buy") end
 	if GetConVar("rmh_shop_doubleclick") then Check(canvas, "Double-click an item to buy it", "rmh_shop_doubleclick") end
 	if GetConVar("rmh_shop_show_locked") then Check(canvas, "Show items locked by the random shop", "rmh_shop_show_locked", "Greyed out at the end of the list") end
 	if GetConVar("ttt_equipment_hide_unbuyable") then Check(canvas, "Hide items I cannot buy right now", "ttt_equipment_hide_unbuyable") end
-	if GetConVar("rmh_shop_simple_icons") then Check(canvas, "Use simplified shop icons", "rmh_shop_simple_icons", "Uses 'TTT Simplified Shop Icons' pictures where one exists") end
+	if GetConVar("rmh_shop_simple_icons") then Check(canvas, "Use simplified shop icons", "rmh_shop_simple_icons") end
 	if GetConVar("rmh_shop_card_scale") then Slider(canvas, "Item card size", "rmh_shop_card_scale", 0.6, 1.6, 2, "x") end
 
 	if GetConVar("ttt_equipment_sorting") then
@@ -355,7 +355,7 @@ end
 local function BuildSkins(parent)
 	local canvas = PageScroll(parent)
 	R.Controls.Header(canvas, "Town of Terror skins", "Server-wide: changes the look for every player"):SetParent(canvas)
-	R.Controls.Help(canvas, "Each part of the interface can use a different skin pack. A slot set to a skin that does not draw that part falls back to 'default'. Changes apply within a few seconds; open menus (shop, scoreboard) pick them up the next time they open.")
+	R.Controls.Help(canvas, "A slot set to a skin that does not draw that part falls back to 'default'. Changes apply within a few seconds; open menus (shop, scoreboard) pick them up the next time they open.")
 
 	local combos = {}
 	for _, slot in ipairs(SKIN_SLOTS) do

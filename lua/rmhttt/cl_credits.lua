@@ -127,7 +127,7 @@ local function BuildCredits(parent)
 	local canvas = scroll:GetCanvas()
 	canvas:DockPadding(0, 0, S(10), S(10))
 
-	R.Controls.Header(canvas, "Credits", "RMH TTT is built from the work of these addon authors"):SetParent(canvas)
+	R.Controls.Header(canvas, "Credits"):SetParent(canvas)
 	R.Controls.Help(canvas, "RMH TTT merges " .. #R.Credits .. " workshop addons into one pack and adds bug fixes, "
 		.. "balance changes, new roles and this interface on top. The original code, models, materials and sounds "
 		.. "belong to the authors below. Thank you!"):SetParent(canvas)
@@ -175,7 +175,7 @@ local function BuildCredits(parent)
 		canvas:InvalidateLayout()
 	end
 
-	R.Controls.Header(canvas, "RMH TTT", "Merge, fixes, balance, new roles and interface"):SetParent(canvas)
+	R.Controls.Header(canvas, "RMH TTT"):SetParent(canvas)
 	R.Controls.Help(canvas, "Garry's Mod and Trouble in Terrorist Town by Facepunch / Bad King Urgrain. "
 		.. "Role ideas inspired by Town of Salem, Among Us and the TTT2 / Custom Roles communities; all RMH role "
 		.. "code and icons are original."):SetParent(canvas)

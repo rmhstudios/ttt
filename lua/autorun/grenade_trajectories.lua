@@ -116,8 +116,7 @@ if CLIENT then
         local dplay = vgui.Create("DForm", settings_Panel)
         dplay:SetName("Grenade Trajectories")
         --Make a checkbox in it 
-        local cb = dplay:CheckBox("Displaying grenade trajectories.", "grenade_trajectories_enabled")
-        cb:SetTooltip("Sets if grenade trajectories are shown.")
+        dplay:CheckBox("Displaying grenade trajectories.", "grenade_trajectories_enabled")
 
         --Add it to the end of the panel
         settings_Panel:AddItem(dplay)

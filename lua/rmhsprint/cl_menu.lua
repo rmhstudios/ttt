@@ -225,7 +225,7 @@ local function BuildControlsTab(sheet)
 	local f = Form(scroll, "Sprint key")
 	ComboFor(f, "Activation", "rmh_sprint_cl_key_mode", SP.KeyModes)
 	BinderFor(f, "Custom key (for 'Custom key' mode)", "rmh_sprint_cl_key")
-	f:ControlHelp("Click the button, then press a key or mouse button. Right-click clears it.")
+	f:ControlHelp("Right-click the key button to clear it.")
 	f:NumSlider("Double-tap window (seconds)", "rmh_sprint_cl_doubletap_window", 0.1, 0.6, 2)
 	f:CheckBox("Toggle sprint (press once instead of holding)", "rmh_sprint_cl_toggle")
 	f:ControlHelp("In toggle mode sprint stops when you stop moving, run out of stamina or press the key again.")
@@ -341,7 +341,6 @@ local function BuildHudTab(sheet)
 	mixer:SetColor(Color(SP.ClInt("hud_r"), SP.ClInt("hud_g"), SP.ClInt("hud_b")))
 	c:AddItem(mixer)
 	end
-	c:ControlHelp("The bar turns red when you are low and pulses when you are exhausted.")
 
 	local r = Form(scroll, "Reset")
 	local btn = r:Button("Reset HUD settings to defaults")
@@ -360,8 +359,6 @@ local function BuildEffectsTab(sheet)
 	f:CheckBox("Darken screen edges while sprinting / exhausted", "rmh_sprint_cl_fx_vignette")
 	f:CheckBox("Heavy breathing when out of breath (only you hear it)", "rmh_sprint_cl_fx_breath")
 	f:NumSlider("Breathing volume", "rmh_sprint_cl_fx_volume", 0, 1, 2)
-	f:Help("RMH Sprint deliberately does not change your field of view or crosshair. "
-		.. "Weapons, scopes and other addons already control those, and changing them causes conflicts.")
 
 	return scroll
 end
@@ -575,7 +572,7 @@ local function BuildAboutTab(sheet)
 	local f = Form(scroll, "RMH Sprint " .. SP.Version)
 	f:Help("Predicted, server-authoritative sprinting with stamina for Trouble in Terrorist Town and Town of Terror. "
 		.. "Replaces the old 'TTT Sprint' addon (workshop 933056549).")
-	f:Help("Open this menu: F1 -> Sprint, type !sprint in chat, or run rmh_sprint_menu in the console.")
+	f:Help("Open this menu: F1 -> Sprint, or type !sprint in chat.")
 
 	local c = Form(scroll, "Console commands")
 	c:Help("rmh_sprint_menu - open this menu\n"
@@ -605,18 +602,18 @@ function SP.BuildSettingsPanel(parent, startTab)
 	sheet:Dock(FILL)
 
 	local tabs = {
-		{ "Controls",      BuildControlsTab, "icon16/keyboard.png",    "Sprint key and toggle" },
-		{ "HUD",           BuildHudTab,      "icon16/layout.png",      "Stamina display" },
-		{ "Effects",       BuildEffectsTab,  "icon16/color_wheel.png", "Screen and sound effects" },
-		{ "Server",        BuildServerTab,   "icon16/server.png",      "Server settings (admins)" },
-		{ "Compatibility", BuildCompatTab,   "icon16/plugin.png",      "Detected addons" },
-		{ "About",         BuildAboutTab,    "icon16/information.png", "Help" },
+		{ "Controls",      BuildControlsTab, "icon16/keyboard.png" },
+		{ "HUD",           BuildHudTab,      "icon16/layout.png" },
+		{ "Effects",       BuildEffectsTab,  "icon16/color_wheel.png" },
+		{ "Server",        BuildServerTab,   "icon16/server.png" },
+		{ "Compatibility", BuildCompatTab,   "icon16/plugin.png" },
+		{ "About",         BuildAboutTab,    "icon16/information.png" },
 	}
 
 	for _, t in ipairs(tabs) do
 		local ok, pnl = pcall(t[2], sheet)
 		if ok and IsValid(pnl) then
-			local added = sheet:AddSheet(t[1], pnl, t[3], false, false, t[4])
+			local added = sheet:AddSheet(t[1], pnl, t[3], false, false)
 			if startTab == t[1] and added and added.Tab then
 				sheet:SetActiveTab(added.Tab)
 			end
@@ -651,7 +648,7 @@ function SP.OpenMenu(startTab)
 		RMH = true
 		local frame = vgui.Create("RMHFrame")
 		frame:SetTitle("RMH Sprint")
-		frame:SetSubtitle("v" .. SP.Version .. "  -  sprint and stamina settings")
+		frame:SetSubtitle("v" .. SP.Version )
 		frame:SetIcon("icon16/lightning.png")
 		frame:SetSizable(true)
 		frame:SetMinSize(560, 420)
@@ -680,7 +677,7 @@ function SP.OpenMenu(startTab)
 		surface.SetDrawColor(ACCENT)
 		surface.DrawRect(0, 36, pw, 2)
 		draw.SimpleText("RMH Sprint", "DermaLarge", 12, 18, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-		draw.SimpleText("v" .. SP.Version .. "  -  sprint & stamina settings", "DermaDefault", 170, 20, Color(200, 205, 215), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		draw.SimpleText("v" .. SP.Version, "DermaDefault", 170, 20, Color(200, 205, 215), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 	end
 
 	SP.BuildSettingsPanel(frame, startTab)
@@ -742,7 +739,7 @@ hook.Add("TTTSettingsTabs", "RMHSprint_SettingsTab", function(dtabs)
 
 	SP.BuildSettingsPanel(holder)
 
-	dtabs:AddSheet("RMH Sprint", holder, "icon16/lightning.png", false, false, "RMH Sprint settings")
+	dtabs:AddSheet("RMH Sprint", holder, "icon16/lightning.png", false, false)
 end)
 
 ---------------------------------------------------------------------------

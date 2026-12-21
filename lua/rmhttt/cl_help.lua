@@ -48,7 +48,6 @@ local function Check(canvas, label, cvar, tip)
 	local cb = vgui.Create("RMHCheckbox")
 	cb:SetText(label)
 	if tip and tip ~= "" then
-		cb:SetTooltip(tip)
 		cb:SetDescription(tip) -- shown under the label, wrapped
 	end
 	cb:SetConVar(cvar)
@@ -86,7 +85,6 @@ end
 local TUT = {
 	{
 		title = "Traitor versus Innocent",
-		sub = "What a round of Trouble in Terrorist Town is about",
 		cards = {
 			{col = "traitor", icon = "icon16/user_red.png", title = "A few players are Traitors",
 				text = "At the start of each round a small group is picked at random. Traitors know each other and work together to kill everyone else before the time runs out."},
@@ -112,7 +110,6 @@ local TUT = {
 	},
 	{
 		title = "Equipment and credits",
-		sub = "Traitors and Detectives buy special gear",
 		cards = {
 			{col = "accent", icon = "icon16/cart.png", title = "Open the shop with {+menu_context|C}",
 				text = "Roles with a shop spend credits on weapons and items there. Each item says what it does and what it costs."},
@@ -124,7 +121,6 @@ local TUT = {
 	},
 	{
 		title = "Bodies and evidence",
-		sub = "The dead tell you more than you think",
 		cards = {
 			{col = "accent", icon = "icon16/magnifier.png", title = "Search bodies with {+use|E}",
 				text = "Searching a body shows who it was, which side they were on, how they died and sometimes clues about the killer. It also lets everyone know they died."},
@@ -136,7 +132,6 @@ local TUT = {
 	},
 	{
 		title = "Karma",
-		sub = "Play fair or deal less damage",
 		cards = {
 			{col = "innocent", icon = "icon16/heart.png", title = "Everyone starts at 1000",
 				text = "Your karma is shown on the scoreboard. With full karma your weapons do full damage."},
@@ -148,7 +143,6 @@ local TUT = {
 	},
 	{
 		title = "Controls",
-		sub = "The keys you need, as they are bound on your game",
 		keys = {
 			{"+menu_context", "C", "Open the shop (roles with a shop)"},
 			{"+use", "E", "Use things, search bodies"},
@@ -271,11 +265,11 @@ local function BuildTutorial(parent)
 		canvas:DockPadding(0, 0, S(10), S(6))
 		local head = vgui.Create("Panel", canvas)
 		head:Dock(TOP)
-		head:SetTall(S(64))
+		head:SetTall(S(data.sub and 64 or 44))
 		head:DockMargin(0, 0, 0, S(6))
 		head.Paint = function(s, w, h)
 			draw.SimpleText(data.title, F(26, 800), 0, S(4), T.Col("text"), TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
-			draw.SimpleText(data.sub, F(15, 500), 0, S(38), T.Col("dim"), TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+			if data.sub then draw.SimpleText(data.sub, F(15, 500), 0, S(38), T.Col("dim"), TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP) end
 			local a = T.Accent()
 			surface.SetDrawColor(a.r, a.g, a.b, 120)
 			surface.DrawRect(0, h - 1, w, 1)
@@ -366,15 +360,15 @@ local function BuildSettings(parent)
 	-- Gameplay
 	C.Header(canvas, L("set_title_play", "Gameplay settings"))
 	Check(canvas, L("set_avoid_det", "Avoid being selected as Detective"), "ttt_avoid_detective", Tip("set_avoid_det_tip"))
-	Check(canvas, L("set_specmode", "Spectate-only mode (always stay spectator)"), "ttt_spectator_mode", Tip("set_specmode_tip"))
-	Check(canvas, L("set_mute", "Mute living players when dead"), "ttt_mute_team_check", Tip("set_mute_tip"))
+	Check(canvas, L("set_specmode", "Spectate-only mode (always stay spectator)"), "ttt_spectator_mode")
+	Check(canvas, L("set_mute", "Mute living players when dead"), "ttt_mute_team_check")
 
 	-- Language
 	C.Header(canvas, L("set_title_lang", "Language settings"))
 	if GetConVar("ttt_language") then
 		local row = C.Row(canvas, 34)
 		row:SetParent(canvas)
-		local lbl = C.Label(row, L("set_title_lang", "Language"), 15, 500)
+		local lbl = C.Label(row, L("set_lang", "Select language:"), 15, 500)
 		lbl:Dock(LEFT)
 		lbl:SetWide(S(170))
 		local combo = vgui.Create("RMHCombo", row)
@@ -389,7 +383,6 @@ local function BuildSettings(parent)
 		for _, n in ipairs(names) do combo:AddChoice(n.name, n.id) end
 		combo:SetConVar("ttt_language")
 		if not combo:GetSelectedID() then combo:SetValue(GetConVar("ttt_language"):GetString()) end
-		C.Help(canvas, L("set_lang", "Select language:"))
 	end
 
 	-- Crosshair
@@ -631,7 +624,6 @@ function H.Open(pageid, arg)
 	local frame = vgui.Create("RMHFrame")
 	H.Frame = frame
 	frame:SetTitle(L("help_title", "Help and Settings"))
-	frame:SetSubtitle("RMH Trouble in Terrorist Town  -  F1 opens and closes this window, !rmh opens it too")
 	frame:SetIcon("icon16/cog.png")
 	frame:SetSizable(true)
 	frame:SetMinSize(720, 480)
@@ -723,8 +715,8 @@ function H.Open(pageid, arg)
 		sh.rmh_item = it
 	end
 
-	local function AddPage(id, label, pnl, icon, tip)
-		local sh = sheet:AddSheet(label, pnl, icon, false, false, tip)
+	local function AddPage(id, label, pnl, icon)
+		local sh = sheet:AddSheet(label, pnl, icon, false, false)
 		if sh then
 			sh.rmh_id = id
 			if sh.rmh_item then sh.rmh_item.id = id end
@@ -736,11 +728,11 @@ function H.Open(pageid, arg)
 	section = "ttt"
 	Section("Trouble in Terrorist Town")
 	local tut = BuildTutorial(sheet)
-	AddPage("tutorial", L("help_tut", "Tutorial"), tut, "icon16/book_open.png", L("help_tut_tip", "How TTT works"))
+	AddPage("tutorial", L("help_tut", "Tutorial"), tut, "icon16/book_open.png")
 	local settings = BuildSettings(sheet)
 	-- named exactly like TTT does it: addons look the Settings tab up by LANG.GetTranslation("help_settings")
 	local setname = LANG and LANG.GetTranslation and LANG.GetTranslation("help_settings") or L("help_settings", "Settings")
-	AddPage("settings", setname, settings, "icon16/wrench.png", L("help_settings_tip", "Client-side settings"))
+	AddPage("settings", setname, settings, "icon16/wrench.png")
 
 	-- RMH pages (built when first opened)
 	local pages, adminpages = {}, {}
@@ -752,7 +744,7 @@ function H.Open(pageid, arg)
 	local function AddRMH(page)
 		local holder = vgui.Create("Panel", sheet)
 		holder.rmh_native = true
-		local sh = AddPage(page.id, tostring(page.title or page.id), holder, page.icon, page.title)
+		local sh = AddPage(page.id, tostring(page.title or page.id), holder, page.icon)
 		if sh and sh.rmh_item then
 			sh.rmh_item.build = page.build
 			if page.id == pageid then sh.rmh_item.arg = arg end
@@ -784,7 +776,7 @@ function H.Open(pageid, arg)
 			if not built then
 				ErrorNoHalt("[RMH TTT] settings page '" .. cat.name .. "' failed: " .. tostring(pnl) .. "\n")
 			elseif IsValid(pnl) then
-				AddPage("addon:" .. cat.name, cat.name, pnl, "icon16/plugin.png", cat.name .. " settings")
+				AddPage("addon:" .. cat.name, cat.name, pnl, "icon16/plugin.png")
 			end
 		end
 	end

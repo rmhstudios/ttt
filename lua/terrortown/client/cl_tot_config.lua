@@ -408,42 +408,35 @@ concommand.Add("totconfig", function()
 		end )
 
 		AddGlobalCvarSlot( "ttt_startpopup_duration", "Round Start Popup Duration", "number", nil,
-			"How long the round-start role info popup stays on screen, in seconds.", 17 )
+			"In seconds.", 17 )
 		AddGlobalCvarSlot( "ttt_randomnewroles", "Random New Roles", "dropdown", { choices = {
 			{ name = "OFF", value = 0 },
 			{ name = "ALL RANDOM", value = 1 },
 			{ name = "ONLY ONE ROLE", value = 2 }
-		} }, "0=Standard, 1=All Random, 2=Only one role", 1 )
+		} }, nil, 1 )
 
 		AddGlobalCvarSlot( "weaponsrandom", "Random Shop", "checkbox", nil,
 			"Master switch for the random shop reroll system - each role's own random-shop toggle (on its own tab) still needs to be on too.", 0 )
-		AddGlobalCvarSlot( "weaponsrandomrounds", "Random Shop Reroll Rounds", "number", nil,
-			"How many rounds between random shop rerolls.", 3 )
+		AddGlobalCvarSlot( "weaponsrandomrounds", "Random Shop Reroll Rounds", "number", nil, nil, 3 )
 	end
 
 	-- vanilla's traitor convars are server-side, FCVAR_NOTIFY only (not replicated), so same TOT_ConfigUpdate roundtrip as the General tab
 	PopulateTraitorSettings = function()
 		ClearSettingsSlots()
 
-		AddGlobalCvarSlot( "ttt_traitor_pct", "Traitor Percentage", "number", nil,
-			"Percentage of total players that will be assigned the traitor role.", 0.25 )
-		AddGlobalCvarSlot( "ttt_traitor_max", "Traitor Max Count", "number", nil,
-			"Caps the maximum number of traitors allowed on the server.", 32 )
-		AddGlobalCvarSlot( "ttt_credits_starting", "Starting Credits", "number", nil,
-			"Initial number of credits traitors spawn with for buying equipment.", 2 )
+		AddGlobalCvarSlot( "ttt_traitor_pct", "Traitor Percentage", "number", nil, nil, 0.25 )
+		AddGlobalCvarSlot( "ttt_traitor_max", "Traitor Max Count", "number", nil, nil, 32 )
+		AddGlobalCvarSlot( "ttt_credits_starting", "Starting Credits", "number", nil, nil, 2 )
 		AddGlobalCvarSlot( "ttt_credits_award_pct", "Bonus Credit Trigger %", "number", nil,
 			"At what percentage of dead innocents traitors receive bonus credits.", 0.35 )
-		AddGlobalCvarSlot( "ttt_credits_award_size", "Bonus Credit Amount", "number", nil,
-			"How many bonus credits are awarded to traitors when the trigger fires.", 1 )
+		AddGlobalCvarSlot( "ttt_credits_award_size", "Bonus Credit Amount", "number", nil, nil, 1 )
 		AddGlobalCvarSlot( "ttt_credits_award_repeat", "Repeat Bonus Credits", "checkbox", nil,
 			"Whether the bonus credit trigger can fire more than once per round as innocents keep dying.", 1 )
-		AddGlobalCvarSlot( "ttt_credits_detectivekill", "Credits On Detective Kill", "checkbox", nil,
-			"Awards credits to traitors when they eliminate a detective.", 1 )
+		AddGlobalCvarSlot( "ttt_credits_detectivekill", "Credits On Detective Kill", "checkbox", nil, nil, 1 )
 
 		AddGlobalCvarSlot( "randomtraitorweaponson", "Randomize Traitor Shop", "checkbox", nil,
 			"Restricts the traitor shop to a random subset of its weapons each reroll - needs the General tab's Random Shop master switch on too.", 0 )
-		AddGlobalCvarSlot( "traitorweaponlimit", "Traitor Random Shop Weapon Count", "number", nil,
-			"How many weapons the traitor shop's random reroll keeps.", 5 )
+		AddGlobalCvarSlot( "traitorweaponlimit", "Traitor Random Shop Weapon Count", "number", nil, nil, 5 )
 	end
 
 	-- vanilla's detective convars, same server-side/not-replicated situation as Traitor
@@ -477,29 +470,22 @@ concommand.Add("totconfig", function()
 			AddCommandLabel( slot, "ttt_role_enable" )
 		end )
 
-		AddGlobalCvarSlot( "ttt_detective_pct", "Detective Percentage", "number", nil,
-			"Percentage of total players that will be a detective.", 0.13 )
-		AddGlobalCvarSlot( "ttt_detective_max", "Detective Max Count", "number", nil,
-			"Maximum number of detectives that can be selected per round.", 32 )
-		AddGlobalCvarSlot( "ttt_detective_min_players", "Min Players For Detective", "number", nil,
-			"Minimum number of players before detectives enter play at all.", 8 )
+		AddGlobalCvarSlot( "ttt_detective_pct", "Detective Percentage", "number", nil, nil, 0.13 )
+		AddGlobalCvarSlot( "ttt_detective_max", "Detective Max Count", "number", nil, nil, 32 )
+		AddGlobalCvarSlot( "ttt_detective_min_players", "Min Players For Detective", "number", nil, nil, 8 )
 		AddGlobalCvarSlot( "ttt_detective_karma_min", "Min Karma For Detective", "number", nil,
 			"Reduces detective selection chances if a player's karma falls below this threshold.", 600 )
-		AddGlobalCvarSlot( "ttt_det_credits_starting", "Starting Credits", "number", nil,
-			"Number of credits detective players start with.", 1 )
+		AddGlobalCvarSlot( "ttt_det_credits_starting", "Starting Credits", "number", nil, nil, 1 )
 		AddGlobalCvarSlot( "ttt_det_credits_traitorkill", "Credits On Traitor Kill", "number", nil,
 			"Credits detectives earn when they personally eliminate a traitor.", 0 )
 		AddGlobalCvarSlot( "ttt_det_credits_traitordead", "Credits On Any Traitor Death", "number", nil,
 			"Credits detectives receive whenever a traitor dies, no matter what killed them.", 1 )
-		AddGlobalCvarSlot( "ttt_voice_drain_admin", "Detective/Admin Voice Drain Rate", "number", nil,
-			"Battery drain rate for the voicechat radio used by detectives and admins.", 0 )
-		AddGlobalCvarSlot( "ttt_detective_hats", "Detective Hats Enabled", "checkbox", nil,
-			"Enables detectives getting a special hat.", 1 )
+		AddGlobalCvarSlot( "ttt_voice_drain_admin", "Detective/Admin Voice Drain Rate", "number", nil, nil, 0 )
+		AddGlobalCvarSlot( "ttt_detective_hats", "Detective Hats Enabled", "checkbox", nil, nil, 1 )
 
 		AddGlobalCvarSlot( "randomdetectiveweaponson", "Randomize Detective Shop", "checkbox", nil,
 			"Restricts the detective shop to a random subset of its weapons each reroll - needs the General tab's Random Shop master switch on too.", 0 )
-		AddGlobalCvarSlot( "detectiveweaponlimit", "Detective Random Shop Weapon Count", "number", nil,
-			"How many weapons the detective shop's random reroll keeps.", 5 )
+		AddGlobalCvarSlot( "detectiveweaponlimit", "Detective Random Shop Weapon Count", "number", nil, nil, 5 )
 	end
 
 	-- parses a convar's description string for "N=meaning" segments (e.g. Jester's winstate) to pick the widget kind
@@ -566,8 +552,7 @@ concommand.Add("totconfig", function()
 		if role_data.has_shop then
 			AddGlobalCvarSlot( "random" .. role_data.name_lower .. "weaponson", "Randomize Shop", "checkbox", nil,
 				"Restricts this role's shop to a random subset of its weapons each reroll - needs the General tab's Random Shop master switch on too.", 0 )
-			AddGlobalCvarSlot( role_data.name_lower .. "weaponlimit", "Random Shop Weapon Count", "number", nil,
-				"How many weapons this role's random reroll keeps.", 5 )
+			AddGlobalCvarSlot( role_data.name_lower .. "weaponlimit", "Random Shop Weapon Count", "number", nil, nil, 5 )
 		end
 	end
 

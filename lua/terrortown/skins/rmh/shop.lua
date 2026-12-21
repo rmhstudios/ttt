@@ -655,9 +655,7 @@ function ShopMeta:BuildInfo(parent)
 		surface.DrawRect(0, 0, S(3), h)
 		local txt
 		if ok then
-			local ply = LocalPlayer()
-			local cr = IsValid(ply) and ply:GetCredits() or 0
-			txt = "Available - you have " .. cr .. " credit" .. (cr == 1 and "" or "s")
+			txt = "Available"
 		else
 			local fn = REASONS[card.state]
 			txt = fn and fn(card.item) or ""
@@ -871,7 +869,7 @@ local function BuildTransfer(parent)
 	end
 
 	-- recipients
-	C.Header(pnl, "Send to", "Pick who gets the credit"):SetParent(pnl)
+	C.Header(pnl, "Send to"):SetParent(pnl)
 	local list = vgui.Create("RMHScroll", pnl)
 	list:Dock(FILL)
 	local empty = vgui.Create("Panel", pnl)
@@ -879,11 +877,10 @@ local function BuildTransfer(parent)
 	empty:SetVisible(false)
 	empty.Paint = function(s, w, h)
 		local r = T.Radius()
-		C.Box(0, 0, w, math.min(h, S(110)), T.Col("bg2"), r)
+		C.Box(0, 0, w, math.min(h, S(84)), T.Col("bg2"), r)
 		local msg = LocalPlayer():GetCredits() < 1 and "You have no credits left to give."
 			or "Nobody can receive credits from you right now."
 		draw.SimpleText(msg, SK.F(17, 700), w / 2, S(42), T.Col("text"), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-		draw.SimpleText("Only living players on your team can receive them.", SK.F(14, 500), w / 2, S(70), T.Col("dim"), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 	end
 
 	local function UpdateSend()
@@ -1008,7 +1005,6 @@ function Shop.Open(ply)
 	local frame = vgui.Create("RMHFrame")
 	self.frame = frame
 	frame:SetTitle(RoleTitle(role))
-	frame:SetSubtitle(L("equip_tooltip_main", "Buy equipment with your credits"))
 	frame:SetSizable(true)
 	frame:SetMinSize(640, 420)
 	frame:SetRemember("shop", math.floor(ScrW() * 0.7), math.floor(ScrH() * 0.7))
@@ -1174,7 +1170,7 @@ function Shop.Open(ply)
 	self.sig_nw = #ply:GetWeapons()
 
 	local L_tab = L("equip_tabtitle", "Order Equipment")
-	sheet:AddSheet(L_tab, equip, "icon16/bomb.png", false, false, L("equip_tooltip_main", "Order equipment"))
+	sheet:AddSheet(L_tab, equip, "icon16/bomb.png", false, false)
 
 	-- vanilla's extra tabs, same conditions as TraitorMenuPopup
 	local function SafeTab(name, fn)
@@ -1184,25 +1180,25 @@ function Shop.Open(ply)
 	if EQUIP_RADAR and ply:HasEquipmentItem(EQUIP_RADAR) and RADAR and RADAR.CreateMenu then
 		SafeTab("radar", function()
 			local d = RADAR.CreateMenu(sheet, frame)
-			sheet:AddSheet(L("radar_name", "Radar"), d, "icon16/magnifier.png", false, false, L("equip_tooltip_radar", "Radar control"))
+			sheet:AddSheet(L("radar_name", "Radar"), d, "icon16/magnifier.png", false, false)
 		end)
 	end
 	if EQUIP_DISGUISE and ply:HasEquipmentItem(EQUIP_DISGUISE) and DISGUISE and DISGUISE.CreateMenu then
 		SafeTab("disguise", function()
 			local d = DISGUISE.CreateMenu(sheet)
-			sheet:AddSheet(L("disg_name", "Disguise"), d, "icon16/user.png", false, false, L("equip_tooltip_disguise", "Disguise control"))
+			sheet:AddSheet(L("disg_name", "Disguise"), d, "icon16/user.png", false, false)
 		end)
 	end
 	if (IsValid(ply.radio) or ply:HasWeapon("weapon_ttt_radio")) and TRADIO and TRADIO.CreateMenu then
 		SafeTab("radio", function()
 			local d = TRADIO.CreateMenu(sheet)
-			sheet:AddSheet(L("radio_name", "Radio"), d, "icon16/transmit.png", false, false, L("equip_tooltip_radio", "Radio control"))
+			sheet:AddSheet(L("radio_name", "Radio"), d, "icon16/transmit.png", false, false)
 		end)
 	end
 	if ply:GetCredits() > 0 and CreateTransferMenu then
 		SafeTab("transfer", function()
 			local d = BuildTransfer(sheet)
-			sheet:AddSheet(L("xfer_name", "Transfer"), d, "icon16/group_gear.png", false, false, L("equip_tooltip_xfer", "Transfer credits"))
+			sheet:AddSheet(L("xfer_name", "Transfer"), d, "icon16/group_gear.png", false, false)
 		end)
 	end
 
