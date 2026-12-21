@@ -19,11 +19,16 @@ local PLY = FindMetaTable("Player")
 ---------------------------------------------------------------------------
 local EVENTS = {[PLAYER_ATTACK1] = PLAYERANIMEVENT_ATTACK_PRIMARY, [PLAYER_RELOAD] = PLAYERANIMEVENT_RELOAD}
 
-if SERVER then
+-- The engine's SetAnimation is on the Entity metatable: players inherit it, but a lookup on the Player metatable
+-- itself doesn't fall through to Entity. If it's in neither, leave it alone instead of breaking every weapon.
+local orig = PLY.RMH_OrigSetAnimation or PLY.SetAnimation or FindMetaTable("Entity").SetAnimation
+PLY.RMH_OrigSetAnimation = orig
+
+if not orig then
+	ErrorNoHalt("[RMH TTT] SetAnimation not found: own third-person attack animations are off\n")
+elseif SERVER then
 	util.AddNetworkString("RMH_OwnAnim")
 
-	local orig = PLY.RMH_OrigSetAnimation or PLY.SetAnimation
-	PLY.RMH_OrigSetAnimation = orig
 	function PLY:SetAnimation(anim, ...)
 		orig(self, anim, ...)
 		-- only while this player's own command is being run: that's when the engine leaves them out
@@ -41,8 +46,6 @@ else
 		return (IsValid(w) and w:GetClass() or "") .. "|" .. anim
 	end
 
-	local orig = PLY.RMH_OrigSetAnimation or PLY.SetAnimation
-	PLY.RMH_OrigSetAnimation = orig
 	function PLY:SetAnimation(anim, ...)
 		if EVENTS[anim] and self == LocalPlayer() then predicted[Key(self, anim)] = true end
 		return orig(self, anim, ...)
